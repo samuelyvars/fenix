@@ -31,6 +31,30 @@ export function formatAgo(iso: string, now = Date.now()): string {
   return formatDateTime(iso);
 }
 
+/** Seconds → "7 h 12", or "48 min" under an hour. */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds == null) return "–";
+  const min = Math.round(seconds / 60);
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** YYYY-MM-DD → "Sat 7 Nov", or "Tue 23 Dec 2025" outside the current year. */
+export function formatShortDay(isoDate: string, now = new Date(), withWeekday = true): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  const year = d.getUTCFullYear() === now.getFullYear() ? "" : ` ${d.getUTCFullYear()}`;
+  return `${withWeekday ? `${WEEKDAYS[d.getUTCDay()]} ` : ""}${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year}`;
+}
+
+/** Local time "YYYY-MM-DDTHH:MM:SS" → "23:40". */
+export const formatClock = (local: string | null | undefined) => (local ? local.slice(11, 16) : "–");
+
+/** Integer with thousands separator: 12,840. */
+export const formatInt = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
+
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   return typeof e === "string" ? e : JSON.stringify(e);

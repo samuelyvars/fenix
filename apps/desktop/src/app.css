@@ -46,6 +46,11 @@
   }
 }
 
+/* Large standalone numbers: proportional figures (tabular ones look loose at display sizes) */
+@utility figures {
+  font-feature-settings: "tnum" 0, "cv11" 1;
+}
+
 /* Small uppercase label, used above numbers and sections */
 @utility eyebrow {
   font-size: 11px;

@@ -1,5 +1,200 @@
 <script lang="ts">
-  import Placeholder from "$lib/components/Placeholder.svelte";
+  import { isTauri } from "@tauri-apps/api/core";
+  import { clockLabel, clockMinutes, mean, type HealthDay } from "@fenix/core";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import Card from "$lib/components/Card.svelte";
+  import Stat from "$lib/components/Stat.svelte";
+  import RangeTabs from "$lib/components/RangeTabs.svelte";
+  import TimeChart from "$lib/charts/TimeChart.svelte";
+  import { COLORS, STAGES } from "$lib/charts/palette";
+  import { loadRange, period } from "$lib/health.svelte";
+  import { appState } from "$lib/state.svelte";
+  import { syncStatus } from "$lib/sync.svelte";
+  import { count, per, slots } from "$lib/aggregate";
+  import { errorMessage, formatClock, formatDuration, formatShortDay } from "$lib/format";
+
+  const native = isTauri();
+  // Bedtimes and wake-ups are measured from 18:00 so that times around midnight stay in order.
+  const PIVOT = 18;
+
+  let data = $state<{ days: HealthDay[]; start: string; end: string } | null>(null);
+  let loading = $state(false);
+
+  $effect(() => {
+    const range = period.range;
+    void syncStatus.version;
+    if (!native) return;
+    loading = true;
+    loadRange(range)
+      .then((r) => (data = r))
+      .catch((e) => (appState.dbError = errorMessage(e)))
+      .finally(() => (loading = false));
+  });
+
+  const nights = $derived(data ? data.days.filter((d) => d.sleep).map((d) => d.sleep!) : []);
+  const s = $derived(data ? slots(data.days, data.start, data.end) : null);
+  const H = (sec: number | null | undefined) => (sec == null ? null : sec / 3600);
+
+  const stack = $derived(
+    s
+      ? [
+          { ...STAGES[0], values: per(s.buckets, (d) => H(d.sleep?.deepS)) },
+          { ...STAGES[1], values: per(s.buckets, (d) => H(d.sleep?.lightS)) },
+          { ...STAGES[2], values: per(s.buckets, (d) => H(d.sleep?.remS)) },
+          { ...STAGES[3], values: per(s.buckets, (d) => H(d.sleep?.awakeS)) },
+        ]
+      : [],
+  );
+  const needMin = $derived(mean(nights.map((n) => n.needMin)) ?? null);
+  const bed = $derived(s ? per(s.buckets, (d) => clockMinutes(d.sleep?.startLocal, PIVOT)) : []);
+  const wake = $derived(s ? per(s.buckets, (d) => clockMinutes(d.sleep?.endLocal, PIVOT)) : []);
+  const score = $derived(s ? per(s.buckets, (d) => d.sleep?.score) : []);
+  const nightsIn = (i: number) => s!.buckets[i]!.items.filter((d) => d.sleep).length;
+
+  const clockDomain = $derived.by((): [number, number] => {
+    const v = [...bed, ...wake].filter((x): x is number => x !== null);
+    if (!v.length) return [240, 840];
+    return [Math.floor((Math.min(...v) - 30) / 120) * 120, Math.ceil((Math.max(...v) + 30) / 120) * 120];
+  });
+  const clockTicks = $derived.by(() => {
+    const out: number[] = [];
+    for (let t = clockDomain[0]; t <= clockDomain[1]; t += 120) out.push(t);
+    return out;
+  });
+
+  const avgBed = $derived(mean(nights.map((n) => clockMinutes(n.startLocal, PIVOT))));
+  const avgWake = $derived(mean(nights.map((n) => clockMinutes(n.endLocal, PIVOT))));
+  const hoursFmt = (v: number) => `${v} h`;
+  const slotWord = $derived(s?.unit === "week" ? "Weekly average" : "Night");
 </script>
 
-<Placeholder href="/sleep" />
+<PageHeader title="Sleep">
+  <RangeTabs bind:value={period.range} />
+</PageHeader>
+
+{#if !native}
+  <p class="text-sm text-muted">Health data is available in the app.</p>
+{:else if data && s}
+  <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stat label="Nights recorded" value={String(nights.length)} detail="out of {data.days.length} days" />
+      <Stat label="Average sleep" value={formatDuration(mean(nights.map((n) => n.sleepS)))} detail={needMin ? `Garmin's estimated need: ${formatDuration(needMin * 60)}` : undefined} />
+      <Stat label="Average score" value={nights.some((n) => n.score !== null) ? String(Math.round(mean(nights.map((n) => n.score))!)) : "–"} detail="Garmin sleep score, out of 100" />
+      <Stat
+        label="Usual schedule"
+        value={avgBed !== null && avgWake !== null ? `${clockLabel(avgBed, PIVOT)} → ${clockLabel(avgWake, PIVOT)}` : "–"}
+        detail="Average bedtime and wake-up"
+      />
+    </div>
+
+    {#if nights.length < 3}
+      <div class="flex items-center justify-between gap-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+        <span>
+          {nights.length === 0 ? "No night recorded" : `Only ${count(nights.length, "night")} recorded`} in this period: the watch was not worn at night.
+        </span>
+        {#if period.range !== "all"}
+          <button class="shrink-0 rounded-md border border-warn/40 px-3 py-1 text-xs font-medium hover:bg-warn/10" onclick={() => (period.range = "all")}>
+            Show all
+          </button>
+        {/if}
+      </div>
+    {/if}
+
+    <Card title={s.unit === "week" ? "Sleep per night · weekly average" : "Sleep per night"}>
+      <TimeChart
+        dates={s.dates}
+        unit={s.unit}
+        height={240}
+        yFormat={hoursFmt}
+        ariaLabel="Time in each sleep stage per night"
+        layers={[{ kind: "stack", series: stack }]}
+        reference={needMin ? { value: needMin / 60, label: `Need ${formatDuration(needMin * 60)}` } : undefined}
+        tooltip={(i) => {
+          if (!nightsIn(i)) return [];
+          const total = stack.reduce((a, st) => a + (st.values[i] ?? 0), 0) - (stack[3].values[i] ?? 0);
+          return [
+            { label: s.unit === "week" ? `asleep · ${count(nightsIn(i), "night")}` : "asleep", value: formatDuration(total * 3600) },
+            ...stack.map((st) => ({ label: st.label, value: formatDuration((st.values[i] ?? 0) * 3600), color: st.color, key: "rect" as const })),
+          ];
+        }}
+      />
+    </Card>
+
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Card title="Bedtime and wake-up">
+        <TimeChart
+          dates={s.dates}
+          unit={s.unit}
+          height={220}
+          yDomain={clockDomain}
+          yTicks={clockTicks}
+          yInvert
+          yFormat={(v) => clockLabel(v, PIVOT)}
+          ariaLabel="Bedtime and wake-up time per night"
+          layers={[{ kind: "range", label: "In bed", color: COLORS.accent, lo: bed, hi: wake }]}
+          tooltip={(i) =>
+            bed[i] == null || wake[i] == null
+              ? []
+              : [
+                  { label: "bedtime", value: clockLabel(bed[i]!, PIVOT) },
+                  { label: "wake-up", value: clockLabel(wake[i]!, PIVOT) },
+                ]}
+        />
+      </Card>
+      <Card title="Sleep score">
+        <TimeChart
+          dates={s.dates}
+          unit={s.unit}
+          height={220}
+          yDomain={[0, 100]}
+          yTicks={[0, 25, 50, 75, 100]}
+          ariaLabel="Garmin sleep score per night"
+          layers={[{ kind: "line", label: "Score", color: COLORS.accent, values: score }]}
+          tooltip={(i) => (score[i] == null ? [] : [{ label: slotWord === "Night" ? "score" : "average score", value: String(Math.round(score[i]!)) }])}
+        />
+      </Card>
+    </div>
+
+    <Card title="Nights">
+      {#if nights.length}
+        <div class="max-h-[420px] overflow-y-auto">
+          <table class="w-full text-sm">
+            <thead class="sticky top-0 bg-surface text-left text-[11px] text-muted">
+              <tr>
+                <th class="py-2 font-medium">Night ending</th>
+                <th class="py-2 font-medium">Bedtime</th>
+                <th class="py-2 font-medium">Wake-up</th>
+                <th class="py-2 text-right font-medium">Asleep</th>
+                {#each STAGES as st (st.key)}
+                  <th class="py-2 text-right font-medium">
+                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px]" style="background: {st.color}"></span>{st.label}</span>
+                  </th>
+                {/each}
+                <th class="py-2 text-right font-medium">Score</th>
+                <th class="py-2 text-right font-medium">Breaths/min</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              {#each [...nights].reverse() as n (n.date)}
+                <tr class="border-t border-line">
+                  <td class="py-1.5 text-muted">{formatShortDay(n.date)}</td>
+                  <td class="py-1.5">{formatClock(n.startLocal)}</td>
+                  <td class="py-1.5">{formatClock(n.endLocal)}</td>
+                  <td class="py-1.5 text-right font-medium">{formatDuration(n.sleepS)}</td>
+                  <td class="py-1.5 text-right text-muted">{formatDuration(n.deepS)}</td>
+                  <td class="py-1.5 text-right text-muted">{formatDuration(n.lightS)}</td>
+                  <td class="py-1.5 text-right text-muted">{formatDuration(n.remS)}</td>
+                  <td class="py-1.5 text-right text-muted">{formatDuration(n.awakeS)}</td>
+                  <td class="py-1.5 text-right">{n.score ?? "–"}</td>
+                  <td class="py-1.5 text-right text-muted">{n.respirationAvg ?? "–"}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {:else}
+        <p class="text-sm text-muted">No night in this period.</p>
+      {/if}
+    </Card>
+  </div>
+{/if}

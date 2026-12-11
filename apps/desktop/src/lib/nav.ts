@@ -13,7 +13,7 @@ export type NavItem = {
   href: string;
   label: string;
   icon: typeof Sun;
-  /** Phase 1 step in which the screen becomes functional. */
+  /** Phase 1 step in which the screen becomes functional (or became: built screens ignore it). */
   step: number;
   /** What the screen will contain (shown until it is built). */
   upcoming: string[];

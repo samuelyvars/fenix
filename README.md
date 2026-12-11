@@ -69,7 +69,7 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 - [x] **0.** API exploration
 - [x] **1.** Skeleton: Tauri app, SQLite + migrations, Settings screen (key, connection test, database)
 - [x] **2.** Health sync (history backfill + incremental sync)
-- [ ] **3.** Today, Sleep, Recovery screens
+- [x] **3.** Today, Sleep, Recovery screens
 - [ ] **4.** Activities (FIT files, map, elevation profile)
 - [ ] **5.** Metrics (load, fitness / fatigue / form, trail) → Fitness and Week screens
 - [ ] **6.** Journal + daily readiness score

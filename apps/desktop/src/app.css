@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Fenix theme: dark and understated. A single accent color;
+   green / amber / red reserved for statuses. */
+@theme {
+  --color-bg: #0a0b0d;
+  --color-surface: #111317;
+  --color-surface-2: #171a1f;
+  --color-line: #22262d;
+  --color-ink: #e7e9ec;
+  --color-muted: #8a9099;
+  --color-faint: #565c66;
+  --color-accent: #5ccfc4;
+  --color-good: #3ecf8e;
+  --color-warn: #f2b543;
+  --color-bad: #f2685f;
+
+  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1, "cv11" 1;
+    -webkit-font-smoothing: antialiased;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    cursor: default;
+  }
+  input,
+  textarea,
+  .selectable {
+    user-select: text;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Small uppercase label, used above numbers and sections */
+@utility eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  font-weight: 600;
+}

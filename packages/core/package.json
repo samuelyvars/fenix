@@ -1,0 +1,25 @@
+{
+  "name": "@fenix/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared logic: Garmin client, database schema, metrics. Independent of Tauri.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./db/node": "./src/db/node-driver.ts",
+    "./db/schema": "./src/db/schema.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'",
+    "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "fenix",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run tauri -w @fenix/desktop -- dev",
+    "build": "npm run tauri -w @fenix/desktop -- build",
+    "check": "npm run check -w @fenix/core && npm run check -w @fenix/desktop",
+    "test": "npm run test -w @fenix/core",
+    "db:generate": "npm run db:generate -w @fenix/core",
+    "explore": "node scripts/explore.ts",
+    "coverage": "node scripts/coverage.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

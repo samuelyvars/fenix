@@ -1,0 +1,8 @@
+// Entry point of @fenix/core (usable in the Tauri app and in Node).
+// The Node driver (node:sqlite) is not exported here: import "@fenix/core/db/node".
+
+export * from "./db/driver.ts";
+export * from "./db/migrate.ts";
+export * from "./db/settings.ts";
+export * as schema from "./db/schema.ts";
+export * from "./garmin/client.ts";

@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+# Personal data and secrets: never in Git
+.cache/
+/data/
+exploration/samples/
+*.env
+.env*
+# Build
+build/
+.svelte-kit/

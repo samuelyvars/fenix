@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createDb } from "./driver.ts";
+import { migrate, schemaVersion, tableCounts } from "./migrate.ts";
+import { nodeSqliteDriver } from "./node-driver.ts";
+import { getSetting, setSetting, deleteSetting } from "./settings.ts";
+
+test("migrations are applied only once", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  const first = await migrate(driver);
+  assert.ok(first.length >= 1);
+  assert.deepEqual(await migrate(driver), []);
+  assert.equal(await schemaVersion(driver), first.at(-1));
+  const tables = (await tableCounts(driver)).map((t) => t.table);
+  for (const t of ["settings", "sync_state", "raw_payload"]) assert.ok(tables.includes(t), `missing table ${t}`);
+  assert.ok(!tables.includes("__migrations"));
+  driver.close();
+});
+
+test("reading / writing settings", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  await migrate(driver);
+  const db = createDb(driver);
+  assert.equal(await getSetting(db, "apiKeyExpiresOn"), null);
+  await setSetting(db, "apiKeyExpiresOn", "2027-12-11");
+  await setSetting(db, "apiKeyExpiresOn", "2027-12-12");
+  assert.equal(await getSetting(db, "apiKeyExpiresOn"), "2027-12-12");
+  await setSetting(db, "lastConnectionCheck", { at: "2026-12-11T15:00:00Z", ok: true, message: "OK" });
+  assert.deepEqual(await getSetting(db, "lastConnectionCheck"), { at: "2026-12-11T15:00:00Z", ok: true, message: "OK" });
+  await deleteSetting(db, "apiKeyExpiresOn");
+  assert.equal(await getSetting(db, "apiKeyExpiresOn"), null);
+  driver.close();
+});

@@ -7,7 +7,9 @@
   import { NAV, SETTINGS_NAV } from "$lib/nav";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
-  import { daysUntil, errorMessage } from "$lib/format";
+  import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
+  import { startAutoSync, syncNow, syncStatus } from "$lib/sync.svelte";
+  import { RefreshCw } from "@lucide/svelte";
 
   let { children }: { children: Snippet } = $props();
   const native = isTauri();
@@ -17,6 +19,7 @@
     try {
       const { db } = await getDb();
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");
+      await startAutoSync();
     } catch (e) {
       appState.dbError = errorMessage(e);
     }
@@ -25,6 +28,22 @@
   const keyDaysLeft = $derived(appState.keyExpiresOn ? daysUntil(appState.keyExpiresOn) : null);
   const isActive = (href: string) => (href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href));
   const settingsActive = $derived(isActive(SETTINGS_NAV.href));
+
+  // Refreshes "5 min ago" every minute.
+  let now = $state(Date.now());
+  onMount(() => {
+    const t = setInterval(() => (now = Date.now()), 60_000);
+    return () => clearInterval(t);
+  });
+
+  const syncLine = $derived.by(() => {
+    const p = syncStatus.progress;
+    if (syncStatus.running) return p?.phase === "history" ? "Importing history…" : "Syncing…";
+    if (syncStatus.noKey) return "No Garmin key: add one in Settings";
+    const last = syncStatus.last;
+    if (!last) return "Not synced yet";
+    return last.ok ? `Synced ${formatAgo(last.at, now)}` : "Last sync failed";
+  });
 </script>
 
 <div class="flex h-screen">
@@ -60,7 +79,28 @@
         <SETTINGS_NAV.icon size={17} strokeWidth={settingsActive ? 2.2 : 1.8} class={settingsActive ? "text-accent" : ""} />
         {SETTINGS_NAV.label}
       </a>
-      <p class="px-3 pt-3 text-[11px] text-faint">Sync: coming in step 2</p>
+      <div class="flex items-center justify-between gap-2 pt-2 pr-1 pl-3">
+        <p
+          class="min-w-0 truncate text-[11px] {syncStatus.last && !syncStatus.last.ok && !syncStatus.running ? 'text-bad' : 'text-faint'}"
+          title={syncStatus.last && !syncStatus.last.ok ? syncStatus.last.message : undefined}
+        >
+          {native ? syncLine : "Sync: in the app"}
+          {#if syncStatus.running && syncStatus.progress?.phase === "history"}
+            <span class="block truncate text-muted">
+              {syncStatus.progress.label} · {formatMonth(syncStatus.progress.start)}
+            </span>
+          {/if}
+        </p>
+        <button
+          class="shrink-0 rounded-md p-1.5 text-faint hover:bg-surface-2 hover:text-ink disabled:hover:bg-transparent"
+          onclick={() => syncNow()}
+          disabled={!native || syncStatus.running}
+          title="Sync now"
+          aria-label="Sync now"
+        >
+          <RefreshCw size={13} class={syncStatus.running ? "animate-spin text-accent" : ""} />
+        </button>
+      </div>
     </div>
   </aside>
 

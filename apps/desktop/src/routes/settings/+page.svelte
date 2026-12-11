@@ -3,7 +3,9 @@
   import { isTauri } from "@tauri-apps/api/core";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
+    DATASETS,
     checkConnection,
+    getSyncStates,
     deleteSetting,
     describeGarminError,
     getSetting,
@@ -12,13 +14,15 @@
     setSetting,
     tableCounts,
     type Settings,
+    type SyncStateRow,
   } from "@fenix/core";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import { getDb } from "$lib/db";
   import { apiKey, getGarminClient, resetGarminClient, type ApiKeyStatus } from "$lib/garmin";
   import { appState } from "$lib/state.svelte";
-  import { daysUntil, dmyToIso, errorMessage, formatDateTime, isoToDmy } from "$lib/format";
+  import { daysUntil, dmyToIso, errorMessage, formatAgo, formatDateTime, formatDay, isoToDmy } from "$lib/format";
+  import { syncNow, syncStatus } from "$lib/sync.svelte";
 
   const KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken";
   const native = isTauri();
@@ -36,6 +40,10 @@
   let expiresInput = $state(""); // typed DD/MM/YYYY
   let expiryError = $state<string | null>(null);
 
+  let syncStates = $state<SyncStateRow[]>([]);
+  let historyStart = $state<string | null>(null);
+  let hrProfile = $state<Settings["heartRateProfile"] | null>(null);
+
   let dbInfo = $state<{ path: string; version: string | null; tables: { table: string; rows: number }[] } | null>(null);
 
   const expiresIn = $derived(expiresOn ? daysUntil(expiresOn) : null);
@@ -52,7 +60,25 @@
     expiresOn = (await getSetting(db, "apiKeyExpiresOn")) ?? "";
     expiresInput = isoToDmy(expiresOn);
     dbInfo = { path, version: await schemaVersion(driver), tables: await tableCounts(driver) };
+    syncStates = await getSyncStates(db);
+    historyStart = await getSetting(db, "historyStart");
+    hrProfile = await getSetting(db, "heartRateProfile");
   }
+
+  // Reload after each sync, and after each request while a sync runs (row counts move).
+  $effect(() => {
+    void syncStatus.progress;
+    if (syncStatus.version && native) refresh().catch((e) => (appState.dbError = errorMessage(e)));
+  });
+
+  const rowCount = (table: string) => dbInfo?.tables.find((t) => t.table === table)?.rows ?? 0;
+  const datasetRows = $derived(
+    DATASETS.map((ds) => {
+      const st = syncStates.find((s) => s.dataset === ds.id);
+      const complete = !!(st?.backfilledFrom && historyStart && st.backfilledFrom <= historyStart);
+      return { id: ds.id, label: ds.label, state: st, complete, rows: rowCount(ds.id) };
+    }),
+  );
 
   async function testConnection() {
     checking = true;
@@ -214,9 +240,71 @@
   <div class="flex flex-col gap-4">
     <!-- Heart rate profile -->
     <Card title="Heart rate profile">
-      <p class="text-sm text-muted">
-        Max HR, threshold HR and resting HR will be taken from your Garmin heart rate zones on the first sync
-        (step 2), then editable here.
+      {#if hrProfile}
+        <div class="grid grid-cols-3 gap-4">
+          {#each [["Max HR", hrProfile.maxHr], ["Threshold HR", hrProfile.thresholdHr], ["Resting HR", hrProfile.restingHr]] as [label, value] (label)}
+            <div>
+              <p class="eyebrow">{label}</p>
+              <p class="mt-1 text-xl font-semibold tabular-nums">{value ?? "–"}<span class="ml-1 text-xs font-normal text-faint">bpm</span></p>
+            </div>
+          {/each}
+        </div>
+        <p class="mt-4 text-xs text-faint">
+          Zones from {hrProfile.zoneFloors.join(" · ")} bpm. From Garmin ({hrProfile.method === "HR_MAX" ? "% of max HR" : hrProfile.method}),
+          updated {formatAgo(hrProfile.fetchedAt)}. Editable in step 5, when the load calculations use it.
+        </p>
+      {:else}
+        <p class="text-sm text-muted">Taken from your Garmin heart rate zones on the first sync.</p>
+      {/if}
+    </Card>
+
+    <!-- Sync -->
+    <Card title="Sync">
+      <div class="flex items-start justify-between gap-4">
+        <p class="text-sm {syncStatus.last && !syncStatus.last.ok ? 'text-bad' : 'text-muted'} selectable">
+          {#if syncStatus.running}
+            {syncStatus.progress
+              ? `${syncStatus.progress.label}: ${formatDay(syncStatus.progress.start)} → ${formatDay(syncStatus.progress.end)}`
+              : "Starting…"}
+          {:else if syncStatus.last}
+            {syncStatus.last.message}
+            <span class="text-faint">· {formatDateTime(syncStatus.last.at)}</span>
+          {:else}
+            Not synced yet.
+          {/if}
+        </p>
+        <button
+          class="shrink-0 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:border-accent/50 disabled:opacity-40"
+          onclick={() => syncNow()}
+          disabled={!native || syncStatus.running}
+        >
+          {syncStatus.running ? "Syncing…" : "Sync now"}
+        </button>
+      </div>
+      <table class="mt-4 w-full text-sm">
+        <tbody>
+          {#each datasetRows as d (d.id)}
+            <tr class="border-t border-line">
+              <td class="py-1.5 text-muted">{d.label}</td>
+              <td class="py-1.5 text-right text-xs text-faint">
+                {#if d.state?.status === "error"}
+                  <span class="text-bad" title={d.state.error ?? ""}>error</span>
+                {:else if d.complete}
+                  since {formatDay(historyStart!)}
+                {:else if d.state?.backfilledFrom}
+                  back to {formatDay(d.state.backfilledFrom)}…
+                {:else}
+                  –
+                {/if}
+              </td>
+              <td class="w-16 py-1.5 text-right tabular-nums">{d.rows}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      <p class="mt-3 text-xs text-faint">
+        On launch, then every 30 minutes while the app is open. The last 3 days are always fetched again:
+        Garmin finalises sleep and HRV after you wake up.
       </p>
     </Card>
 
@@ -245,6 +333,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.1.0 · phase 1, step 1</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.2.0 · phase 1, step 2</p>
   </div>
 </div>

@@ -13,7 +13,8 @@
     "test": "npm run test -w @fenix/core",
     "db:generate": "npm run db:generate -w @fenix/core",
     "explore": "node scripts/explore.ts",
-    "coverage": "node scripts/coverage.ts"
+    "coverage": "node scripts/coverage.ts",
+    "sync": "node scripts/sync.ts"
   },
   "engines": {
     "node": ">=24"

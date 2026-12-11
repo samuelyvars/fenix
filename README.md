@@ -37,7 +37,21 @@ Node ≥ 24, Rust (cargo) and the Xcode Command Line Tools.
 | `npm test` | `core` tests (`node --test`) |
 | `npm run check` | Type checks (`core` + app) |
 | `npm run db:generate` | After changing `packages/core/src/db/schema.ts`: generates and bundles the migration |
+| `npm run sync [-- path.db]` | Runs the health sync from the terminal (default: the app's database) |
 | `npm run explore` / `npm run coverage` | API exploration scripts (step 0) |
+
+## Health sync
+
+`packages/core/src/sync/` imports daily summaries, sleep, HRV, Body Battery, VO2 max and the heart rate profile.
+
+- **First run:** imports the whole history, about 80 requests in under 2 minutes.
+  - Daily summaries go back year by year until two empty years; that sets where the history starts.
+  - The other datasets go back to that date, in chunks that respect Garmin's range limits.
+  - The import saves its position after each chunk, so it resumes where it stopped.
+- **Then:** on launch and every 30 minutes, only the last 3 days, about 5 requests.
+  Sleep and HRV are finalised after waking up, and Garmin can correct a day afterwards.
+- One row per day (or night) that has data; a missing day has no row, never zeros.
+  Each raw response is kept in `raw_payload`, one per endpoint and day.
 
 ## Where the data lives
 
@@ -54,7 +68,7 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 
 - [x] **0.** API exploration
 - [x] **1.** Skeleton: Tauri app, SQLite + migrations, Settings screen (key, connection test, database)
-- [ ] **2.** Health sync (history backfill + incremental sync)
+- [x] **2.** Health sync (history backfill + incremental sync)
 - [ ] **3.** Today, Sleep, Recovery screens
 - [ ] **4.** Activities (FIT files, map, elevation profile)
 - [ ] **5.** Metrics (load, fitness / fatigue / form, trail) → Fitness and Week screens

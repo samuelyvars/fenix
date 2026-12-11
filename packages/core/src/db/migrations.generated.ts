@@ -10,5 +10,15 @@ export const MIGRATIONS: Migration[] = [
       "CREATE TABLE `settings` (\n\t`key` text PRIMARY KEY NOT NULL,\n\t`value` text NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
       "CREATE TABLE `sync_state` (\n\t`dataset` text PRIMARY KEY NOT NULL,\n\t`synced_through` text,\n\t`backfilled_from` text,\n\t`last_run_at` text,\n\t`status` text DEFAULT 'idle' NOT NULL,\n\t`error` text\n);"
     ]
+  },
+  {
+    "id": "0001_health",
+    "statements": [
+      "CREATE TABLE `body_battery` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`samples` text NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE TABLE `daily_summary` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`steps` integer,\n\t`step_goal` integer,\n\t`distance_m` real,\n\t`floors_up` integer,\n\t`floors_down` integer,\n\t`calories_total` integer,\n\t`calories_active` integer,\n\t`calories_resting` integer,\n\t`hr_min` integer,\n\t`hr_max` integer,\n\t`hr_resting` integer,\n\t`intensity_moderate_min` integer,\n\t`intensity_vigorous_min` integer,\n\t`stress_avg` integer,\n\t`stress_max` integer,\n\t`stress_rest_min` integer,\n\t`stress_low_min` integer,\n\t`stress_medium_min` integer,\n\t`stress_high_min` integer,\n\t`stress_activity_min` integer,\n\t`stress_unmeasured_min` integer,\n\t`body_battery_min` integer,\n\t`body_battery_max` integer,\n\t`body_battery_charged` integer,\n\t`body_battery_drained` integer,\n\t`body_battery_latest` integer,\n\t`respiration_avg` real,\n\t`respiration_min` real,\n\t`respiration_max` real,\n\t`spo2_avg` real,\n\t`spo2_min` real,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE TABLE `hrv` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`last_night_avg` integer,\n\t`last_night_5min_high` integer,\n\t`weekly_avg` integer,\n\t`baseline_low_upper` integer,\n\t`baseline_balanced_low` integer,\n\t`baseline_balanced_upper` integer,\n\t`status` text,\n\t`feedback` text,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE TABLE `sleep` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`start_at` text,\n\t`end_at` text,\n\t`start_local` text,\n\t`end_local` text,\n\t`sleep_s` integer NOT NULL,\n\t`deep_s` integer,\n\t`light_s` integer,\n\t`rem_s` integer,\n\t`awake_s` integer,\n\t`nap_s` integer,\n\t`unmeasurable_s` integer,\n\t`awake_count` integer,\n\t`respiration_avg` real,\n\t`respiration_min` real,\n\t`respiration_max` real,\n\t`stress_avg` real,\n\t`score` integer,\n\t`score_qualifier` text,\n\t`need_min` integer,\n\t`need_baseline_min` integer,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE TABLE `vo2max` (\n\t`date` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`value` real NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tPRIMARY KEY(`date`, `sport`)\n);"
+    ]
   }
 ];

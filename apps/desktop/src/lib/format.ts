@@ -14,6 +14,23 @@ const dateLong = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numer
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 export const formatToday = (d = new Date()) => dateLong.format(d);
 
+const monthYear = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** YYYY-MM-DD → "Mar 2025" */
+export const formatMonth = (isoDate: string) => monthYear.format(new Date(`${isoDate}T00:00:00Z`));
+/** YYYY-MM-DD → "5 Dec 2024" */
+export const formatDay = (isoDate: string) => dayMonthYear.format(new Date(`${isoDate}T00:00:00Z`));
+
+/** "just now", "5 min ago", "3 h ago", then the date. */
+export function formatAgo(iso: string, now = Date.now()): string {
+  const min = Math.round((now - Date.parse(iso)) / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  if (min < 24 * 60) return `${Math.round(min / 60)} h ago`;
+  return formatDateTime(iso);
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   return typeof e === "string" ? e : JSON.stringify(e);

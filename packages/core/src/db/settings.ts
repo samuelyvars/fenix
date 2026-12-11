@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import type { Db } from "./driver.ts";
+import type { HeartRateProfile } from "../sync/parse.ts";
 import { settings } from "./schema.ts";
 
 /** Known settings and their types. */
@@ -12,6 +13,12 @@ export type Settings = {
   garminToken: string;
   /** Result of the last connection check. */
   lastConnectionCheck: { at: string; ok: boolean; message: string };
+  /** First day with Garmin data (YYYY-MM-DD), found by the history backfill. */
+  historyStart: string;
+  /** Heart rate profile used by Garmin (max, threshold, resting HR, zones), refreshed weekly. */
+  heartRateProfile: HeartRateProfile;
+  /** Result of the last sync. */
+  lastSync: { at: string; ok: boolean; message: string; requests: number };
 };
 
 export async function getSetting<K extends keyof Settings>(db: Db, key: K): Promise<Settings[K] | null> {

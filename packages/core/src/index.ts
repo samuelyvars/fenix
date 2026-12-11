@@ -6,3 +6,7 @@ export * from "./db/migrate.ts";
 export * from "./db/settings.ts";
 export * as schema from "./db/schema.ts";
 export * from "./garmin/client.ts";
+export * from "./sync/dates.ts";
+export * from "./sync/datasets.ts";
+export * from "./sync/engine.ts";
+export * from "./sync/parse.ts";

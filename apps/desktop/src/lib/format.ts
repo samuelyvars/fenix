@@ -55,6 +55,24 @@ export const formatClock = (local: string | null | undefined) => (local ? local.
 /** Integer with thousands separator: 12,840. */
 export const formatInt = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
 
+/** Seconds → "1:02:15", or "48:10" under an hour. */
+export function formatHms(seconds: number | null | undefined): string {
+  if (seconds == null) return "–";
+  const s = Math.round(seconds);
+  const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+/** Seconds per km → "5:12" */
+export function formatPace(secPerKm: number | null | undefined): string {
+  if (secPerKm == null || !Number.isFinite(secPerKm)) return "–";
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Metres → "10.24" (km, 2 decimals under 100 km). */
+export const formatKm = (m: number | null | undefined, digits = 2) => (m == null ? "–" : (m / 1000).toFixed(digits));
+
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   return typeof e === "string" ? e : JSON.stringify(e);

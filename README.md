@@ -53,6 +53,18 @@ Node ≥ 24, Rust (cargo) and the Xcode Command Line Tools.
 - One row per day (or night) that has data; a missing day has no row, never zeros.
   Each raw response is kept in `raw_payload`, one per endpoint and day.
 
+## Activities
+
+`packages/core/src/activities/` imports activities after the health data.
+
+- **List:** every activity from Garmin's activity list (distance, time, elevation, heart rate, load, training effect, time in zones).
+- **Detail:** the perceived effort and feel entered on the watch.
+  Recent activities (last 3 days) get it again, since it can be entered after the run.
+- **FIT file:** downloaded once per activity, decoded with Garmin's official FIT SDK into a 1 Hz track (position, altitude, heart rate, speed, cadence, power) and laps.
+  The raw file is kept, so a better decoder can run again later without new downloads.
+- **First run:** about 2 requests per activity (2 to 3 minutes for 75 activities). Then about one request per sync, plus 2 per new activity.
+- The map uses [OpenFreeMap](https://openfreemap.org) tiles (free, no key). Everything else works offline.
+
 ## Where the data lives
 
 | What | Where |
@@ -70,7 +82,7 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 - [x] **1.** Skeleton: Tauri app, SQLite + migrations, Settings screen (key, connection test, database)
 - [x] **2.** Health sync (history backfill + incremental sync)
 - [x] **3.** Today, Sleep, Recovery screens
-- [ ] **4.** Activities (FIT files, map, elevation profile)
+- [x] **4.** Activities (FIT files, map, elevation profile)
 - [ ] **5.** Metrics (load, fitness / fatigue / form, trail) → Fitness and Week screens
 - [ ] **6.** Journal + daily readiness score
 - [ ] **7.** MCP server for Claude Desktop + planned sessions

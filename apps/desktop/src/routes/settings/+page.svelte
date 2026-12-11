@@ -76,8 +76,14 @@
     DATASETS.map((ds) => {
       const st = syncStates.find((s) => s.dataset === ds.id);
       const complete = !!(st?.backfilledFrom && historyStart && st.backfilledFrom <= historyStart);
-      return { id: ds.id, label: ds.label, state: st, complete, rows: rowCount(ds.id) };
-    }),
+      return { id: ds.id as string, label: ds.label, state: st, complete, rows: rowCount(ds.id) };
+    }).concat(
+      (() => {
+        // Activities go back to the oldest one on Garmin: complete once a run has ended.
+        const st = syncStates.find((s) => s.dataset === "activities");
+        return [{ id: "activities", label: "Activities", state: st, complete: false, rows: rowCount("activity") }];
+      })(),
+    ),
   );
 
   async function testConnection() {
@@ -289,6 +295,8 @@
               <td class="py-1.5 text-right text-xs text-faint">
                 {#if d.state?.status === "error"}
                   <span class="text-bad" title={d.state.error ?? ""}>error</span>
+                {:else if d.id === "activities" && d.state?.syncedThrough && d.state.backfilledFrom}
+                  since {formatDay(d.state.backfilledFrom)}
                 {:else if d.complete}
                   since {formatDay(historyStart!)}
                 {:else if d.state?.backfilledFrom}
@@ -333,6 +341,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.2.0 · phase 1, step 2</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.3.0 · phase 1, step 4</p>
   </div>
 </div>

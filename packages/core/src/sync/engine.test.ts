@@ -4,7 +4,8 @@ import { count } from "drizzle-orm";
 import { createDb, type Db } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
-import { dailySummary, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
+import { activity, activityTrack, dailySummary, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
+import { activityDetail, activityFitZip, activityListItem } from "../activities/fixtures.ts";
 import { getSetting } from "../db/settings.ts";
 import { GarminHttpError, type GarminClient } from "../garmin/client.ts";
 import { addDays, daysBetween } from "./dates.ts";
@@ -18,8 +19,14 @@ const FIRST_DAY = "2025-01-10";
  * Fake Personal API: data every day from FIRST_DAY to today, a night with the watch
  * every 3rd day, a VO2 max estimate every 7th day. Rejects ranges longer than Garmin's limits.
  */
-function fakeGarmin(opts: { failOnCall?: number; firstDay?: string } = {}) {
+function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?: [number, string, string][] } = {}) {
   const firstDay = opts.firstDay ?? FIRST_DAY;
+  // Newest first, like Garmin's list.
+  const activities = opts.activities ?? [
+    [3, "2026-12-01", "running"],
+    [2, "2026-10-15", "trail_running"],
+    [1, "2025-06-01", "soccer"],
+  ];
   const calls: string[] = [];
   const days = (start: string, end: string) => {
     const out: string[] = [];
@@ -35,11 +42,21 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string } = {}) {
   const limit = (path: string, start: string, end: string, max: number) => {
     if (daysBetween(start, end) + 1 > max) throw new GarminHttpError(400, path, "range too long");
   };
-  const client: Pick<GarminClient, "get"> = {
+  const client: Pick<GarminClient, "get" | "download"> = {
+    async download(path: string) {
+      calls.push(path);
+      const id = Number(path.split("/").at(-1));
+      return activityFitZip(activities.find((a) => a[0] === id)![1]);
+    },
     async get<T>(path: string, params?: Record<string, string | number | boolean | undefined>) {
-      calls.push(params?.startDate ? `${path}?${params.startDate}..${params.endDate}` : path);
+      calls.push(params?.startDate ? `${path}?${params.startDate}..${params.endDate}` : params?.limit ? `${path}?${params.start}+${params.limit}` : path);
       if (calls.length === opts.failOnCall) throw new GarminHttpError(504, path, "");
       const ok = (data: unknown, status = 200) => ({ status, contentType: "application/json", data: data as T });
+      if (path.includes("activitylist-service")) {
+        const [start, limit] = [Number(params?.start), Number(params?.limit)];
+        return ok(activities.slice(start, start + limit).map(([id, date, type]) => activityListItem(id, date, type)));
+      }
+      if (path.startsWith("/activity-service/activity/")) return ok(activityDetail());
       if (path.includes("heartRateZones")) return ok(f.heartRateZones);
       const [s, e] = range(path, params);
       if (path.includes("dailysummaries")) return limit(path, s, e, 366), ok({ data: days(s, e).map((d) => f.dailySummaryItem(d)) });
@@ -88,21 +105,37 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
   assert.equal(calls.filter((c) => c.includes("dailySleep")).length, Math.ceil(totalDays / 31));
   assert.equal(calls.filter((c) => c.includes("/hrv/daily/")).length, Math.ceil(totalDays / 60));
   assert.equal(r.requests, calls.length);
-  assert.equal(progress.length, calls.length);
+  // One progress event per request, except an activity's detail + file, reported once.
+  assert.equal(progress.length, calls.length - calls.filter((c) => c.includes("download-service")).length);
 
   // No request before the first day, except the daily summaries that look for it.
   for (const c of calls.filter((c) => !c.includes("dailysummaries") && !c.includes("heartRate")))
     assert.ok(!c.includes("2024-"), c);
 
   const states = await db.select().from(syncState);
-  assert.equal(states.length, 5);
-  for (const s of states) {
+  assert.equal(states.length, 6); // 5 health datasets + activities
+  for (const s of states.filter((s) => s.dataset !== "activities")) {
     assert.equal(s.status, "idle");
     assert.equal(s.syncedThrough, TODAY);
     assert.ok(s.backfilledFrom! <= FIRST_DAY, `${s.dataset} backfilled from ${s.backfilledFrom}`);
   }
   assert.equal((await getSetting(db, "lastSync"))?.ok, true);
   assert.ok((await rows(db, rawPayload)) > 0);
+
+  // Activities: one list page, then detail + FIT for each.
+  assert.equal(await rows(db, activity), 3);
+  assert.equal(await rows(db, activityTrack), 3);
+  assert.equal(calls.filter((c) => c.includes("download-service")).length, 3);
+  const a = (await db.select().from(activity)).find((x) => x.id === 2)!;
+  assert.equal(a.sport, "trail");
+  assert.equal(a.rpe, 4);
+  const t = (await db.select().from(activityTrack)).find((x) => x.activityId === 2)!;
+  assert.equal(t.error, null);
+  const act = states.find((s) => s.dataset === "activities")!;
+  assert.equal(act.status, "idle");
+  assert.equal(act.backfilledFrom, "2025-06-01"); // oldest activity
+  assert.equal(JSON.parse(t.track!).t.length, 120);
+  assert.equal(JSON.parse(t.laps!).length, 2);
 });
 
 test("next sync only fetches the last days again", async () => {
@@ -110,9 +143,12 @@ test("next sync only fetches the last days again", async () => {
   await runSync({ db, client: fakeGarmin().client, today: "2026-12-10" });
   const { client, calls } = fakeGarmin();
   await runSync({ db, client, today: TODAY });
-  // One request per dataset (zones are less than a week old), from 2026-12-08 to 2026-12-11.
-  assert.equal(calls.length, 5);
-  assert.ok(calls.every((c) => c.includes("2026-12-08") && c.includes(TODAY)), calls.join("\n"));
+  // One request per health dataset (zones are less than a week old), from 2026-12-08 to 2026-12-11,
+  // and one short activity page: every activity is known, none is recent, no file to fetch.
+  const health = calls.filter((c) => !c.includes("activit"));
+  assert.equal(health.length, 5);
+  assert.ok(health.every((c) => c.includes("2026-12-08") && c.includes(TODAY)), health.join("\n"));
+  assert.deepEqual(calls.filter((c) => c.includes("activit")), ["/activitylist-service/activities/search/activities?0+20"]);
   assert.equal(await rows(db, dailySummary), daysBetween(FIRST_DAY, TODAY) + 1);
 });
 
@@ -148,8 +184,33 @@ test("an interrupted import resumes where it stopped", async () => {
 
 test("an account without any data does not loop", async () => {
   const db = await freshDb();
-  const { client, calls } = fakeGarmin({ firstDay: "2099-01-01" });
+  const { client, calls } = fakeGarmin({ firstDay: "2099-01-01", activities: [] });
   const r = await runSync({ db, client, today: TODAY });
   assert.equal(r.historyStart, TODAY);
-  assert.ok(calls.length <= 8, calls.join("\n"));
+  assert.ok(calls.length <= 9, calls.join("\n"));
+});
+
+test("a new activity is picked up, and recent ones get their perceived effort again", async () => {
+  const db = await freshDb();
+  await runSync({ db, client: fakeGarmin().client, today: TODAY });
+  const fake = fakeGarmin({
+    activities: [
+      [4, "2026-12-10", "running"],
+      [3, "2026-12-01", "running"],
+      [2, "2026-10-15", "trail_running"],
+      [1, "2025-06-01", "soccer"],
+    ],
+  });
+  await runSync({ db, client: fake.client, today: TODAY });
+  const act = fake.calls.filter((c) => c.includes("activit") || c.includes("download"));
+  assert.deepEqual(act, [
+    "/activitylist-service/activities/search/activities?0+20",
+    "/activity-service/activity/4",
+    "/download-service/files/activity/4",
+  ]);
+  assert.equal(await rows(db, activity), 4);
+  // Next day: activity 4 is still recent, its detail is fetched again (not its file).
+  const next = fakeGarmin({ activities: [[4, "2026-12-10", "running"], [3, "2026-12-01", "running"]] });
+  await runSync({ db, client: next.client, today: "2026-12-12" });
+  assert.deepEqual(next.calls.filter((c) => c.includes("activity/") || c.includes("download")), ["/activity-service/activity/4"]);
 });

@@ -18,6 +18,10 @@ export const COLORS = {
   awake: "#e76624",
 } as const;
 
+/** Sport colors (road, trail, other): validated all-pairs on the card surface, 2026-12-11. */
+export const SPORT_COLORS = { road: "#338ced", trail: "#e76624", other: "#00a888" } as const;
+export const SPORT_LABELS = { road: "Road", trail: "Trail", other: "Other" } as const;
+
 export const STAGES = [
   { key: "deep", label: "Deep", color: COLORS.deep },
   { key: "light", label: "Light", color: COLORS.light },

@@ -1,13 +1,13 @@
 // SQLite schema of Fenix.
 // After any change: `npm run db:generate` (generates the SQL migration and bundles it).
 //
-// Technical tables (settings, sync state, raw responses) + health tables (step 2).
-// Activities, load, journal and plan tables arrive with the steps that use them.
+// Technical tables (settings, sync state, raw responses), health tables (step 2), activities (step 4).
+// Load, journal and plan tables arrive with the steps that use them.
 // Health tables hold one row per day (or night) that actually has data: a missing day has no row,
 // it is never stored as zeros.
 
 import { sql } from "drizzle-orm";
-import { integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
 
@@ -154,3 +154,74 @@ export const vo2max = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.date, t.sport] })],
 );
+
+// ---------- Activities (step 4) ----------
+
+/** One row per activity: list fields (/activitylist-service) + perceived effort from the detail. */
+export const activity = sqliteTable(
+  "activity",
+  {
+    id: integer("id").primaryKey(),
+    /** Local start date (YYYY-MM-DD), used to join with daily data. */
+    date: text("date").notNull(),
+    /** Local wall-clock start (YYYY-MM-DDTHH:MM:SS) and UTC instant. */
+    startLocal: text("start_local").notNull(),
+    startAt: text("start_at").notNull(),
+    name: text("name"),
+    /** Garmin type key: running, trail_running, track_running… */
+    typeKey: text("type_key").notNull(),
+    /** road (road, track, treadmill), trail or other. */
+    sport: text("sport", { enum: ["road", "trail", "other"] }).notNull(),
+    location: text("location"),
+    distanceM: real("distance_m"),
+    durationS: real("duration_s"),
+    movingS: real("moving_s"),
+    elevationGainM: real("elevation_gain_m"),
+    elevationLossM: real("elevation_loss_m"),
+    minElevationM: real("min_elevation_m"),
+    maxElevationM: real("max_elevation_m"),
+    avgHr: integer("avg_hr"),
+    maxHr: integer("max_hr"),
+    /** m/s */
+    avgSpeed: real("avg_speed"),
+    /** Grade-adjusted speed (m/s): pace corrected for slopes. */
+    gapSpeed: real("gap_speed"),
+    avgCadence: real("avg_cadence"),
+    avgPower: integer("avg_power"),
+    calories: integer("calories"),
+    aerobicEffect: real("aerobic_effect"),
+    anaerobicEffect: real("anaerobic_effect"),
+    effectLabel: text("effect_label"),
+    /** Garmin training load of the activity. */
+    trainingLoad: real("training_load"),
+    vo2max: real("vo2max"),
+    /** Seconds in heart rate zones 1 to 5 (JSON array). */
+    hrZonesS: text("hr_zones_s"),
+    /** Perceived effort entered on the watch, 1-10. */
+    rpe: real("rpe"),
+    /** How it felt, entered on the watch: 0 (very weak) to 100 (very strong). */
+    feel: integer("feel"),
+    bodyBatteryDelta: integer("body_battery_delta"),
+    startLat: real("start_lat"),
+    startLon: real("start_lon"),
+    lapCount: integer("lap_count"),
+    detailFetchedAt: text("detail_fetched_at"),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [index("activity_date").on(t.date)],
+);
+
+/** FIT file of an activity and what we decoded from it (1 Hz track, laps). */
+export const activityTrack = sqliteTable("activity_track", {
+  activityId: integer("activity_id")
+    .primaryKey()
+    .references(() => activity.id, { onDelete: "cascade" }),
+  /** Raw .fit file, base64. */
+  fit: text("fit"),
+  /** Columnar JSON track (see activities/fit.ts). Null if decoding failed. */
+  track: text("track"),
+  /** JSON array of laps. */
+  laps: text("laps"),
+  error: text("error"),
+  fetchedAt: text("fetched_at").notNull().default(now),
+});

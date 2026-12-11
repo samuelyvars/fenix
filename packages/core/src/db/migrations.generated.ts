@@ -20,5 +20,13 @@ export const MIGRATIONS: Migration[] = [
       "CREATE TABLE `sleep` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`start_at` text,\n\t`end_at` text,\n\t`start_local` text,\n\t`end_local` text,\n\t`sleep_s` integer NOT NULL,\n\t`deep_s` integer,\n\t`light_s` integer,\n\t`rem_s` integer,\n\t`awake_s` integer,\n\t`nap_s` integer,\n\t`unmeasurable_s` integer,\n\t`awake_count` integer,\n\t`respiration_avg` real,\n\t`respiration_min` real,\n\t`respiration_max` real,\n\t`stress_avg` real,\n\t`score` integer,\n\t`score_qualifier` text,\n\t`need_min` integer,\n\t`need_baseline_min` integer,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
       "CREATE TABLE `vo2max` (\n\t`date` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`value` real NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tPRIMARY KEY(`date`, `sport`)\n);"
     ]
+  },
+  {
+    "id": "0002_activities",
+    "statements": [
+      "CREATE TABLE `activity` (\n\t`id` integer PRIMARY KEY NOT NULL,\n\t`date` text NOT NULL,\n\t`start_local` text NOT NULL,\n\t`start_at` text NOT NULL,\n\t`name` text,\n\t`type_key` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`location` text,\n\t`distance_m` real,\n\t`duration_s` real,\n\t`moving_s` real,\n\t`elevation_gain_m` real,\n\t`elevation_loss_m` real,\n\t`min_elevation_m` real,\n\t`max_elevation_m` real,\n\t`avg_hr` integer,\n\t`max_hr` integer,\n\t`avg_speed` real,\n\t`gap_speed` real,\n\t`avg_cadence` real,\n\t`avg_power` integer,\n\t`calories` integer,\n\t`aerobic_effect` real,\n\t`anaerobic_effect` real,\n\t`effect_label` text,\n\t`training_load` real,\n\t`vo2max` real,\n\t`hr_zones_s` text,\n\t`rpe` real,\n\t`feel` integer,\n\t`body_battery_delta` integer,\n\t`start_lat` real,\n\t`start_lon` real,\n\t`lap_count` integer,\n\t`detail_fetched_at` text,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE INDEX `activity_date` ON `activity` (`date`);",
+      "CREATE TABLE `activity_track` (\n\t`activity_id` integer PRIMARY KEY NOT NULL,\n\t`fit` text,\n\t`track` text,\n\t`laps` text,\n\t`error` text,\n\t`fetched_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tFOREIGN KEY (`activity_id`) REFERENCES `activity`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+    ]
   }
 ];

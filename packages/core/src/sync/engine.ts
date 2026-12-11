@@ -19,6 +19,7 @@ import { describeGarminError, type GarminClient } from "../garmin/client.ts";
 import { addDays, localToday, maxDate } from "./dates.ts";
 import { DATASETS, type Dataset, type DatasetId } from "./datasets.ts";
 import { parseHeartRateZones } from "./parse.ts";
+import { activitiesToFetch, fetchActivityFiles, syncActivityList } from "../activities/sync.ts";
 
 export const RECENT_DAYS = 3;
 const HR_ZONES_PATH = "/biometric-service/heartRateZones/v2";
@@ -28,7 +29,7 @@ const EMPTY_CHUNKS_TO_STOP = 2;
 const INSERT_BATCH = 100;
 
 export type SyncProgress = {
-  dataset: DatasetId | "heart_rate_zones";
+  dataset: DatasetId | "heart_rate_zones" | "activities";
   label: string;
   phase: "recent" | "history";
   /** Range being fetched. */
@@ -41,13 +42,13 @@ export type SyncProgress = {
 export type SyncResult = {
   requests: number;
   /** Rows written per dataset during this run. */
-  rows: Record<DatasetId, number>;
+  rows: Record<DatasetId | "activities", number>;
   historyStart: string | null;
 };
 
 export type SyncOptions = {
   db: Db;
-  client: Pick<GarminClient, "get">;
+  client: Pick<GarminClient, "get" | "download">;
   /** Local date of today (YYYY-MM-DD). Defaults to the machine's date. */
   today?: string;
   onProgress?: (p: SyncProgress) => void;
@@ -60,7 +61,7 @@ export async function getSyncStates(db: Db): Promise<SyncStateRow[]> {
   return db.select().from(syncState);
 }
 
-async function saveState(db: Db, dataset: DatasetId, patch: Partial<SyncStateRow>) {
+async function saveState(db: Db, dataset: DatasetId | "activities", patch: Partial<SyncStateRow>) {
   await db
     .insert(syncState)
     .values({ dataset, ...patch })
@@ -94,7 +95,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
   const today = opts.today ?? localToday();
   const result: SyncResult = {
     requests: 0,
-    rows: { daily_summary: 0, sleep: 0, hrv: 0, body_battery: 0, vo2max: 0 },
+    rows: { daily_summary: 0, sleep: 0, hrv: 0, body_battery: 0, vo2max: 0, activities: 0 },
     historyStart: await getSetting(db, "historyStart"),
   };
   const progress = (p: Omit<SyncProgress, "requests">) => opts.onProgress?.({ ...p, requests: result.requests });
@@ -102,7 +103,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
     if (opts.signal?.aborted) throw new Error("Sync cancelled.");
   };
 
-  let current: DatasetId | null = null;
+  let current: DatasetId | "activities" | null = null;
   try {
     // Heart rate profile: once a week.
     const profile = await getSetting(db, "heartRateProfile");
@@ -167,6 +168,29 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       }
       await saveState(db, ds.id, { status: "idle", lastRunAt: new Date().toISOString() });
     }
+
+    // Activities: list, then detail + FIT file of each one not stored yet.
+    current = "activities";
+    const actState = (await db.select().from(syncState).where(eq(syncState.dataset, "activities")))[0];
+    await saveState(db, "activities", { status: "running", error: null });
+    result.requests += await syncActivityList(db, client, () =>
+      progress({ dataset: "activities", label: "Activities", phase: "recent", start: today, end: today }),
+    );
+    const todo = await activitiesToFetch(db, today);
+    const firstImport = !actState?.backfilledFrom;
+    for (const a of todo) {
+      checkAbort();
+      progress({ dataset: "activities", label: "Activities", phase: a.hasTrack || !firstImport ? "recent" : "history", start: a.date, end: a.date });
+      result.requests += await fetchActivityFiles(db, client, a.id, !a.hasTrack);
+      result.rows.activities++;
+    }
+    const oldest = todo.at(-1)?.date ?? actState?.backfilledFrom ?? today;
+    await saveState(db, "activities", {
+      status: "idle",
+      syncedThrough: today,
+      backfilledFrom: actState?.backfilledFrom && actState.backfilledFrom < oldest ? actState.backfilledFrom : oldest,
+      lastRunAt: new Date().toISOString(),
+    });
     current = null;
 
     const total = Object.values(result.rows).reduce((a, b) => a + b, 0);

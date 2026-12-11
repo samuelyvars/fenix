@@ -13,3 +13,7 @@ export * from "./sync/parse.ts";
 export * from "./health/buckets.ts";
 export * from "./health/days.ts";
 export * from "./health/stats.ts";
+export * from "./activities/fit.ts";
+export * from "./activities/parse.ts";
+export * from "./activities/sync.ts";
+export * from "./activities/queries.ts";

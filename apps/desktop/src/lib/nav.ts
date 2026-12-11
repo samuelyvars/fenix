@@ -58,7 +58,7 @@ export const NAV: NavItem[] = [
     label: "Activities",
     icon: Footprints,
     step: 4,
-    upcoming: ["Filterable list: road / trail", "Map, elevation profile, HR and pace", "GAP, cardiac drift, vertical speed"],
+    upcoming: ["Filterable list: road / trail", "Map, elevation profile, HR and pace", "Laps, heart rate zones, perceived effort"],
   },
   {
     href: "/fitness",

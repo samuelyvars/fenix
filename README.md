@@ -142,14 +142,6 @@ fenix/
 `core` does not know where it runs: it is given a `fetch` and a SQLite driver. The app, the MCP server and
 the tests share it, and an iPhone app could too.
 
-## Roadmap
-
-- [x] Health sync, activities, metrics and recovery score
-- [x] AI coach, planned sessions and goal races
-- [x] Menu bar, background sync and backups
-- [x] Dark glass design with the three rings
-- [ ] iPhone app
-
 ## Credits
 
 Maps by [OpenFreeMap](https://openfreemap.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright),

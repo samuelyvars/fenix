@@ -1,15 +1,16 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { addDays, firstDataDay, listActivities, localToday, paceSecPerKm, type Activity, type Sport } from "@fenix/core";
+  import { addDays, firstDataDay, listActivities, localToday, type Activity, type Sport } from "@fenix/core";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Stat from "$lib/components/Stat.svelte";
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import { SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
+  import { speedText } from "$lib/activity";
   import { getDb } from "$lib/db";
   import { RANGES, period } from "$lib/health.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
-  import { errorMessage, formatDuration, formatInt, formatKm, formatPace, formatShortDay } from "$lib/format";
+  import { errorMessage, formatDuration, formatInt, formatKm, formatShortDay } from "$lib/format";
 
   const native = isTauri();
   let sport = $state<Sport | "all">("all");
@@ -97,7 +98,7 @@
               <th class="py-2 font-medium">Activity</th>
               <th class="py-2 text-right font-medium">Distance</th>
               <th class="py-2 text-right font-medium">Time</th>
-              <th class="py-2 text-right font-medium">Pace</th>
+              <th class="py-2 text-right font-medium">{sport === "other" ? "Speed" : "Pace"}</th>
               <th class="py-2 text-right font-medium">Elev. gain</th>
               <th class="py-2 text-right font-medium">Avg HR</th>
               <th class="py-2 pr-5 text-right font-medium">Load</th>
@@ -117,8 +118,8 @@
                 </td>
                 <td class="py-2.5 text-right">{formatKm(a.distanceM, 1)} <span class="text-faint">km</span></td>
                 <td class="py-2.5 text-right">{formatDuration(a.movingS ?? a.durationS)}</td>
-                <td class="py-2.5 text-right">{formatPace(paceSecPerKm(a.avgSpeed))} <span class="text-faint">/km</span></td>
-                <td class="py-2.5 text-right">{formatInt(a.elevationGainM)} <span class="text-faint">m</span></td>
+                <td class="py-2.5 text-right">{speedText(a.typeKey, a.avgSpeed).value} <span class="text-faint">{speedText(a.typeKey, a.avgSpeed).unit}</span></td>
+                <td class="py-2.5 text-right">{formatInt(a.elevationGainM)}{#if a.elevationGainM != null}&nbsp;<span class="text-faint">m</span>{/if}</td>
                 <td class="py-2.5 text-right">{a.avgHr ?? "–"}</td>
                 <td class="py-2.5 pr-5 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
               </tr>

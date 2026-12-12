@@ -1,4 +1,4 @@
-// Health data assembled per calendar day, with the reliability rules of step 3.
+// Health data assembled per calendar day, with its reliability rules.
 //
 // A watch worn only for workouts skews some values:
 // - Resting HR reads far too high without a recorded night: kept only with one.
@@ -7,7 +7,7 @@
 
 import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
-import { bodyBattery, dailySummary, hrv, sleep } from "../db/schema.ts";
+import { dailySummary, hrv, sleep } from "../db/schema.ts";
 import { addDays } from "../sync/dates.ts";
 
 export type DailySummary = typeof dailySummary.$inferSelect;
@@ -75,12 +75,6 @@ export async function lastNight(db: Db, date: string): Promise<Sleep | null> {
 export async function lastHrvReading(db: Db, date: string): Promise<Hrv | null> {
   const rows = await db.select().from(hrv).where(lte(hrv.date, date)).orderBy(desc(hrv.date)).limit(30);
   return rows.find((r) => r.lastNightAvg !== null) ?? null;
-}
-
-/** Body Battery samples ([epoch ms, level]) of one day, oldest first. */
-export async function bodyBatterySamples(db: Db, date: string): Promise<[number, number][]> {
-  const row = (await db.select().from(bodyBattery).where(eq(bodyBattery.date, date)))[0];
-  return row ? (JSON.parse(row.samples) as [number, number][]).sort((a, b) => a[0] - b[0]) : [];
 }
 
 /** First day with data (history start), or null if the database is empty. */

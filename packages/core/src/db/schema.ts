@@ -1,8 +1,8 @@
 // SQLite schema of Fenix.
 // After any change: `npm run db:generate` (generates the SQL migration and bundles it).
 //
-// Technical tables (settings, sync state, raw responses), health tables (step 2), activities (step 4),
-// activity metrics (step 5), planned sessions and goal races (step 7).
+// Technical tables (settings, sync state, raw responses), health tables, activities,
+// activity metrics, planned sessions and goal races.
 // Health tables hold one row per day (or night) that actually has data: a missing day has no row,
 // it is never stored as zeros.
 
@@ -49,7 +49,7 @@ export const rawPayload = sqliteTable(
   (t) => [uniqueIndex("raw_payload_endpoint_item").on(t.endpoint, t.itemKey)],
 );
 
-// ---------- Health (step 2) ----------
+// ---------- Health ----------
 
 /** One row per day: /usersummary-service/v2/dailysummaries. Durations in minutes. */
 export const dailySummary = sqliteTable("daily_summary", {
@@ -155,7 +155,7 @@ export const vo2max = sqliteTable(
   (t) => [primaryKey({ columns: [t.date, t.sport] })],
 );
 
-// ---------- Activities (step 4) ----------
+// ---------- Activities ----------
 
 /** One row per activity, from the activity list (/activitylist-service). */
 export const activity = sqliteTable(
@@ -221,7 +221,7 @@ export const activityTrack = sqliteTable("activity_track", {
   fetchedAt: text("fetched_at").notNull().default(now),
 });
 
-// ---------- Metrics (step 5) ----------
+// ---------- Metrics ----------
 
 /** What we compute from an activity's track (metrics/track.ts). Recomputed when METRICS_VERSION changes. */
 export const activityMetrics = sqliteTable("activity_metrics", {
@@ -247,7 +247,7 @@ export const activityMetrics = sqliteTable("activity_metrics", {
   computedAt: text("computed_at").notNull().default(now),
 });
 
-// ---------- Plan (step 7) ----------
+// ---------- Plan ----------
 
 /** Kinds of planned session. Their demand (rest, easy, hard) is in plan/kinds.ts. */
 export const SESSION_KINDS = ["rest", "recovery", "easy", "long", "tempo", "intervals", "hills", "race", "strength", "cross"] as const;

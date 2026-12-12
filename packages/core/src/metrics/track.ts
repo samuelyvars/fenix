@@ -70,9 +70,9 @@ export function grades(track: Track): (number | null)[] {
   return out;
 }
 
-/** Seconds each point stands for (time to the next point, capped: a pause is not moving time). */
-function durations(t: number[]) {
-  return t.map((v, i) => (i + 1 < t.length ? Math.min(Math.max(t[i + 1]! - v, 0), 5) : 1));
+/** Seconds each point stands for: time to the next point, capped, as a pause is not moving time. */
+export function durations(t: number[], cap = 5) {
+  return t.map((v, i) => (i + 1 < t.length ? Math.min(Math.max(t[i + 1]! - v, 0), cap) : 1));
 }
 
 /** Fastest time over `meters`, in seconds (linear interpolation inside the first second). */

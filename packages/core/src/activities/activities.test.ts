@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeFit, extractFit, fromBase64, toBase64 } from "./fit.ts";
+import { parseActivityDetails } from "./details.ts";
 import { parseActivityListItem, sportOf } from "./parse.ts";
 import { activityFitZip, activityListItem } from "./fixtures.ts";
 
@@ -42,4 +43,14 @@ test("not a FIT file is rejected; base64 round trip", () => {
   assert.throws(() => decodeFit(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])));
   const bytes = activityFitZip("2026-03-02");
   assert.deepEqual(fromBase64(toBase64(bytes)), bytes);
+});
+
+test("details for the Stats tab come from Garmin's list item", () => {
+  const d = parseActivityDetails(activityListItem(1, "2026-03-02"));
+  assert.equal(d.elapsedS, 3120);
+  assert.equal(d.maxSpeed, 5.1);
+  assert.equal(d.strideCm, 112.5);
+  assert.deepEqual(d.powerZonesS, [600, 0, 1200, 0, 0]);
+  assert.equal(d.maxPower, null);
+  assert.equal(parseActivityDetails({}).powerZonesS, null);
 });

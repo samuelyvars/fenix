@@ -1,10 +1,12 @@
-// Activity queries for the screens (and, later, the MCP server).
+// Activity queries for the screens and the MCP server.
 
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
-import { activity, activityMetrics, activityTrack } from "../db/schema.ts";
+import { activity, activityMetrics, activityTrack, rawPayload } from "../db/schema.ts";
+import { parseActivityDetails, type ActivityDetails } from "./details.ts";
 import type { Lap, Track } from "./fit.ts";
 import type { Sport } from "./parse.ts";
+import { ACTIVITY_LIST_PATH } from "./sync.ts";
 
 export type Activity = typeof activity.$inferSelect;
 
@@ -20,6 +22,7 @@ export async function getActivity(
   id: number,
 ): Promise<{
   activity: Activity;
+  details: ActivityDetails;
   metrics: typeof activityMetrics.$inferSelect | null;
   track: Track | null;
   laps: Lap[];
@@ -31,8 +34,11 @@ export async function getActivity(
     .from(activityTrack)
     .where(eq(activityTrack.activityId, id)))[0];
   const metrics = (await db.select().from(activityMetrics).where(eq(activityMetrics.activityId, id)))[0] ?? null;
+  const raw = (await db.select({ body: rawPayload.body }).from(rawPayload)
+    .where(and(eq(rawPayload.endpoint, ACTIVITY_LIST_PATH), eq(rawPayload.itemKey, String(id)))))[0];
   return {
     activity: a,
+    details: parseActivityDetails(raw?.body ? JSON.parse(raw.body) : {}),
     metrics,
     track: t?.track ? (JSON.parse(t.track) as Track) : null,
     laps: t?.laps ? (JSON.parse(t.laps) as Lap[]) : [],

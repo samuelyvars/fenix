@@ -1,13 +1,14 @@
 <!--
-  Line along the distance of an activity (elevation, heart rate, pace…).
+  Line along the distance (or time) of an activity (elevation, heart rate, pace…).
   Several TraceCharts share `hover` (an index into the track) so their crosshairs and the map move together.
 -->
 <script lang="ts">
   import { COLORS } from "./palette";
 
   type Props = {
-    /** Distance of each point, km (ascending). */
+    /** Position of each point (ascending), in `xUnit`. */
     x: number[];
+    xUnit?: "km" | "min";
     values: (number | null)[];
     color: string;
     label: string;
@@ -23,7 +24,7 @@
     hover?: number | null;
   };
   let {
-    x, values, color, label, format, area = false, invert = false, height = 120,
+    x, xUnit = "km", values, color, label, format, area = false, invert = false, height = 120,
     domain: fixedDomain, ticks: fixedTicks, hover = $bindable(null),
   }: Props = $props();
 
@@ -50,15 +51,18 @@
   /** One point per pixel column at most: mean of the values falling in it. */
   const points = $derived.by(() => {
     const cols = Math.max(1, Math.floor(plotW));
-    const sum = new Float64Array(cols), cnt = new Uint32Array(cols), xs = new Float64Array(cols);
+    const sum = new Float64Array(cols), cnt = new Uint32Array(cols), xs = new Float64Array(cols), missing = new Uint8Array(cols);
     for (let i = 0; i < x.length; i++) {
       const v = values[i];
-      if (v == null) continue;
       const c = Math.min(cols - 1, Math.floor((x[i]! / (xMax || 1)) * cols));
+      if (v == null) { missing[c] = 1; continue; }
       sum[c] += v; cnt[c]++; xs[c] += x[i]!;
     }
     const out: ({ x: number; y: number } | null)[] = [];
-    for (let c = 0; c < cols; c++) out.push(cnt[c] ? { x: xs[c]! / cnt[c]!, y: sum[c]! / cnt[c]! } : null);
+    // A column without any point (the watch skips some) is bridged; one with a missing value breaks the line.
+    for (let c = 0; c < cols; c++)
+      if (cnt[c]) out.push({ x: xs[c]! / cnt[c]!, y: sum[c]! / cnt[c]! });
+      else if (missing[c]) out.push(null);
     return out;
   });
   const path = $derived.by(() => {
@@ -89,14 +93,14 @@
   const yTicks = $derived(fixedTicks ?? niceTicks(domain[0], domain[1], 3));
   const xTicks = $derived(niceTicks(0, xMax, Math.max(2, Math.floor(plotW / 90))));
 
-  /** Index of the track point closest to a distance (x is ascending). */
-  function nearest(km: number) {
+  /** Index of the track point closest to a position (x is ascending). */
+  function nearest(at: number) {
     let lo = 0, hi = x.length - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (x[mid]! < km) lo = mid + 1; else hi = mid;
+      if (x[mid]! < at) lo = mid + 1; else hi = mid;
     }
-    return lo > 0 && Math.abs(x[lo - 1]! - km) < Math.abs(x[lo]! - km) ? lo - 1 : lo;
+    return lo > 0 && Math.abs(x[lo - 1]! - at) < Math.abs(x[lo]! - at) ? lo - 1 : lo;
   }
   function onMove(e: PointerEvent) {
     const r = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -118,7 +122,7 @@
         <text x={M.left - 8} y={sy(t)} dy="0.32em" text-anchor="end" font-size="10.5" fill={COLORS.faint} style="font-variant-numeric: tabular-nums">{format(t)}</text>
       {/each}
       {#each xTicks as t (t)}
-        <text x={sx(t)} y={height - 5} text-anchor="middle" font-size="10.5" fill={COLORS.faint}>{t} km</text>
+        <text x={sx(t)} y={height - 5} text-anchor="middle" font-size="10.5" fill={COLORS.faint}>{t} {xUnit}</text>
       {/each}
       {#if areaPath}<path d={areaPath} fill={color} opacity="0.1" />{/if}
       <path d={path} fill="none" stroke={color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />

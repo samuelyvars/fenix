@@ -70,6 +70,9 @@ export function formatPace(secPerKm: number | null | undefined): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** m/s → "26.8" (km/h). */
+export const formatSpeed = (mps: number | null | undefined) => (mps == null ? "–" : (mps * 3.6).toFixed(1));
+
 /** Metres → "10.24" (km, 2 decimals under 100 km). */
 export const formatKm = (m: number | null | undefined, digits = 2) => (m == null ? "–" : (m / 1000).toFixed(digits));
 

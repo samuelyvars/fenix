@@ -27,6 +27,7 @@ import {
   saveGoalRace,
   totals,
   updateSession,
+  usesPace,
   vo2maxHistory,
   weekStart,
   weeks,
@@ -34,7 +35,7 @@ import {
   type NewSession,
 } from "@fenix/core";
 import { compact, hms, km, pace, parseHms, round } from "./format.ts";
-import { KINDS_HELP, activitySummary, lapView, loadView, metricsView, raceView, readinessView, resultView, sessionView } from "./views.ts";
+import { KINDS_HELP, activitySummary, detailsView, lapView, loadView, metricsView, raceView, readinessView, resultView, sessionView, sportView } from "./views.ts";
 
 export type ToolOptions = { today: () => string };
 
@@ -282,7 +283,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       title: "Activity detail",
       description:
         "One activity in detail: summary, time in heart rate zones, laps, and computed metrics (best efforts, cardiac drift, " +
-        "climbing speed, descent pace, pace in zone 2). Cardiac drift only means something on steady road runs.",
+        "climbing speed, descent pace, pace in zone 2), running form and power. Team sports: top speed, sprints. Skiing: top speed, vertical drop, runs. Cardiac drift only means something on steady road runs.",
       inputSchema: { id: z.number().int().describe("Activity id, from list_activities") },
       annotations: READ,
     },
@@ -294,10 +295,13 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
         ...activitySummary(d.activity),
         location: d.activity.location,
         calories: d.activity.calories,
-        avgCadence: round(d.activity.avgCadence),
+        avgCadence: usesPace(d.activity.typeKey) ? round(d.activity.avgCadence) : null,
+        avgPowerW: d.activity.avgPower,
+        details: detailsView(d.activity.typeKey, d.details),
         timeInHrZonesMin: zones ? Object.fromEntries(zones.map((s, i) => [`zone${i + 1}`, round(s / 60)])) : null,
-        metrics: metricsView(d.metrics),
-        laps: d.laps.length > 1 ? d.laps.map(lapView) : null,
+        metrics: usesPace(d.activity.typeKey) ? metricsView(d.metrics) : null,
+        speed: sportView(d.activity.typeKey, d.track),
+        laps: d.laps.length > 1 ? d.laps.map(lapView(d.activity.typeKey)) : null,
       });
     }),
   );

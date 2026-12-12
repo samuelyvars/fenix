@@ -59,3 +59,15 @@
   color: var(--color-muted);
   font-weight: 600;
 }
+
+/* Map credits in the app's colours instead of MapLibre's white. */
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--color-surface);
+  color: var(--color-faint);
+}
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: var(--color-muted);
+}
+.maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(0.7);
+}

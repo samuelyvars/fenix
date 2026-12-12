@@ -42,7 +42,7 @@ async function setup() {
     const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
     return { error: r.isError ?? false, text: r.content[0]!.text, data: r.isError ? null : JSON.parse(r.content[0]!.text) };
   };
-  return { client, call };
+  return { client, call, db };
 }
 
 test("lists the tools, with read-only hints on reads", async () => {
@@ -148,4 +148,23 @@ test("invalid input is refused before reaching the database", async () => {
   assert.ok(r.error);
   const k = await call("plan_sessions", { sessions: [{ date: "2026-12-12", sport: "road", kind: "fartlek", title: "x" }] });
   assert.ok(k.error);
+});
+
+test("activity detail: laps from 1, speed for team sports", async () => {
+  const { call, db } = await setup();
+  const speed = [1, 2, 6, 6, 1, 1];
+  const track = {
+    t: speed.map((_, i) => i), speed, dist: speed.map((_, i) => i * 3),
+    lat: speed.map(() => 45), lon: speed.map(() => 5),
+    alt: speed.map(() => null), hr: speed.map(() => 150), cadence: speed.map(() => null), power: speed.map(() => null),
+  };
+  const lap = { startS: 0, timerS: 3, distanceM: 9, avgSpeed: 3, gapSpeed: null, avgHr: 150, maxHr: 160, ascentM: null, descentM: null, avgPower: null, avgCadence: null };
+  await db.insert(schema.activity).values(parseActivityListItem(activityListItem(900, TODAY, "soccer"))!);
+  await db.insert(schema.activityTrack).values({ activityId: 900, track: JSON.stringify(track), laps: JSON.stringify([{ ...lap, index: 1 }, { ...lap, index: 2 }]) });
+  const { data } = await call("get_activity", { id: 900 });
+  assert.deepEqual(data.laps.map((l: { lap: number }) => l.lap), [1, 2]);
+  assert.equal(data.speed.topSpeedKmh, 21.6);
+  assert.equal(data.speed.sprintsAbove20Kmh, 1);
+  assert.equal(data.pace, undefined);
+  assert.equal(data.laps[0].avgSpeedKmh, 10.8);
 });

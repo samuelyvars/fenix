@@ -2,7 +2,7 @@
   import { isTauri } from "@tauri-apps/api/core";
   import {
     addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate,
-    DONE_RATIO, paceSecPerKm, totals, weekStart,
+    DONE_RATIO, totals, weekStart,
     type ActivityStats, type GoalRace, type PlannedSession, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
@@ -11,10 +11,11 @@
   import IntensityBar from "$lib/components/IntensityBar.svelte";
   import SessionRow from "$lib/components/SessionRow.svelte";
   import { SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
+  import { speedText } from "$lib/activity";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
-  import { errorMessage, formatDuration, formatInt, formatKm, formatPace, formatShortDay } from "$lib/format";
+  import { errorMessage, formatDuration, formatInt, formatKm, formatShortDay } from "$lib/format";
 
   const native = isTauri();
   const today = localToday();
@@ -134,7 +135,7 @@
                       <span class="truncate font-medium group-hover:text-accent">{a.name ?? "Activity"}</span>
                     </span>
                     <span class="text-xs whitespace-nowrap text-muted tabular-nums">
-                      {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {formatPace(paceSecPerKm(a.avgSpeed))} /km · +{formatInt(a.elevationGainM)} m · load {Math.round(a.trainingLoad ?? 0)}
+                      {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? ` · +${formatInt(a.elevationGainM)} m` : ""} · load {Math.round(a.trainingLoad ?? 0)}
                     </span>
                   </a>
                 {:else}

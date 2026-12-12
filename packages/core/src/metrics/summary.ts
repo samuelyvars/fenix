@@ -116,10 +116,8 @@ export function efficiency(a: ActivityStats): number | null {
 }
 
 /** Steady runs (Garmin's main training effect), where drift and efficiency mean something: not intervals. */
-export const STEADY_EFFECTS = new Set(["AEROBIC_BASE", "RECOVERY", "TEMPO"]);
+const STEADY_EFFECTS = new Set(["AEROBIC_BASE", "RECOVERY", "TEMPO"]);
 export const isSteady = (a: ActivityStats) => STEADY_EFFECTS.has(a.effectLabel ?? "");
-/** Cardiac drift is read on steady road runs only: on trail, hiking and descents change the effort. */
-export const driftOf = (a: ActivityStats) => (a.sport === "road" && isSteady(a) ? (a.metrics?.decouplingPct ?? null) : null);
 
 /** Garmin's running VO2 max estimates, oldest first. */
 export async function vo2maxHistory(db: Db): Promise<{ date: string; value: number }[]> {

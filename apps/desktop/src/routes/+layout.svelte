@@ -119,7 +119,7 @@
   </aside>
 
   <!-- Content -->
-  <main class="relative flex-1 overflow-y-auto">
+  <main class="relative flex-1 overflow-y-auto [scrollbar-gutter:stable]">
     <div class="sticky top-0 z-10 h-12 bg-bg/80 backdrop-blur" data-tauri-drag-region></div>
     <div class="mx-auto max-w-6xl px-10 pb-16">
       {#if !native}

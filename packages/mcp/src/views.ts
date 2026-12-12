@@ -4,9 +4,16 @@ import {
   BEST_EFFORT_LABELS,
   KIND_INFO,
   adaptation,
+  fieldStats,
   formVerdict,
   ratioVerdict,
+  skiRuns,
+  skiTotals,
+  sportKind,
+  topSpeed,
+  usesPace,
   type Activity,
+  type ActivityDetails,
   type ActivityMetrics,
   type GoalRace,
   type Lap,
@@ -14,8 +21,12 @@ import {
   type PlannedSession,
   type Readiness,
   type SessionResult,
+  type Track,
 } from "@fenix/core";
-import { compact, hms, km, pace, round } from "./format.ts";
+import { compact, hms, km, kmh, pace, round } from "./format.ts";
+
+/** Pace on foot, km/h otherwise. */
+const speedView = (typeKey: string, speed: number | null) => (usesPace(typeKey) ? { pace: pace(speed) } : { avgSpeedKmh: kmh(speed) });
 
 export function activitySummary(a: Activity) {
   return compact({
@@ -28,8 +39,8 @@ export function activitySummary(a: Activity) {
     distanceKm: km(a.distanceM),
     movingTime: hms(a.movingS ?? a.durationS),
     elapsedTime: a.durationS && a.movingS && a.durationS - a.movingS > 60 ? hms(a.durationS) : null,
-    pace: a.sport === "other" ? null : pace(a.avgSpeed),
-    gradeAdjustedPace: a.sport === "other" ? null : pace(a.gapSpeed),
+    ...speedView(a.typeKey, a.avgSpeed),
+    gradeAdjustedPace: usesPace(a.typeKey) ? pace(a.gapSpeed) : null,
     ascentM: round(a.elevationGainM),
     descentM: round(a.elevationLossM),
     avgHr: a.avgHr,
@@ -58,12 +69,50 @@ export function metricsView(m: ActivityMetrics | null) {
   });
 }
 
-export const lapView = (l: Lap) =>
+/** Running form, power and the like, from Garmin's own figures. */
+export function detailsView(typeKey: string, d: ActivityDetails) {
+  const onFoot = usesPace(typeKey);
+  return compact({
+    bestPace: onFoot ? pace(d.maxSpeed) : null,
+    strideM: onFoot ? round(d.strideCm == null ? null : d.strideCm / 100, 2) : null,
+    groundContactMs: round(d.groundContactMs),
+    verticalOscillationCm: round(d.verticalOscillationCm, 1),
+    verticalRatioPct: round(d.verticalRatioPct, 1),
+    normalisedPowerW: round(d.normPower),
+    maxPowerW: round(d.maxPower),
+    vigorousMin: d.vigorousMin,
+    moderateMin: d.moderateMin,
+    sweatLossMl: round(d.sweatMl),
+  });
+}
+
+/** Top speed, sprints or ski runs: sports read in speed only. */
+export function sportView(typeKey: string, track: Track | null) {
+  if (!track || usesPace(typeKey)) return null;
+  const kind = sportKind(typeKey);
+  if (kind === "field") {
+    const s = fieldStats(track);
+    return compact({ topSpeedKmh: kmh(s.topSpeed), sprintsAbove20Kmh: s.sprints, metresAbove15Kmh: round(s.fastM), metresPerMin: round(s.metresPerMin) });
+  }
+  const runs = kind === "downhill" ? skiRuns(track) : [];
+  if (!runs.length) return compact({ topSpeedKmh: kmh(topSpeed(track)) });
+  const t = skiTotals(runs);
+  return compact({
+    topSpeedKmh: kmh(t.topSpeed),
+    avgSpeedSkiingKmh: kmh(t.avgSpeed),
+    verticalDropM: round(t.dropM),
+    distanceSkiedKm: km(t.distanceM),
+    timeSkiing: hms(t.movingS),
+    runs: runs.map((r) => compact({ dropM: round(r.dropM), distanceKm: km(r.distanceM), time: hms(r.movingS), topSpeedKmh: kmh(r.topSpeed) })),
+  });
+}
+
+export const lapView = (typeKey: string) => (l: Lap) =>
   compact({
-    lap: l.index + 1,
+    lap: l.index,
     distanceKm: km(l.distanceM),
     time: hms(l.timerS),
-    pace: pace(l.avgSpeed),
+    ...speedView(typeKey, l.avgSpeed),
     avgHr: l.avgHr,
     maxHr: l.maxHr,
     ascentM: round(l.ascentM),

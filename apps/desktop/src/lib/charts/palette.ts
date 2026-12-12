@@ -38,3 +38,21 @@ export const STAGES = [
   { key: "rem", label: "REM", color: COLORS.rem },
   { key: "awake", label: "Awake", color: COLORS.awake },
 ] as const;
+
+/** Heatmap, the usual sports colours: transparent, blue, green, yellow, red. Always shown with its legend. */
+const HEAT_STOPS: [at: number, rgba: [number, number, number, number]][] = [
+  [0, [30, 60, 220, 0]],
+  [0.12, [30, 90, 240, 130]],
+  [0.3, [0, 190, 220, 175]],
+  [0.5, [40, 205, 80, 195]],
+  [0.7, [250, 225, 40, 215]],
+  [0.85, [250, 135, 25, 225]],
+  [1, [225, 25, 25, 235]],
+];
+export function heatColor(v: number): [number, number, number, number] {
+  const i = Math.max(1, HEAT_STOPS.findIndex(([at]) => at >= v));
+  const [a, from] = HEAT_STOPS[i - 1]!, [b, to] = HEAT_STOPS[i]!;
+  const k = (v - a) / (b - a);
+  return from.map((c, j) => Math.round(c + (to[j]! - c) * k)) as [number, number, number, number];
+}
+export const HEAT_GRADIENT = `linear-gradient(to right, ${HEAT_STOPS.map(([at, [r, g, b, a]]) => `rgb(${r} ${g} ${b} / ${a / 255}) ${at * 100}%`).join(", ")})`;

@@ -1,6 +1,6 @@
 // Minimal SQLite interface, implemented differently depending on where the code runs:
 // - Tauri app: Tauri's SQL plugin (apps/desktop/src/lib/db.ts)
-// - Node (tests, scripts, future MCP server): node:sqlite (./node-driver.ts)
+// - Node (tests, scripts, MCP server): node:sqlite (./node-driver.ts)
 
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import * as schema from "./schema.ts";

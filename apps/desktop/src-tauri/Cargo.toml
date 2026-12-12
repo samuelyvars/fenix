@@ -1,6 +1,6 @@
 [package]
 name = "fenix"
-version = "0.7.0"
+version = "0.8.0"
 description = "Fenix: personal health and training dashboard"
 authors = ["Samuel Yvars"]
 edition = "2024"

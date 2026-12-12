@@ -2,6 +2,8 @@
 
 export const round = (v: number | null | undefined, digits = 0) => (v == null || !Number.isFinite(v) ? null : Number(v.toFixed(digits)));
 export const km = (m: number | null | undefined) => round(m == null ? null : m / 1000, 2);
+/** m/s → km/h, one decimal. */
+export const kmh = (speed: number | null | undefined) => round(speed == null ? null : speed * 3.6, 1);
 
 /** "1:02:13" or "45:10". */
 export function hms(s: number | null | undefined): string | null {

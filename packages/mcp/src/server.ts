@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Fenix MCP server for Claude Desktop (stdio).
+// Reads the app's database; writes only the plan (planned sessions, goal races).
+// Database: the app's (macOS), or FENIX_DB.
+
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { createDb, localToday, migrate } from "@fenix/core";
+import { nodeSqliteDriver } from "@fenix/core/db/node";
+import { INSTRUCTIONS, SERVER_NAME, SERVER_TITLE, SERVER_VERSION } from "./info.ts";
+import { registerTools } from "./tools.ts";
+
+const path = process.env.FENIX_DB ?? join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db");
+if (!existsSync(path)) {
+  // stdout belongs to the protocol: messages go to stderr (Claude Desktop shows it in its MCP logs).
+  console.error(`Fenix database not found at ${path}. Open the Fenix app once, or set FENIX_DB.`);
+  process.exit(1);
+}
+
+const driver = nodeSqliteDriver(path);
+await migrate(driver); // same migrations as the app: harmless when already applied
+const server = new McpServer({ name: SERVER_NAME, title: SERVER_TITLE, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
+registerTools(server, createDb(driver), { today: () => localToday() });
+await server.connect(new StdioServerTransport());
+console.error(`Fenix MCP server ready (${path})`);

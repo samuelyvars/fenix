@@ -1,13 +1,15 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import {
-    addDays, formVerdict, intensity, loadActivityStats, loadSeries, localToday, minDate, paceSecPerKm, totals, weekStart,
-    type ActivityStats, type Totals,
+    addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate,
+    DONE_RATIO, paceSecPerKm, totals, weekStart,
+    type ActivityStats, type GoalRace, type PlannedSession, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import IntensityBar from "$lib/components/IntensityBar.svelte";
+  import SessionRow from "$lib/components/SessionRow.svelte";
   import { SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
@@ -17,15 +19,29 @@
   const native = isTauri();
   const today = localToday();
   const thisWeek = weekStart(today);
+  /** Planned weeks can be browsed ahead. */
+  const lastWeek = addDays(thisWeek, 7 * 12);
   let week = $state(thisWeek);
   let acts = $state<ActivityStats[]>([]);
+  let planned = $state<PlannedSession[]>([]);
+  let races = $state<GoalRace[]>([]);
 
   $effect(() => {
     void syncStatus.version;
     if (!native) return;
     getDb()
-      .then(({ db }) => loadActivityStats(db))
-      .then((a) => (acts = a))
+      .then(({ db }) => Promise.all([loadActivityStats(db), listGoalRaces(db, today)]))
+      .then(([a, r]) => ((acts = a), (races = r)))
+      .catch((e) => (appState.dbError = errorMessage(e)));
+  });
+
+  $effect(() => {
+    void syncStatus.version;
+    const [from, to] = [week, addDays(week, 6)];
+    if (!native) return;
+    getDb()
+      .then(({ db }) => listPlanned(db, from, to))
+      .then((p) => (planned = p))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -35,12 +51,18 @@
   // Average of the 4 weeks before, to compare with.
   const before = $derived(totals(acts.filter((a) => a.date >= addDays(week, -28) && a.date < week)));
   const avg = (pick: (x: Totals) => number) => pick(before) / 4;
+  const plan = $derived(matchPlan(planned, inWeek, today));
   const days = $derived(
     Array.from({ length: 7 }, (_, i) => {
       const date = addDays(week, i);
-      return { date, acts: inWeek.filter((a) => a.date === date) };
+      return { date, sessions: plan.results.filter((r) => r.session.date === date), acts: plan.unplanned.filter((a) => a.date === date) };
     }),
   );
+  // Planned vs done: sessions with a target (rest days aside), and distance.
+  const work = $derived(plan.results.filter((r) => r.status !== "rest"));
+  const due = $derived(work.filter((r) => r.session.date <= today));
+  const doneCount = $derived(due.filter((r) => r.status === "done").length);
+  const plannedKm = $derived(work.reduce((a, r) => a + (r.session.distanceM ?? 0), 0) / 1000);
   const zones = $derived(intensity(inWeek));
 
   const series = $derived(acts.length ? loadSeries(acts.map((a) => ({ date: a.date, load: a.trainingLoad })), acts[0]!.date, today) : []);
@@ -56,7 +78,7 @@
   ]);
   const change = (now: number, avg: number) => (avg > 0 ? `${now >= avg ? "+" : "−"}${Math.round((Math.abs(now - avg) / avg) * 100)} %` : "");
   const signed = (v: number | null | undefined) => (v == null ? "–" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
-  const title = $derived(week === thisWeek ? "This week" : week === addDays(thisWeek, -7) ? "Last week" : `Week of ${formatShortDay(week)}`);
+  const title = $derived(week === thisWeek ? "This week" : week === addDays(thisWeek, -7) ? "Last week" : week === addDays(thisWeek, 7) ? "Next week" : `Week of ${formatShortDay(week)}`);
 </script>
 
 <PageHeader title={title} subtitle="{formatShortDay(week)} – {formatShortDay(end)}">
@@ -71,7 +93,7 @@
     <button
       class="rounded-lg border border-line bg-surface p-1.5 text-muted hover:text-ink disabled:opacity-40"
       aria-label="Next week"
-      disabled={week >= thisWeek}
+      disabled={week >= lastWeek}
       onclick={() => (week = addDays(week, 7))}>
       <ChevronRight size={16} />
     </button>
@@ -99,9 +121,12 @@
       <Card title="Day by day">
         <div class="flex flex-col">
           {#each days as d (d.date)}
-            <div class="grid grid-cols-[110px_1fr] gap-4 border-t border-line py-2.5 first:border-0 {d.date > today ? 'opacity-40' : ''}">
+            <div class="grid grid-cols-[110px_1fr] gap-4 border-t border-line py-2.5 first:border-0 {d.date > today && !d.sessions.length ? 'opacity-40' : ''}">
               <p class="text-sm {d.date === today ? 'font-semibold text-accent' : 'text-muted'}">{formatShortDay(d.date)}</p>
               <div class="flex flex-col gap-1.5">
+                {#each d.sessions as r (r.session.id)}
+                  <SessionRow result={r} />
+                {/each}
                 {#each d.acts as a (a.id)}
                   <a href="/activities/{a.id}" class="group grid grid-cols-[1fr_auto] items-baseline gap-4 text-sm">
                     <span class="flex min-w-0 items-center gap-2">
@@ -113,7 +138,7 @@
                     </span>
                   </a>
                 {:else}
-                  <p class="text-sm text-faint">{d.date > today ? "" : "Rest"}</p>
+                  {#if !d.sessions.length}<p class="text-sm text-faint">{d.date > today ? "" : "Rest"}</p>{/if}
                 {/each}
               </div>
             </div>
@@ -121,6 +146,26 @@
         </div>
       </Card>
       <div class="flex flex-col gap-4">
+        <Card title="Plan">
+          {#if work.length}
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-[11px] text-muted">Sessions done</p>
+                <p class="figures mt-1 text-2xl font-semibold">{doneCount}<span class="ml-1 text-sm font-normal text-faint">/ {due.length} due</span></p>
+                <p class="text-xs text-muted">{work.length} planned this week</p>
+              </div>
+              <div>
+                <p class="text-[11px] text-muted">Distance</p>
+                <p class="figures mt-1 text-2xl font-semibold">{formatKm(t.distanceM, 0)}<span class="ml-1 text-sm font-normal text-faint">/ {Math.round(plannedKm)} km</span></p>
+                <p class="text-xs text-muted">done / planned</p>
+              </div>
+            </div>
+            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time).</p>
+          {:else}
+            <p class="text-sm text-muted">Nothing planned this week.</p>
+            <p class="mt-2 text-xs text-faint">Ask the Coach in Claude Desktop to plan it: sessions show here, next to what you did.</p>
+          {/if}
+        </Card>
         <Card title="Intensity">
           <IntensityBar {...zones} />
         </Card>
@@ -143,6 +188,21 @@
             <p class="text-sm text-muted">Before your first activity.</p>
           {/if}
         </Card>
+        {#if races.length}
+          <Card title="Goal races">
+            <ul class="flex flex-col gap-3">
+              {#each races as r (r.id)}
+                <li class="flex items-baseline justify-between gap-3 text-sm">
+                  <span class="min-w-0">
+                    <span class="font-medium">{r.name}</span>
+                    <span class="ml-1.5 text-xs text-faint">{r.priority} · {formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
+                  </span>
+                  <span class="figures shrink-0 text-xs text-muted">{daysBetween(today, r.date)} d</span>
+                </li>
+              {/each}
+            </ul>
+          </Card>
+        {/if}
       </div>
     </div>
   </div>

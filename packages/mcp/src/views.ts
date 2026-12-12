@@ -1,0 +1,139 @@
+// What the MCP tools return: database rows turned into plain, readable objects.
+
+import {
+  BEST_EFFORT_LABELS,
+  KIND_INFO,
+  adaptation,
+  formVerdict,
+  ratioVerdict,
+  type Activity,
+  type ActivityMetrics,
+  type GoalRace,
+  type Lap,
+  type LoadDay,
+  type PlannedSession,
+  type Readiness,
+  type SessionResult,
+} from "@fenix/core";
+import { compact, hms, km, pace, round } from "./format.ts";
+
+export function activitySummary(a: Activity) {
+  return compact({
+    id: a.id,
+    date: a.date,
+    start: a.startLocal.slice(11, 16),
+    name: a.name,
+    sport: a.sport,
+    type: a.typeKey,
+    distanceKm: km(a.distanceM),
+    movingTime: hms(a.movingS ?? a.durationS),
+    elapsedTime: a.durationS && a.movingS && a.durationS - a.movingS > 60 ? hms(a.durationS) : null,
+    pace: a.sport === "other" ? null : pace(a.avgSpeed),
+    gradeAdjustedPace: a.sport === "other" ? null : pace(a.gapSpeed),
+    ascentM: round(a.elevationGainM),
+    descentM: round(a.elevationLossM),
+    avgHr: a.avgHr,
+    maxHr: a.maxHr,
+    trainingLoad: round(a.trainingLoad),
+    aerobicEffect: round(a.aerobicEffect, 1),
+    anaerobicEffect: round(a.anaerobicEffect, 1),
+    mainEffect: a.effectLabel,
+  });
+}
+
+export function metricsView(m: ActivityMetrics | null) {
+  if (!m) return null;
+  const be = m.bestEfforts ? (JSON.parse(m.bestEfforts) as Record<string, number>) : {};
+  return compact({
+    bestEfforts: Object.keys(be).length
+      ? Object.fromEntries(Object.entries(be).map(([d, s]) => [BEST_EFFORT_LABELS[Number(d) as keyof typeof BEST_EFFORT_LABELS] ?? `${d} m`, hms(s)]))
+      : null,
+    cardiacDriftPct: round(m.decouplingPct, 1),
+    climbingSpeedMPerH: round(m.climbVam),
+    climbingTime: hms(m.climbS),
+    descentPace: pace(m.descentSpeed),
+    descentTime: hms(m.descentS),
+    zone2Pace: pace(m.z2Speed),
+    zone2Time: hms(m.z2S),
+  });
+}
+
+export const lapView = (l: Lap) =>
+  compact({
+    lap: l.index + 1,
+    distanceKm: km(l.distanceM),
+    time: hms(l.timerS),
+    pace: pace(l.avgSpeed),
+    avgHr: l.avgHr,
+    maxHr: l.maxHr,
+    ascentM: round(l.ascentM),
+    descentM: round(l.descentM),
+    cadence: round(l.avgCadence),
+  });
+
+export function readinessView(r: Readiness) {
+  return compact({
+    score: r.score,
+    band: r.band?.label ?? null,
+    partial: r.coverage < 1,
+    nightRecorded: r.night,
+    factors: r.factors.map((f) => compact({ factor: f.label, weight: f.weight, score: round(f.score), detail: f.detail })),
+  });
+}
+
+export function loadView(l: LoadDay | undefined) {
+  if (!l) return null;
+  return compact({
+    fitness: round(l.fitness, 1),
+    fatigue: round(l.fatigue, 1),
+    form: round(l.form, 1),
+    formReading: formVerdict(l.form).label,
+    loadRatio: round(l.ratio, 2),
+    loadRatioReading: ratioVerdict(l.ratio)?.label ?? null,
+  });
+}
+
+export function sessionView(s: PlannedSession) {
+  return compact({
+    id: s.id,
+    date: s.date,
+    sport: s.sport,
+    kind: s.kind,
+    title: s.title,
+    description: s.description,
+    distanceKm: km(s.distanceM),
+    durationMin: round(s.durationS == null ? null : s.durationS / 60),
+    elevationGainM: round(s.elevationGainM),
+    target: s.target,
+  });
+}
+
+export function resultView(r: SessionResult, readiness?: Readiness | null) {
+  return compact({
+    ...sessionView(r.session),
+    status: r.status,
+    completionPct: r.completion == null ? null : round(r.completion * 100),
+    doneWith: r.activity ? activitySummary(r.activity) : null,
+    adaptation: readiness && (r.status === "today" || r.status === "upcoming") ? adaptation(r.session.kind, readiness) : null,
+  });
+}
+
+export function raceView(r: GoalRace, daysLeft?: number) {
+  return compact({
+    id: r.id,
+    name: r.name,
+    date: r.date,
+    daysLeft,
+    sport: r.sport,
+    distanceKm: km(r.distanceM),
+    elevationGainM: round(r.elevationGainM),
+    priority: r.priority,
+    targetTime: hms(r.targetTimeS),
+    location: r.location,
+    notes: r.notes,
+  });
+}
+
+export const KINDS_HELP = Object.entries(KIND_INFO)
+  .map(([k, v]) => `${k} (${v.label.toLowerCase()}, ${v.demand})`)
+  .join(", ");

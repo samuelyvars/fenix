@@ -25,6 +25,19 @@
     }
   });
 
+  // Coming back to the app reloads the screens: the Coach may have planned sessions from Claude Desktop meanwhile.
+  onMount(() => {
+    if (!native) return;
+    let last = Date.now();
+    const onFocus = () => {
+      if (Date.now() - last < 5_000 || syncStatus.running) return;
+      last = Date.now();
+      syncStatus.version++;
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  });
+
   const keyDaysLeft = $derived(appState.keyExpiresOn ? daysUntil(appState.keyExpiresOn) : null);
   const isActive = (href: string) => (href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href));
   const settingsActive = $derived(isActive(SETTINGS_NAV.href));

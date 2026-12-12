@@ -43,5 +43,13 @@ export const MIGRATIONS: Migration[] = [
       "ALTER TABLE `activity` DROP COLUMN `detail_fetched_at`;",
       "DELETE FROM `raw_payload` WHERE `endpoint` = '/activity-service/activity';"
     ]
+  },
+  {
+    "id": "0005_plan",
+    "statements": [
+      "CREATE TABLE `goal_race` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`name` text NOT NULL,\n\t`date` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`distance_m` real,\n\t`elevation_gain_m` real,\n\t`priority` text DEFAULT 'A' NOT NULL,\n\t`target_time_s` real,\n\t`location` text,\n\t`notes` text,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE TABLE `planned_session` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`date` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description` text,\n\t`distance_m` real,\n\t`duration_s` real,\n\t`elevation_gain_m` real,\n\t`target` text,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
+      "CREATE INDEX `planned_session_date` ON `planned_session` (`date`);"
+    ]
   }
 ];

@@ -9,12 +9,14 @@
   "scripts": {
     "dev": "npm run tauri -w @fenix/desktop -- dev",
     "build": "npm run tauri -w @fenix/desktop -- build",
-    "check": "npm run check -w @fenix/core && npm run check -w @fenix/desktop",
-    "test": "npm run test -w @fenix/core",
+    "check": "npm run check -w @fenix/core && npm run check -w @fenix/mcp && npm run check -w @fenix/desktop",
+    "test": "npm run test -w @fenix/core && npm run test -w @fenix/mcp",
     "db:generate": "npm run db:generate -w @fenix/core",
     "explore": "node scripts/explore.ts",
     "coverage": "node scripts/coverage.ts",
-    "sync": "node scripts/sync.ts"
+    "sync": "node scripts/sync.ts",
+    "mcp": "node packages/mcp/src/server.ts",
+    "mcp:install": "node scripts/install-mcp.ts"
   },
   "engines": {
     "node": ">=24"

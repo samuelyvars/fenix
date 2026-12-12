@@ -14,7 +14,7 @@ export const syncStatus = $state({
   last: null as Settings["lastSync"] | null,
   /** Set when there is no key to sync with. */
   noKey: false,
-  /** Incremented after each sync, so screens can reload their data. */
+  /** Incremented after each sync (and when the window regains focus), so screens can reload their data. */
   version: 0,
 });
 

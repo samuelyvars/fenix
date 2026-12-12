@@ -36,6 +36,13 @@
       "when": 1797034397978,
       "tag": "0004_drop_perceived_effort",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797071909094,
+      "tag": "0005_plan",
+      "breakpoints": true
     }
   ]
 }

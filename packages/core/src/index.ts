@@ -24,3 +24,6 @@ export * from "./metrics/summary.ts";
 export * from "./readiness/score.ts";
 export * from "./readiness/advice.ts";
 export * from "./readiness/queries.ts";
+export * from "./plan/kinds.ts";
+export * from "./plan/queries.ts";
+export * from "./plan/match.ts";

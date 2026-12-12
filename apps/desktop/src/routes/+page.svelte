@@ -3,13 +3,20 @@
   import {
     addDays,
     lastHrvReading,
+    adaptation,
     lastNight,
+    listActivities,
+    listPlanned,
     loadHealthDays,
+    matchPlan,
+    nextGoalRace,
     loadTodayReadiness,
     localToday,
     mean,
     restingHrReadings,
     type Advice,
+    type GoalRace,
+    type SessionResult,
     type HealthDay,
     type Hrv,
     type Readiness,
@@ -18,6 +25,7 @@
   import { BedDouble, Dumbbell, Gauge, Watch } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import ReadinessRing from "$lib/components/ReadinessRing.svelte";
+  import SessionRow from "$lib/components/SessionRow.svelte";
   import Card from "$lib/components/Card.svelte";
   import SegmentBar from "$lib/charts/SegmentBar.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
@@ -37,6 +45,8 @@
   let rhr = $state<{ date: string; value: number }[]>([]);
   let ready = $state<Readiness | null>(null);
   let advice = $state<Advice[]>([]);
+  let sessions = $state<SessionResult[]>([]);
+  let race = $state<(GoalRace & { daysLeft: number }) | null>(null);
   let loaded = $state(false);
 
   async function load() {
@@ -52,6 +62,9 @@
     ]);
     ready = r.readiness;
     advice = r.advice;
+    const [planned, acts] = await Promise.all([listPlanned(db, today, today), listActivities(db, today, today)]);
+    sessions = matchPlan(planned, acts, today).results;
+    race = await nextGoalRace(db, today);
     loaded = true;
   }
 
@@ -169,6 +182,36 @@
         </ul>
       </Card>
     {/if}
+
+    <!-- Plan -->
+    <Card title="Today's session" class="lg:col-span-2">
+      {#if sessions.length}
+        <div class="flex flex-col gap-5">
+          {#each sessions as r (r.session.id)}
+            <SessionRow result={r} large adaptation={r.status === "today" ? adaptation(r.session.kind, ready) : null} />
+          {/each}
+        </div>
+      {:else}
+        <p class="text-sm text-muted">No session planned today.</p>
+        <p class="mt-2 text-xs text-faint">Ask the Coach in Claude Desktop to plan your week: the sessions show here and on the Week screen.</p>
+      {/if}
+    </Card>
+
+    <Card title="Next race">
+      {#if race}
+        <p class="text-lg font-semibold">{race.name}</p>
+        <p class="mt-1 text-sm text-muted">
+          {formatShortDay(race.date)} · {race.distanceM ? `${(race.distanceM / 1000).toFixed(race.distanceM % 1000 ? 1 : 0)} km` : ""}{race.elevationGainM ? ` · +${formatInt(race.elevationGainM)} m` : ""}
+        </p>
+        <p class="figures mt-4 text-4xl leading-none font-semibold">{race.daysLeft}<span class="ml-1.5 text-sm font-normal text-faint">{race.daysLeft === 1 ? "day" : "days"} left</span></p>
+        <p class="mt-2 text-xs text-faint">
+          Priority {race.priority}{race.targetTimeS ? ` · target ${formatDuration(race.targetTimeS)}` : ""} · {Math.floor(race.daysLeft / 7)} weeks
+        </p>
+      {:else}
+        <p class="text-sm text-muted">No goal race yet.</p>
+        <p class="mt-2 text-xs text-faint">Ask the Coach to add your races: date, distance, elevation and target.</p>
+      {/if}
+    </Card>
 
     <!-- Last night -->
     <Card title="Last night">

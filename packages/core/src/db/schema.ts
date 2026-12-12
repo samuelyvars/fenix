@@ -2,7 +2,7 @@
 // After any change: `npm run db:generate` (generates the SQL migration and bundles it).
 //
 // Technical tables (settings, sync state, raw responses), health tables (step 2), activities (step 4),
-// activity metrics (step 5). Plan tables arrive with the step that uses them.
+// activity metrics (step 5), planned sessions and goal races (step 7).
 // Health tables hold one row per day (or night) that actually has data: a missing day has no row,
 // it is never stored as zeros.
 
@@ -245,4 +245,49 @@ export const activityMetrics = sqliteTable("activity_metrics", {
   z2S: real("z2_s"),
   z2Zone: text("z2_zone"),
   computedAt: text("computed_at").notNull().default(now),
+});
+
+// ---------- Plan (step 7) ----------
+
+/** Kinds of planned session. Their demand (rest, easy, hard) is in plan/kinds.ts. */
+export const SESSION_KINDS = ["rest", "recovery", "easy", "long", "tempo", "intervals", "hills", "race", "strength", "cross"] as const;
+
+/** A planned session, written by the coach (Claude, through the MCP server). */
+export const plannedSession = sqliteTable(
+  "planned_session",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(),
+    /** road, trail or other (strength, cycling…). */
+    sport: text("sport", { enum: ["road", "trail", "other"] }).notNull(),
+    kind: text("kind", { enum: SESSION_KINDS }).notNull(),
+    title: text("title").notNull(),
+    /** Structure of the session in plain words (warm-up, sets, cool-down). */
+    description: text("description"),
+    distanceM: real("distance_m"),
+    durationS: real("duration_s"),
+    elevationGainM: real("elevation_gain_m"),
+    /** Target intensity in plain words: "zone 2", "6 × 1 km at 4:00 /km". */
+    target: text("target"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [index("planned_session_date").on(t.date)],
+);
+
+/** A race you are preparing. */
+export const goalRace = sqliteTable("goal_race", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  date: text("date").notNull(),
+  sport: text("sport", { enum: ["road", "trail"] }).notNull(),
+  distanceM: real("distance_m"),
+  elevationGainM: real("elevation_gain_m"),
+  /** A: main goal, B: important, C: preparation race. */
+  priority: text("priority", { enum: ["A", "B", "C"] }).notNull().default("A"),
+  targetTimeS: real("target_time_s"),
+  location: text("location"),
+  notes: text("notes"),
+  createdAt: text("created_at").notNull().default(now),
+  updatedAt: text("updated_at").notNull().default(now),
 });

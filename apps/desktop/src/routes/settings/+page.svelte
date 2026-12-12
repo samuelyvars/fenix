@@ -341,6 +341,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.5.0 · phase 1, step 6</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.6.0 · phase 1, step 7</p>
   </div>
 </div>

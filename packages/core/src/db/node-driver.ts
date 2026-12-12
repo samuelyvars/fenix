@@ -1,5 +1,5 @@
 // SqlDriver for Node, built on the built-in node:sqlite module (no native dependency).
-// Used by tests, scripts and, later, the MCP server.
+// Used by tests, scripts and the MCP server.
 
 import { DatabaseSync } from "node:sqlite";
 import type { SqlDriver, SqlParam } from "./driver.ts";
@@ -8,6 +8,8 @@ export function nodeSqliteDriver(path: string): SqlDriver & { close(): void } {
   const db = new DatabaseSync(path);
   if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");
+  // The app and the MCP server share the file: wait for the other one instead of failing.
+  db.exec("PRAGMA busy_timeout = 5000");
   const norm = (params: SqlParam[] = []) => params.map((p) => (typeof p === "boolean" ? Number(p) : p)) as never[];
   return {
     async execute(sql, params) {

@@ -62,7 +62,7 @@
   <p class="text-sm text-muted">Activities are available in the app.</p>
 {:else}
   <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
-    <div class="flex gap-1 self-start rounded-lg border border-line bg-surface p-1" role="radiogroup" aria-label="Sport">
+    <div class="flex gap-0.5 self-start rounded-[10px] bg-white/[0.06] p-[3px]" role="radiogroup" aria-label="Sport">
       {#each tabs as t (t)}
         <button
           role="radio"
@@ -85,11 +85,11 @@
     </div>
 
     {#if !shown.length}
-      <p class="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">No activity in this period.</p>
+      <p class="panel p-6 text-sm text-muted">No activity in this period.</p>
     {/if}
 
     {#each months as m (m.key)}
-      <section class="rounded-2xl border border-line bg-surface">
+      <section class="panel">
         <h2 class="eyebrow border-b border-line px-5 py-3">{m.label}</h2>
         <table class="w-full text-sm">
           <thead class="text-left text-[11px] text-muted">

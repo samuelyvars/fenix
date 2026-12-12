@@ -3,15 +3,22 @@
   import {
     addDays, BEST_EFFORT_DISTANCES, BEST_EFFORT_LABELS, bucketDays, bucketUnit, efficiency, formVerdict, intensity,
     isSteady, loadActivityStats, loadSeries, localToday, maxDate, mean, paceSecPerKm, ratioVerdict, records, totals,
-    vo2maxHistory, weeks, type ActivityStats, type Verdict,
+    vo2maxHistory, weeks, STRAIN_MAX, strain, strainAdvice, type ActivityStats, type Verdict,
   } from "@fenix/core";
+  import { Flame, Footprints, HeartPulse, Mountain, Zap } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import Stat from "$lib/components/Stat.svelte";
+  import Glow from "$lib/components/Glow.svelte";
+  import MetricRow from "$lib/components/MetricRow.svelte";
+  import Ring from "$lib/components/Ring.svelte";
+  import Tip from "$lib/components/Tip.svelte";
+  import TrendKey from "$lib/components/TrendKey.svelte";
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import IntensityBar from "$lib/components/IntensityBar.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS, LOAD_COLORS, SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
+  import { watchDay } from "$lib/day.svelte";
   import { getDb } from "$lib/db";
   import { RANGES, period } from "$lib/health.svelte";
   import { appState } from "$lib/state.svelte";
@@ -53,6 +60,8 @@
   const fatigue = $derived(endOf("fatigue"));
   const form = $derived(endOf("form"));
   const ratio = $derived(endOf("ratio"));
+  /** Strain of each day; by week, the average of the training days. */
+  const strains = $derived(slotsArr.map((b) => mean(b.items.filter((d) => d.load > 0).map((d) => strain(d.load)))));
   const constant = (v: number) => dates.map(() => v);
   /** Round ticks for the form, 0 always included: steps of 10, 20 or 25 for at most 6 ticks. */
   const formScale = $derived.by(() => {
@@ -110,34 +119,78 @@
   const toneClass = (v: Verdict | null) => (!v ? "text-muted" : v.tone === "good" ? "text-good" : v.tone === "warn" ? "text-warn" : v.tone === "bad" ? "text-bad" : "text-ink");
   const r0 = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
   const signed = (v: number | null | undefined) => (v == null ? "–" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
+
+  // ---- the day shown ----
+  const day = watchDay();
+  const v = $derived(day.view);
+  const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, "0")}`;
+  const tip = $derived(v && v.date === today ? strainAdvice(v.effort.strain, v.recovery.score) : null);
 </script>
 
-<PageHeader title="Fitness">
-  <RangeTabs bind:value={period.range} />
-</PageHeader>
+<PageHeader title="Strain" daily />
 
 {#if !native}
-  <p class="text-sm text-muted">Fitness is available in the app.</p>
-{:else if loaded && !acts.length}
-  <p class="text-sm text-muted">No activity yet: fitness is computed from your activities.</p>
+  <p class="text-sm text-muted">Strain is available in the app.</p>
+{:else if v}
+  {@const e = v.effort}
+  {@const d = v.health.daily}
+  <Glow lights={[{ color: COLORS.strain, x: 24, strength: 0.35 + 0.65 * Math.min(1, e.strain / 12) }]} />
+  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+    <div class="grid justify-items-center py-2">
+      <Ring size={280} label="Day strain" fill={e.strain / STRAIN_MAX} color={COLORS.strain} value={e.strain.toFixed(1)}
+        target={v.strainTarget && [v.strainTarget[0] / STRAIN_MAX, v.strainTarget[1] / STRAIN_MAX]} ariaLabel="Strain {e.strain} out of {STRAIN_MAX}" />
+    </div>
+    <Card>
+      <div class="-mt-3">
+        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "–"} trend={v.trends.lowZones} />
+        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "–"} trend={v.trends.highZones} />
+        <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "–"} trend={v.trends.load} />
+        <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "–"} unit="m" trend={v.trends.ascent} />
+        <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
+          detail={d?.intensityModerateMin != null || d?.intensityVigorousMin != null ? `${(d.intensityModerateMin ?? 0) + (d.intensityVigorousMin ?? 0)} intensity minutes, ${d.intensityVigorousMin ?? 0} vigorous` : undefined} trend={v.trends.steps} />
+      </div>
+      <TrendKey neutral />
+    </Card>
+  </section>
+  <Tip items={tip ? [tip] : []} />
+{/if}
+
+{#if loaded && !acts.length}
+  <p class="mt-8 text-sm text-muted">No activity yet: strain and fitness are computed from your activities.</p>
 {:else if now}
-  <div class="flex flex-col gap-4">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+  <div class="mt-10 mb-4 flex items-center justify-between">
+    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <RangeTabs bind:value={period.range} />
+  </div>
+  <div class="flex flex-col gap-3.5">
+    <Card title={unit === "week" ? "Strain · weekly average of training days" : "Daily strain"} aside="from your activities, 0 to {STRAIN_MAX}">
+      <TimeChart
+        {dates}
+        {unit}
+        height={200}
+        yDomain={[0, STRAIN_MAX]}
+        yTicks={[0, 7, 14, 21]}
+        ariaLabel="Strain per day"
+        layers={[{ kind: "stack", fade: true, series: [{ label: "Strain", color: COLORS.strain, values: strains }] }]}
+        tooltip={(i) => [{ label: "strain", value: strains[i] != null ? strains[i]!.toFixed(1) : "Rest", color: COLORS.strain, key: "rect" }]}
+      />
+    </Card>
+    <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
       <Stat label="Fitness" value={r0(now.fitness)} detail="Load over 6 weeks (CTL)" />
       <Stat label="Fatigue" value={r0(now.fatigue)} detail="Load over 7 days (ATL)" />
-      <div class="rounded-2xl border border-line bg-surface px-5 py-4">
+      <div class="panel px-5 py-4">
         <p class="eyebrow">Form this morning</p>
-        <p class="figures mt-2 text-[26px] leading-none font-semibold tracking-tight">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
+        <p class="figures mt-2 text-[26px] leading-none">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
         <p class="mt-2 text-xs text-muted">{fv?.text}</p>
       </div>
-      <div class="rounded-2xl border border-line bg-surface px-5 py-4">
+      <div class="panel px-5 py-4">
         <p class="eyebrow">Load ratio</p>
-        <p class="figures mt-2 text-[26px] leading-none font-semibold tracking-tight">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
+        <p class="figures mt-2 text-[26px] leading-none">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
         <p class="mt-2 text-xs text-muted">{rv?.text ?? "Needs at least 4 sessions in the last 4 weeks."}</p>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
       <Card title="Fitness and fatigue">
         <TimeChart
           {dates}
@@ -163,9 +216,9 @@
           yTicks={formScale.ticks}
           layers={[
             { kind: "band", label: "Neutral (−10 to +5)", color: COLORS.context, lo: constant(-10), hi: constant(5) },
-            { kind: "line", label: "Form", color: COLORS.accent, values: form },
+            { kind: "line", label: "Form", color: COLORS.strain, values: form },
           ]}
-          tooltip={(i) => [{ label: form[i] != null ? formVerdict(form[i]!).label : "", value: signed(form[i]), color: COLORS.accent }]}
+          tooltip={(i) => [{ label: form[i] != null ? formVerdict(form[i]!).label : "", value: signed(form[i]), color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Fitness − fatigue. Below −30 for long: plan easy days. Above +5: fresh, good before a race.</p>
       </Card>
@@ -178,9 +231,9 @@
           yFormat={(v) => v.toFixed(1)}
           layers={[
             { kind: "band", label: "Steady (0.8 to 1.3)", color: COLORS.context, lo: constant(0.8), hi: constant(1.3) },
-            { kind: "line", label: "Load ratio", color: COLORS.accent, values: ratio },
+            { kind: "line", label: "Load ratio", color: COLORS.strain, values: ratio },
           ]}
-          tooltip={(i) => [{ label: ratio[i] != null ? ratioVerdict(ratio[i])!.label : "", value: ratio[i] != null ? ratio[i]!.toFixed(2) : "–", color: COLORS.accent }]}
+          tooltip={(i) => [{ label: ratio[i] != null ? ratioVerdict(ratio[i])!.label : "", value: ratio[i] != null ? ratio[i]!.toFixed(2) : "–", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Last 7 days ÷ weekly average of the last 4 weeks, shown from 4 sessions in those weeks. Above 1.5: injury risk rises.</p>
       </Card>
@@ -212,9 +265,9 @@
           dates={wkDates}
           unit="week"
           ariaLabel="Weekly elevation gain"
-          layers={[{ kind: "stack", series: [{ label: "Elevation gain", color: COLORS.accent, values: wkTotals.map((t) => t.ascentM || null) }] }]}
+          layers={[{ kind: "stack", fade: true, series: [{ label: "Elevation gain", color: COLORS.strain, values: wkTotals.map((t) => t.ascentM || null) }] }]}
           tooltip={(i) => [
-            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m`, color: COLORS.accent, key: "rect" },
+            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m`, color: COLORS.strain, key: "rect" },
             { label: "effort-km", value: formatInt(wkTotals[i]!.effortKm) },
           ]}
         />
@@ -229,8 +282,8 @@
           {unit}
           ariaLabel="Speed per heartbeat on steady road runs"
           yFormat={(v) => v.toFixed(2)}
-          layers={[{ kind: "line", label: "Metres per heartbeat", color: COLORS.accent, values: eff, bridge: dates.length }]}
-          tooltip={(i) => [{ label: "m per heartbeat", value: eff[i] != null ? eff[i]!.toFixed(2) : "–", color: COLORS.accent }]}
+          layers={[{ kind: "line", label: "Metres per heartbeat", color: COLORS.strain, values: eff, bridge: dates.length }]}
+          tooltip={(i) => [{ label: "m per heartbeat", value: eff[i] != null ? eff[i]!.toFixed(2) : "–", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">
           Steady road runs: grade-adjusted pace ÷ heart rate ({steadyRoad.length} runs). Going up means the same heart rate carries you further: aerobic fitness improves.
@@ -242,14 +295,14 @@
           {unit}
           ariaLabel="VO2 max"
           yFormat={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
-          layers={[{ kind: "line", label: "VO2 max", color: COLORS.accent, values: vo2Slots, bridge: dates.length }]}
-          tooltip={(i) => [{ label: "VO2 max", value: vo2Slots[i] != null ? vo2Slots[i]!.toFixed(1) : "–", color: COLORS.accent }]}
+          layers={[{ kind: "line", label: "VO2 max", color: COLORS.strain, values: vo2Slots, bridge: dates.length }]}
+          tooltip={(i) => [{ label: "VO2 max", value: vo2Slots[i] != null ? vo2Slots[i]!.toFixed(1) : "–", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Garmin's running estimate{vo2Latest ? `: ${vo2Latest.value.toFixed(1)} on ${formatShortDay(vo2Latest.date)}` : ""}.</p>
       </Card>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
       <Card title="Road records">
         {#if rec.efforts.size}
           <table class="w-full text-sm">

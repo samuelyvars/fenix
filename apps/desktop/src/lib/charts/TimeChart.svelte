@@ -82,7 +82,7 @@
     let lo = Math.min(...allValues, hasColumns ? 0 : Infinity);
     let hi = Math.max(...allValues);
     if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
-    if (lo === hi) (lo -= 1, hi += 1);
+    if (lo === hi) (lo -= 2, hi += 2); // whole steps around a single value
     const step = niceStep(hi - lo);
     return [hasColumns ? 0 : Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
   });
@@ -158,23 +158,26 @@
 
   const GAP = 2;
   const stackMarks = $derived.by(() => {
-    const out: { d: string; color: string }[] = [];
+    const out: { d: string; color: string; fade: boolean; opacity: number }[] = [];
     for (const l of layers) {
       if (l.kind !== "stack") continue;
       for (let i = 0; i < n; i++) {
         let cum = 0;
-        const parts = l.series.map((s) => ({ v: s.values[i] ?? 0, color: s.color })).filter((p) => p.v > 0);
+        const parts = l.series.map((s) => ({ v: s.values[i] ?? 0, color: s.color, opacity: s.opacity ?? 1 })).filter((p) => p.v > 0);
         parts.forEach((p, k) => {
           const bottom = y(cum) - (k > 0 ? GAP : 0);
           cum += p.v;
           const top = y(cum);
           const d = barPath(cx(i) - barW / 2, Math.min(top, bottom), Math.max(top, bottom), barW, k === parts.length - 1 ? radius : 0);
-          if (d) out.push({ d, color: p.color });
+          if (d) out.push({ d, color: p.color, opacity: p.opacity, fade: l.fade ?? false });
         });
       }
     }
     return out;
   });
+
+  const uid = $props.id();
+  const fades = $derived([...new Set(stackMarks.filter((m) => m.fade).map((m) => m.color))]);
 
   const rangeMarks = $derived.by(() => {
     const out: { d: string; color: string }[] = [];
@@ -309,13 +312,19 @@
       {/if}
 
       {#each bandMarks as m, k (k)}<path d={m.d} fill={m.color} opacity="0.12" />{/each}
-      {#each stackMarks as m, k (k)}<path d={m.d} fill={m.color} />{/each}
+      {#each fades as color (color)}
+        <linearGradient id="{uid}-{color.slice(1)}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={M.top} y2={baseline}>
+          <stop offset="0" stop-color={color} /><stop offset="1" stop-color={color} stop-opacity="0.4" />
+        </linearGradient>
+      {/each}
+      {#each stackMarks as m, k (k)}<path d={m.d} fill={m.fade ? `url(#${uid}-${m.color.slice(1)})` : m.color} opacity={m.opacity} />{/each}
       {#each rangeMarks as m, k (k)}<path d={m.d} fill={m.color} />{/each}
       {#if reference}
         <line x1={M.left} x2={width - M.right} y1={y(reference.value)} y2={y(reference.value)} stroke={COLORS.muted} stroke-width="1.5" stroke-dasharray="6 4" />
         <text x={width - M.right} y={y(reference.value) - 6} text-anchor="end" font-size="10.5" fill={COLORS.muted}>{reference.label}</text>
       {/if}
       {#each lineMarks.paths as m, k (k)}
+        <path d={m.d} fill="none" stroke={m.color} stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity="0.14" />
         <path d={m.d} fill="none" stroke={m.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
       {/each}
       {#each lineMarks.dots as d, k (k)}

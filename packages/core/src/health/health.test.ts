@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { createDb } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
-import { dailySummary, sleep } from "../db/schema.ts";
+import { bodyBattery, dailySummary, sleep } from "../db/schema.ts";
 import { parseDailySummary, parseSleep } from "../sync/parse.ts";
 import * as f from "../sync/fixtures.ts";
 import { bucketDays } from "./buckets.ts";
-import { lastNight, loadHealthDays, wornMinutes } from "./days.ts";
+import { lastNight, listBodyBattery, loadHealthDays, wornMinutes } from "./days.ts";
 import { clockLabel, clockMinutes, mean, rollingMean } from "./stats.ts";
 
 test("mean and rolling mean ignore missing days", () => {
@@ -49,4 +49,19 @@ test("resting HR is kept only with a recorded night; wear time from stress categ
   assert.equal(wornMinutes(null), null);
   assert.equal((await lastNight(db, "2026-03-05"))?.date, "2026-03-01");
   driver.close();
+});
+
+test("Body Battery levels of a period, oldest first", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  await migrate(driver);
+  const db = createDb(driver);
+  await db.insert(bodyBattery).values([
+    { date: "2026-03-03", samples: "[[2000,40],[1000,60]]" },
+    { date: "2026-03-02", samples: "[[500,80]]" },
+    { date: "2026-02-01", samples: "[[100,90]]" },
+  ]);
+  assert.deepEqual(await listBodyBattery(db, "2026-03-01", "2026-03-31"), [
+    { date: "2026-03-02", samples: [[500, 80]] },
+    { date: "2026-03-03", samples: [[1000, 60], [2000, 40]] },
+  ]);
 });

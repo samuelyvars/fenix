@@ -1,4 +1,4 @@
-// Aggregates over activities for the Fitness and Week screens: totals, weeks, intensity, records.
+// Aggregates over activities for the Strain and Plan screens: totals, weeks, intensity, records.
 
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
@@ -69,7 +69,7 @@ export function weeks(acts: ActivityStats[], start: string, end: string) {
 }
 
 /** Time (s) in easy (zones 1-2), moderate (zone 3) and hard (zones 4-5) heart rate. */
-export function intensity(acts: ActivityStats[]) {
+export function intensity(acts: { hrZonesS: string | null }[]) {
   const out = { easy: 0, moderate: 0, hard: 0 };
   for (const a of acts) {
     if (!a.hrZonesS) continue;

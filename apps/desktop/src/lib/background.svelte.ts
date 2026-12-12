@@ -18,7 +18,7 @@ async function updateTray() {
   const last = syncStatus.last;
   await invoke("update_tray", {
     title: r.score === null ? "" : String(r.score),
-    readiness: r.score === null ? "Readiness: no data" : `Readiness ${r.score} · ${r.band!.label}${r.coverage < 1 ? " (partial)" : ""}`,
+    readiness: r.score === null ? "Recovery: no data" : `Recovery ${r.score} % · ${r.band!.label}${r.coverage < 1 ? " (partial)" : ""}`,
     session: sessions.length ? `Today: ${sessions.map((s) => s.title).join(" + ")}` : "No session planned today",
     sync: !last ? "Not synced yet" : last.ok ? `Last sync ${formatClock(localIso(last.at))}` : "Last sync failed",
   });

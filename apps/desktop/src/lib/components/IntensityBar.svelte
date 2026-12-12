@@ -25,7 +25,7 @@
           <span class="size-2 rounded-[2px]" style="background: {z.color}"></span>{z.label}
         </p>
         <p class="pl-3.5 text-[10px] text-faint">{z.zones}</p>
-        <p class="figures mt-1 text-lg font-semibold">{Math.round((s / total) * 100)} %<span class="ml-1.5 text-xs font-normal text-faint">{formatDuration(s)}</span></p>
+        <p class="figures mt-1 text-lg">{Math.round((s / total) * 100)} %<span class="ml-1.5 text-xs font-normal text-faint">{formatDuration(s)}</span></p>
       </div>
     {/each}
   </div>

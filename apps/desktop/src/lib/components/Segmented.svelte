@@ -4,12 +4,12 @@
   let { options, value = $bindable(), label, class: cls = "" }: Props = $props();
 </script>
 
-<div class="flex gap-1 rounded-lg border border-line bg-surface p-1 {cls}" role="radiogroup" aria-label={label}>
+<div class="flex gap-0.5 rounded-[10px] bg-white/[0.06] p-[3px] {cls}" role="radiogroup" aria-label={label}>
   {#each options as o (o.id)}
     <button
       role="radio"
       aria-checked={value === o.id}
-      class="rounded-md px-3 py-1 text-xs font-medium {value === o.id ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}"
+      class="rounded-[7px] px-3 py-1 text-xs font-semibold whitespace-nowrap {value === o.id ? 'bg-white/[0.13] text-ink' : 'text-faint hover:text-ink'}"
       onclick={() => (value = o.id)}
     >
       {o.label}

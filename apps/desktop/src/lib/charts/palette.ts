@@ -1,17 +1,25 @@
-// Chart colors (dark theme only). Validated with the dataviz skill's validator
-// against the card surface #111317 on 2026-12-11:
+// Chart colors (dark theme only), the same as app.css. Validated with the dataviz skill's validator
+// against the card surface on 2026-12-12:
 // - sleep stages, in stack order: all checks pass (adjacent CVD ΔE ≥ 15, normal-vision ΔE ≥ 19).
-// - single-series charts use the app accent; context series (averages) are gray, with a legend.
+// - single-series charts use the colour of what they measure (sleep, vital, strain), the app accent otherwise;
+//   context series (averages) are gray, with a legend.
+// - recovery bands are statuses: always shown with their value.
 
 export const COLORS = {
-  surface: "#111317",
-  grid: "#1d2127",
-  axis: "#30353d",
-  ink: "#e7e9ec",
-  muted: "#8a9099",
-  faint: "#565c66",
-  accent: "#5ccfc4",
-  context: "#8a9099",
+  surface: "#0c0e10",
+  grid: "#1b1e21",
+  axis: "#33393d",
+  ink: "#f6f8f9",
+  muted: "#a3adb3",
+  faint: "#737d84",
+  accent: "#00f19f",
+  context: "#8a9399",
+  sleep: "#a97bff",
+  vital: "#67aee6",
+  strain: "#0093e7",
+  high: "#16ec06",
+  medium: "#ffde00",
+  low: "#ff2d4a",
   deep: "#338ced",
   light: "#00a888",
   rem: "#9887ef",

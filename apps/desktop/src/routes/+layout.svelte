@@ -41,7 +41,6 @@
 
   const keyDaysLeft = $derived(appState.keyExpiresOn ? daysUntil(appState.keyExpiresOn) : null);
   const isActive = (href: string) => (href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href));
-  const settingsActive = $derived(isActive(SETTINGS_NAV.href));
 
   // Refreshes "5 min ago" every minute.
   let now = $state(Date.now());
@@ -52,76 +51,48 @@
 
   const syncLine = $derived.by(() => {
     const p = syncStatus.progress;
-    if (syncStatus.running) return p?.phase === "history" ? "Importing history…" : "Syncing…";
-    if (syncStatus.noKey) return "No Garmin key: add one in Settings";
+    if (syncStatus.running) return p?.phase === "history" ? "Importing…" : "Syncing…";
     const last = syncStatus.last;
-    if (!last) return "Not synced yet";
-    return last.ok ? `Synced ${formatAgo(last.at, now)}` : "Last sync failed";
+    if (!last) return "Not synced";
+    return last.ok ? formatAgo(last.at, now) : "Sync failed";
   });
+  const syncFailed = $derived(!!syncStatus.last && !syncStatus.last.ok && !syncStatus.running);
 </script>
 
+{#snippet link(item: (typeof NAV)[number])}
+  {@const active = isActive(item.href)}
+  <a
+    href={item.href}
+    aria-current={active ? "page" : undefined}
+    class="grid w-[76px] justify-items-center gap-1.5 rounded-xl py-2.5 text-[11px] font-semibold {active ? 'text-ink' : 'text-faint hover:text-muted'}"
+  >
+    <item.icon size={21} strokeWidth={1.8} />
+    {item.label}
+  </a>
+{/snippet}
+
 <div class="flex h-screen">
-  <!-- Sidebar -->
-  <aside class="flex w-56 shrink-0 flex-col border-r border-line bg-surface/60">
-    <div class="h-12 shrink-0" data-tauri-drag-region></div>
-    <div class="px-5 pb-6" data-tauri-drag-region>
-      <p class="text-[15px] font-semibold tracking-tight" data-tauri-drag-region>
-        Garmin <span class="text-accent">+</span>
-      </p>
-    </div>
-
-    <nav class="flex flex-1 flex-col gap-0.5 px-3">
-      {#each NAV as item (item.href)}
-        {@const active = isActive(item.href)}
-        <a
-          href={item.href}
-          class="flex items-center gap-3 rounded-lg px-3 py-2 text-[14px]
-            {active ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface-2/60 hover:text-ink'}"
-        >
-          <item.icon size={17} strokeWidth={active ? 2.2 : 1.8} class={active ? "text-accent" : ""} />
-          {item.label}
-        </a>
-      {/each}
-    </nav>
-
-    <div class="border-t border-line px-3 py-3">
-      <a
-        href={SETTINGS_NAV.href}
-        class="flex items-center gap-3 rounded-lg px-3 py-2 text-[14px]
-          {settingsActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface-2/60 hover:text-ink'}"
-      >
-        <SETTINGS_NAV.icon size={17} strokeWidth={settingsActive ? 2.2 : 1.8} class={settingsActive ? "text-accent" : ""} />
-        {SETTINGS_NAV.label}
-      </a>
-      <div class="flex items-center justify-between gap-2 pt-2 pr-1 pl-3">
-        <p
-          class="min-w-0 truncate text-[11px] {syncStatus.last && !syncStatus.last.ok && !syncStatus.running ? 'text-bad' : 'text-faint'}"
-          title={syncStatus.last && !syncStatus.last.ok ? syncStatus.last.message : undefined}
-        >
-          {native ? syncLine : "Sync: in the app"}
-          {#if syncStatus.running && syncStatus.progress?.phase === "history"}
-            <span class="block truncate text-muted">
-              {syncStatus.progress.label} · {formatMonth(syncStatus.progress.start)}
-            </span>
-          {/if}
-        </p>
-        <button
-          class="shrink-0 rounded-md p-1.5 text-faint hover:bg-surface-2 hover:text-ink disabled:hover:bg-transparent"
-          onclick={() => syncNow()}
-          disabled={!native || syncStatus.running}
-          title="Sync now"
-          aria-label="Sync now"
-        >
-          <RefreshCw size={13} class={syncStatus.running ? "animate-spin text-accent" : ""} />
-        </button>
-      </div>
-    </div>
-  </aside>
+  <!-- Rail -->
+  <nav class="flex w-[92px] shrink-0 flex-col items-center gap-0.5 pb-3" data-tauri-drag-region>
+    <div class="h-12 w-full shrink-0" data-tauri-drag-region></div>
+    {#each NAV as item (item.href)}{@render link(item)}{/each}
+    <div class="flex-1" data-tauri-drag-region></div>
+    <button
+      class="grid w-[76px] justify-items-center gap-1.5 rounded-xl py-2.5 text-center text-[11px] leading-tight font-medium {syncFailed ? 'text-bad' : 'text-faint hover:text-muted'}"
+      onclick={() => syncNow()}
+      disabled={!native || syncStatus.running}
+      title={syncFailed ? syncStatus.last?.message : "Sync now"}
+    >
+      <RefreshCw size={17} class={syncStatus.running ? "animate-spin text-accent" : ""} />
+      {native ? syncLine : "In the app"}
+    </button>
+    {@render link(SETTINGS_NAV)}
+  </nav>
 
   <!-- Content -->
-  <main class="relative flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-    <div class="sticky top-0 z-10 h-12 bg-bg/80 backdrop-blur" data-tauri-drag-region></div>
-    <div class="mx-auto max-w-6xl px-10 pb-16">
+  <main class="relative isolate flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+    <div class="sticky top-0 z-10 h-5" data-tauri-drag-region></div>
+    <div class="mx-auto max-w-[1120px] pr-8 pb-14 pl-3">
       {#if !native}
         <div class="mb-6 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
           Browser preview: the database and the Garmin connection only work in the app.
@@ -131,6 +102,12 @@
         <div class="mb-6 rounded-xl border border-bad/30 bg-bad/10 px-4 py-3 text-sm text-bad selectable">
           Database unavailable: {appState.dbError}
         </div>
+      {/if}
+      {#if syncStatus.noKey && !isActive(SETTINGS_NAV.href)}
+        <a href="/settings" class="mb-6 block rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">No Garmin key: add one in Settings to sync.</a>
+      {/if}
+      {#if syncStatus.running && syncStatus.progress?.phase === "history"}
+        <p class="panel mb-6 px-4 py-3 text-sm text-muted">Importing your history: {syncStatus.progress.label}, {formatMonth(syncStatus.progress.start)}</p>
       {/if}
       {#if keyDaysLeft !== null && keyDaysLeft <= 10}
         <a href="/settings" class="mb-6 block rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">

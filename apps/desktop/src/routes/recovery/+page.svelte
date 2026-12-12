@@ -1,12 +1,20 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { bandOf, loadReadiness, mean, type HealthDay, type Readiness } from "@fenix/core";
+  import { bandOf, listBodyBattery, loadReadiness, mean, type BodyBatteryDay, type FactorKey, type HealthDay, type Readiness } from "@fenix/core";
+  import { Activity, Dumbbell, Gauge, HeartPulse, Moon } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
-  import Stat from "$lib/components/Stat.svelte";
+  import Glow from "$lib/components/Glow.svelte";
+  import MetricRow from "$lib/components/MetricRow.svelte";
+  import Ring from "$lib/components/Ring.svelte";
+  import Tip from "$lib/components/Tip.svelte";
+  import TrendKey from "$lib/components/TrendKey.svelte";
   import RangeTabs from "$lib/components/RangeTabs.svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
+  import BodyBatteryDayChart from "$lib/charts/BodyBatteryDay.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS } from "$lib/charts/palette";
+  import { bandColor, watchDay } from "$lib/day.svelte";
   import { loadRange, period } from "$lib/health.svelte";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
@@ -18,7 +26,11 @@
 
   let data = $state<{ days: HealthDay[]; start: string; end: string } | null>(null);
   let scores = $state<Map<string, Readiness>>(new Map());
+  let bodyBattery = $state<BodyBatteryDay[]>([]);
   let loading = $state(false);
+
+  const BB_VIEWS = [{ id: "day", label: "Day" }, { id: "period", label: "Period" }] as const;
+  let bbView = $state<(typeof BB_VIEWS)[number]["id"]>("day");
 
   $effect(() => {
     const range = period.range;
@@ -28,7 +40,8 @@
     loadRange(range)
       .then(async (r) => {
         const { db } = await getDb();
-        const { days } = await loadReadiness(db, r.start, r.end);
+        const [{ days }, levels] = await Promise.all([loadReadiness(db, r.start, r.end), listBodyBattery(db, r.start, r.end)]);
+        bodyBattery = levels;
         scores = new Map(days.map((d) => [d.date, d]));
         data = r;
       })
@@ -40,11 +53,24 @@
   const s = $derived(data ? slots(data.days, data.start, data.end) : null);
   const b = $derived(s?.buckets ?? []);
 
-  // Readiness per slot, split by whether a night was recorded (full score) or not (load and stress only).
-  const readyAll = $derived(per(b, (d) => scores.get(d.date)?.score));
+  // Recovery per slot, one series per band; paler when no night was recorded (load and stress only).
+  const score = $derived(per(b, (d) => scores.get(d.date)?.score));
   const nightsIn = $derived(b.map((x) => x.items.filter((d) => scores.get(d.date)?.night).length));
-  const readyNight = $derived(readyAll.map((v, i) => (nightsIn[i]! > 0 ? v : null)));
-  const readyLoad = $derived(readyAll.map((v, i) => (nightsIn[i] === 0 ? v : null)));
+  const BANDS = [
+    { key: "high", label: "67 and above", color: COLORS.high },
+    { key: "medium", label: "34 to 66", color: COLORS.medium },
+    { key: "low", label: "Under 34", color: COLORS.low },
+  ] as const;
+  const bandSeries = $derived(
+    [true, false].flatMap((night) =>
+      BANDS.map((band) => ({
+        label: band.label,
+        color: band.color,
+        opacity: night ? 1 : 0.5,
+        values: score.map((v, i) => (v != null && nightsIn[i]! > 0 === night && bandOf(Math.round(v)).key === band.key ? v : null)),
+      })),
+    ),
+  );
   const readyNights = $derived(days.filter((d) => scores.get(d.date)?.night).length);
 
   const hrvNight = $derived(per(b, (d) => d.hrv?.lastNightAvg));
@@ -56,72 +82,103 @@
   const bbMax = $derived(per(b, (d) => (d.fullDay ? d.daily?.bodyBatteryMax : null)));
   const stress = $derived(per(b, (d) => (d.fullDay ? d.daily?.stressAvg : null)));
 
+  const worn = $derived(per(b, (d) => (d.wornMin == null ? null : d.wornMin / 60)));
+  const wornNight = $derived(worn.map((v, i) => (nightsIn[i] ? v : null)));
+  const wornDay = $derived(worn.map((v, i) => (nightsIn[i] ? null : v)));
+
   const hrvDays = $derived(days.filter((d) => d.hrv?.lastNightAvg != null));
   const rhrDays = $derived(days.filter((d) => d.restingHr != null));
   const fullDays = $derived(days.filter((d) => d.fullDay));
   const leftOutRhr = $derived(days.filter((d) => d.daily?.hrResting != null && d.restingHr == null).length);
   const rhrAvg = $derived(mean(rhrDays.map((d) => d.restingHr)));
-  const latestHrv = $derived(hrvDays.at(-1) ?? null);
 
   const slotLabel = $derived(s?.unit === "week" ? "weekly avg" : "");
   const r = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
+
+  // ---- the day shown ----
+  const day = watchDay();
+  const v = $derived(day.view);
+  const factor = (key: FactorKey) => v!.recovery.factors.find((f) => f.key === key)!;
+  const bandText = {
+    high: "Recovered: your body can take a hard session.",
+    medium: "Partly recovered: train, but not at full intensity.",
+    low: "Not recovered: today is for rest or very easy effort.",
+  } as const;
+  const tips = $derived.by(() => {
+    if (!v) return [];
+    const watch = v.advice.find((a) => a.key === "watch");
+    const stressTip = v.advice.find((a) => a.key === "stress");
+    const training = v.advice.find((a) => a.key === "training");
+    return [
+      v.recovery.band && training && { title: bandText[v.recovery.band.key], text: training.text },
+      watch ? { title: "Partial score: no night recorded", text: watch.text } : stressTip && { title: "Stress was high", text: stressTip.text },
+    ].filter((t) => !!t);
+  });
+
   const tableDays = $derived(
     [...days].reverse().filter((d) => d.hrv?.lastNightAvg != null || d.restingHr != null || d.fullDay),
   );
 </script>
 
-<PageHeader title="Recovery">
-  <RangeTabs bind:value={period.range} />
-</PageHeader>
+<PageHeader title="Recovery" daily />
 
 {#if !native}
   <p class="text-sm text-muted">Health data is available in the app.</p>
-{:else if data && s}
-  <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat
-        label="Latest HRV"
-        value={latestHrv ? String(latestHrv.hrv!.lastNightAvg) : "–"}
-        unit={latestHrv ? "ms" : undefined}
-        detail={latestHrv ? formatShortDay(latestHrv.date) : "No reading in this period"}
-      />
-      <Stat label="Average HRV" value={r(mean(hrvDays.map((d) => d.hrv!.lastNightAvg)))} unit="ms" detail="over {count(hrvDays.length, 'night')}" />
-      <Stat label="Resting HR" value={r(rhrAvg)} unit="bpm" detail="average over {count(rhrDays.length, 'recorded night')}" />
-      <Stat label="Full days worn" value={String(fullDays.length)} detail="12 h or more, out of {days.length} days" />
+{:else if v}
+  {@const today = v.recovery.score}
+  {@const color = bandColor(v.recovery.band?.tone)}
+  <Glow lights={[{ color, x: 24, strength: today == null ? 0 : v.recovery.night ? 1 : 0.6 }]} />
+  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+    <div class="grid justify-items-center py-2">
+      <Ring size={280} label="Recovery" fill={today == null ? null : today / 100} {color} value={today == null ? "–" : String(today)} unit={today == null ? undefined : "%"}
+        partial={!v.recovery.night} ariaLabel={today == null ? "No recovery score" : `Recovery ${today} %, ${v.recovery.band!.label}`} />
     </div>
+    <Card>
+      <div class="-mt-3">
+        <MetricRow icon={Activity} label="HRV" value={r(v.health.hrv?.lastNightAvg)} unit="ms" detail={factor("hrv").detail} trend={v.trends.hrv} />
+        <MetricRow icon={HeartPulse} label="Resting HR" value={r(v.health.restingHr)} unit="bpm" detail={factor("rhr").detail} trend={v.trends.restingHr} />
+        <MetricRow icon={Moon} label="Sleep" value={r(v.sleep?.performance)} unit="%" detail={factor("sleep").detail} trend={v.trends.sleepPerformance} />
+        <MetricRow icon={Dumbbell} label="Training load" value={v.load?.ratio?.toFixed(2) ?? "–"} detail={factor("load").detail} />
+        <MetricRow icon={Gauge} label="Stress, day before" value={factor("stress").score == null ? "–" : factor("stress").detail.match(/\d+/)![0]} detail={factor("stress").detail} />
+      </div>
+      <TrendKey />
+    </Card>
+  </section>
+  <Tip items={tips} />
+{/if}
 
-    <Card title="Readiness">
+{#if data && s}
+  <div class="mt-10 mb-4 flex items-center justify-between">
+    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <RangeTabs bind:value={period.range} />
+  </div>
+  <div class="flex flex-col gap-3.5 transition-opacity {loading ? 'opacity-60' : ''}">
+    <Card title="Recovery" aside="{count(readyNights, 'day')} of {days.length} with a recorded night, the others are paler">
       <TimeChart
         dates={s.dates}
         unit={s.unit}
         height={200}
         yDomain={[0, 100]}
         yTicks={[0, 34, 67, 100]}
-        ariaLabel="Daily readiness score, with or without a recorded night"
-        layers={[
-          {
-            kind: "stack",
-            series: [
-              { label: "With a recorded night", color: COLORS.accent, values: readyNight },
-              { label: "Training load only", color: COLORS.faint, values: readyLoad },
-            ],
-          },
-        ]}
+        legend={false}
+        ariaLabel="Daily recovery score, with or without a recorded night"
+        layers={[{ kind: "stack", series: bandSeries, fade: true }]}
         tooltip={(i) => {
-          const v = readyAll[i];
-          if (v == null) return [];
+          const value = score[i];
+          if (value == null) return [];
+          const band = BANDS.find((x) => x.key === bandOf(Math.round(value)).key)!;
           return [
-            { label: `score ${slotLabel}`.trim(), value: `${Math.round(v)} · ${bandOf(v).label}`, color: nightsIn[i] ? COLORS.accent : COLORS.faint, key: "rect" },
+            { label: `${bandOf(Math.round(value)).label.toLowerCase()} ${slotLabel}`.trim(), value: `${Math.round(value)} %`, color: band.color, key: "rect" },
             { label: "nights recorded", value: String(nightsIn[i]) },
           ];
         }}
       />
       <p class="mt-3 text-xs text-faint">
-        Ready from 67, moderate from 34. {count(readyNights, "day")} of {days.length} with a recorded night: the others rest on training load (and stress when worn all day).
+        Each measure against your own normal of the last 90 days: HRV counts for 30, sleep 25, training load 20, resting HR 15, stress 10. A missing one is left out.
       </p>
     </Card>
 
-    <Card title="HRV">
+    <Card title="HRV" aside={hrvDays.length ? `average ${r(mean(hrvDays.map((d) => d.hrv!.lastNightAvg)))} ms over ${count(hrvDays.length, "night")}` : undefined}>
       <TimeChart
         dates={s.dates}
         unit={s.unit}
@@ -131,11 +188,11 @@
         layers={[
           { kind: "band", label: "Garmin balanced range", color: COLORS.muted, lo: bandLo, hi: bandHi },
           { kind: "line", label: "7-night average (Garmin)", color: COLORS.context, values: hrvWeek },
-          { kind: "line", label: "Nightly HRV", color: COLORS.accent, values: hrvNight },
+          { kind: "line", label: "Nightly HRV", color: COLORS.vital, values: hrvNight },
         ]}
         tooltip={(i) =>
           [
-            hrvNight[i] != null && { label: `nightly ${slotLabel}`.trim(), value: `${r(hrvNight[i])} ms`, color: COLORS.accent },
+            hrvNight[i] != null && { label: `nightly ${slotLabel}`.trim(), value: `${r(hrvNight[i])} ms`, color: COLORS.vital },
             hrvWeek[i] != null && { label: "7-night avg", value: `${r(hrvWeek[i])} ms`, color: COLORS.context },
             bandLo[i] != null && { label: "balanced range", value: `${r(bandLo[i])}–${r(bandHi[i])}`, color: COLORS.faint, key: "rect" as const },
           ].filter((x) => !!x)}
@@ -143,14 +200,14 @@
       <p class="mt-3 text-xs text-faint">Milliseconds, measured during sleep. Garmin sets the balanced range after about 3 weeks of nights.</p>
     </Card>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
       <Card title="Resting heart rate">
         <TimeChart
           dates={s.dates}
           unit={s.unit}
           height={200}
           ariaLabel="Resting heart rate on days with a recorded night"
-          layers={[{ kind: "line", label: "Resting HR", color: COLORS.accent, values: rhr }]}
+          layers={[{ kind: "line", label: "Resting HR", color: COLORS.vital, values: rhr }]}
           reference={rhrAvg !== null ? { value: rhrAvg, label: `Average ${Math.round(rhrAvg)}` } : undefined}
           tooltip={(i) => (rhr[i] == null ? [] : [{ label: `bpm ${slotLabel}`.trim(), value: r(rhr[i]) }])}
         />
@@ -159,36 +216,63 @@
         </p>
       </Card>
 
-      <Card title="Body Battery">
+      <Card>
+        <div class="-mt-1.5 mb-3 flex items-center justify-between">
+          <h2 class="eyebrow">Body Battery</h2>
+          <Segmented options={BB_VIEWS} bind:value={bbView} label="Body Battery view" />
+        </div>
+        {#if bbView === "day"}
+          <BodyBatteryDayChart days={bodyBattery} />
+        {:else}
+          <TimeChart
+            dates={s.dates}
+            unit={s.unit}
+            height={200}
+            yDomain={[0, 100]}
+            yTicks={[0, 25, 50, 75, 100]}
+            ariaLabel="Daily Body Battery range, lowest to highest"
+            layers={[{ kind: "range", label: "Daily range", color: COLORS.accent, lo: bbMin, hi: bbMax }]}
+            tooltip={(i) => (bbMin[i] == null ? [] : [{ label: `lowest → highest ${slotLabel}`.trim(), value: `${r(bbMin[i])} → ${r(bbMax[i])}` }])}
+          />
+          <p class="mt-3 text-xs text-faint">Lowest to highest level of the day, on days worn 12 h or more.</p>
+        {/if}
+      </Card>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+      <Card title="Stress">
         <TimeChart
           dates={s.dates}
           unit={s.unit}
           height={200}
           yDomain={[0, 100]}
           yTicks={[0, 25, 50, 75, 100]}
-          ariaLabel="Daily Body Battery range, lowest to highest"
-          layers={[{ kind: "range", label: "Daily range", color: COLORS.accent, lo: bbMin, hi: bbMax }]}
-          tooltip={(i) => (bbMin[i] == null ? [] : [{ label: `lowest → highest ${slotLabel}`.trim(), value: `${r(bbMin[i])} → ${r(bbMax[i])}` }])}
+          ariaLabel="Average daily stress level"
+          layers={[{ kind: "stack", fade: true, series: [{ label: "Average stress", color: COLORS.vital, values: stress }] }]}
+          tooltip={(i) => (stress[i] == null ? [] : [{ label: `average stress ${slotLabel}`.trim(), value: r(stress[i]) }])}
         />
-        <p class="mt-3 text-xs text-faint">Lowest to highest level of the day, on days worn 12 h or more.</p>
+        <p class="mt-3 text-xs text-faint">Garmin stress level (0–100) averaged over the day, on days worn 12 h or more.</p>
+      </Card>
+
+      <Card title="Watch wear">
+        <TimeChart
+          dates={s.dates}
+          unit={s.unit}
+          height={200}
+          yDomain={[0, 24]}
+          yTicks={[0, 6, 12, 18, 24]}
+          yFormat={(v) => `${v} h`}
+          ariaLabel="Hours the watch was worn per day"
+          layers={[{ kind: "stack", series: [
+            { label: "Night recorded", color: COLORS.sleep, values: wornNight },
+            { label: "Daytime only", color: COLORS.faint, values: wornDay },
+          ] }]}
+          tooltip={(i) => (worn[i] == null ? [] : [{ label: `worn ${slotLabel}`.trim(), value: formatDuration(worn[i]! * 3600), color: nightsIn[i] ? COLORS.sleep : COLORS.faint, key: "rect" }])}
+        />
       </Card>
     </div>
 
-    <Card title="Stress">
-      <TimeChart
-        dates={s.dates}
-        unit={s.unit}
-        height={180}
-        yDomain={[0, 100]}
-        yTicks={[0, 25, 50, 75, 100]}
-        ariaLabel="Average daily stress level"
-        layers={[{ kind: "stack", series: [{ label: "Average stress", color: COLORS.accent, values: stress }] }]}
-        tooltip={(i) => (stress[i] == null ? [] : [{ label: `average stress ${slotLabel}`.trim(), value: r(stress[i]) }])}
-      />
-      <p class="mt-3 text-xs text-faint">Garmin stress level (0–100) averaged over the day, on days worn 12 h or more.</p>
-    </Card>
-
-    <Card title="Days">
+    <Card title="Days" aside="{count(fullDays.length, 'day')} worn 12 h or more, of {days.length}">
       {#if tableDays.length}
         <div class="max-h-[420px] overflow-y-auto">
           <table class="w-full text-sm">

@@ -1,6 +1,6 @@
 // Readiness from the database: one day (with its advice) or a series of days.
 
-import { desc, isNotNull } from "drizzle-orm";
+import { and, desc, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, sleep } from "../db/schema.ts";
 import { loadHealthDays } from "../health/days.ts";
@@ -34,22 +34,27 @@ export async function loadReadiness(db: Db, start: string, end: string): Promise
   return { days, load };
 }
 
-/** Today's readiness and advice. */
-export async function loadTodayReadiness(db: Db, today: string): Promise<{ readiness: Readiness; load: LoadDay | undefined; advice: Advice[] }> {
-  const [{ days, load }, nights, lastAct] = await Promise.all([
-    loadReadiness(db, today, today),
-    db.select({ end: sleep.endLocal, need: sleep.needMin }).from(sleep).where(isNotNull(sleep.endLocal)).orderBy(desc(sleep.date)).limit(WAKE_NIGHTS),
-    db.select({ date: activity.date }).from(activity).orderBy(desc(activity.date)).limit(1),
+/** Advice for the morning of `date`, from its readiness and load. */
+export async function adviceOf(db: Db, date: string, r: Readiness, load: LoadDay | undefined): Promise<Advice[]> {
+  const [nights, lastAct] = await Promise.all([
+    db.select({ end: sleep.endLocal, need: sleep.needMin }).from(sleep)
+      .where(and(isNotNull(sleep.endLocal), lte(sleep.date, date))).orderBy(desc(sleep.date)).limit(WAKE_NIGHTS),
+    db.select({ date: activity.date }).from(activity).where(lte(activity.date, date)).orderBy(desc(activity.date)).limit(1),
   ]);
-  const r = days[0]!;
-  const todayLoad = load.at(-1);
   const wakes = nights.map((n) => clockMinutes(n.end, WAKE_PIVOT)).filter((m): m is number => m !== null);
-  const advice = dailyAdvice({
+  return dailyAdvice({
     readiness: r,
-    load: todayLoad,
-    daysSinceTraining: lastAct[0] ? daysBetween(lastAct[0].date, today) : null,
+    load,
+    daysSinceTraining: lastAct[0] ? daysBetween(lastAct[0].date, date) : null,
     usualWake: median(wakes),
     needMin: nights.find((n) => n.need != null)?.need ?? DEFAULT_NEED_MIN,
   });
-  return { readiness: r, load: todayLoad, advice };
+}
+
+/** Today's readiness and advice. */
+export async function loadTodayReadiness(db: Db, today: string): Promise<{ readiness: Readiness; load: LoadDay | undefined; advice: Advice[] }> {
+  const { days, load } = await loadReadiness(db, today, today);
+  const r = days[0]!;
+  const todayLoad = load.at(-1);
+  return { readiness: r, load: todayLoad, advice: await adviceOf(db, today, r, todayLoad) };
 }

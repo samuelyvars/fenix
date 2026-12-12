@@ -1,12 +1,18 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import { clockLabel, clockMinutes, mean, type HealthDay } from "@fenix/core";
+  import { AlarmClock, Moon, Percent, Star, Wind } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
-  import Stat from "$lib/components/Stat.svelte";
+  import Glow from "$lib/components/Glow.svelte";
+  import MetricRow from "$lib/components/MetricRow.svelte";
+  import Ring from "$lib/components/Ring.svelte";
+  import Tip from "$lib/components/Tip.svelte";
+  import TrendKey from "$lib/components/TrendKey.svelte";
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS, STAGES } from "$lib/charts/palette";
+  import { showDay, watchDay } from "$lib/day.svelte";
   import { loadRange, period } from "$lib/health.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
@@ -65,28 +71,92 @@
   const avgBed = $derived(mean(nights.map((n) => clockMinutes(n.startLocal, PIVOT))));
   const avgWake = $derived(mean(nights.map((n) => clockMinutes(n.endLocal, PIVOT))));
   const hoursFmt = (v: number) => `${v} h`;
+  const avgScore = $derived(mean(nights.map((n) => n.score)));
+
+  // ---- the day shown ----
+  const day = watchDay();
+  const v = $derived(day.view);
+  const night = $derived(v?.health.sleep ?? null);
+  const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}`;
+  const stages = $derived(
+    night
+      ? [
+          { label: "Deep", s: night.deepS },
+          { label: "REM", s: night.remS },
+          { label: "Light", s: night.lightS },
+          { label: "Awake", s: night.awakeS, awake: true },
+        ]
+      : [],
+  );
+  const longest = $derived(Math.max(1, ...stages.map((x) => x.s ?? 0)));
+  const tips = $derived(v ? v.advice.filter((a) => a.key === "sleep" || a.key === "watch").map((a) => ({ title: a.key === "sleep" ? "Tonight" : "Wear the watch to bed", text: a.text })) : []);
+
   const slotWord = $derived(s?.unit === "week" ? "Weekly average" : "Night");
 </script>
 
-<PageHeader title="Sleep">
-  <RangeTabs bind:value={period.range} />
-</PageHeader>
+<PageHeader title="Sleep" daily />
 
 {#if !native}
   <p class="text-sm text-muted">Health data is available in the app.</p>
-{:else if data && s}
-  <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Stat label="Nights recorded" value={String(nights.length)} detail="out of {data.days.length} days" />
-      <Stat label="Average sleep" value={formatDuration(mean(nights.map((n) => n.sleepS)))} detail={needMin ? `Garmin's estimated need: ${formatDuration(needMin * 60)}` : undefined} />
-      <Stat label="Average score" value={nights.some((n) => n.score !== null) ? String(Math.round(mean(nights.map((n) => n.score))!)) : "–"} detail="Garmin sleep score, out of 100" />
-      <Stat
-        label="Usual schedule"
-        value={avgBed !== null && avgWake !== null ? `${clockLabel(avgBed, PIVOT)} → ${clockLabel(avgWake, PIVOT)}` : "–"}
-        detail="Average bedtime and wake-up"
-      />
+{:else if v}
+  <Glow lights={[{ color: COLORS.sleep, x: 24, strength: v.sleep ? 1 : 0.35 }]} />
+  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+    <div class="grid justify-items-center py-2">
+      <Ring size={280} label={v.sleep ? "Of your need" : "No night"} fill={v.sleep ? v.sleep.performance / 100 : null} color={COLORS.sleep}
+        value={v.sleep ? String(v.sleep.performance) : "–"} unit={v.sleep ? "%" : undefined}
+        ariaLabel={v.sleep ? `Slept ${v.sleep.performance} % of the need` : "No night recorded"} />
     </div>
+    {#if night && v.sleep}
+      <Card>
+        <div class="-mt-3">
+          <MetricRow icon={Moon} label="Asleep" value={hm(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} />
+          <MetricRow icon={AlarmClock} label="Needed" value={hm(v.sleep.needMin * 60)} detail={night.needMin ? "Garmin's estimate for that night" : "8 h by default"} />
+          <MetricRow icon={Star} label="Garmin score" value={night.score == null ? "–" : String(night.score)} trend={v.trends.sleepScore} />
+          <MetricRow icon={Percent} label="Efficiency" value={v.sleep.efficiency == null ? "–" : String(v.sleep.efficiency)} unit="%" detail="Time asleep out of time in bed" trend={v.trends.efficiency} />
+          <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} />
+        </div>
+        <TrendKey />
+      </Card>
+    {:else}
+      <div>
+        <h2 class="text-2xl leading-tight font-semibold">No night recorded</h2>
+        <p class="mt-2 max-w-[46ch] text-sm leading-relaxed text-muted">
+          Keep the watch on to bed: by morning this screen shows how long you slept, the stages and your breathing, and Recovery is complete.
+        </p>
+        {#if v.lastNight}
+          {@const last = v.lastNight}
+          <button class="mt-5 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold hover:bg-white/15" onclick={() => showDay(last.date)}>
+            Last night recorded: {formatShortDay(last.date)}, {formatDuration(last.sleepS)}
+          </button>
+        {/if}
+      </div>
+    {/if}
+  </section>
+  {#if night}
+    <Card title="Stages" class="mb-3.5">
+      <div class="grid gap-x-10 gap-y-1 md:grid-cols-2">
+        {#each stages as x (x.label)}
+          <div class="grid grid-cols-[54px_1fr_46px_38px] items-center gap-3.5 py-1.5 text-sm">
+            <span class="font-semibold">{x.label}</span>
+            <span class="h-2 overflow-hidden rounded-full bg-white/10">
+              <span class="block h-full rounded-full" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
+            </span>
+            <span class="figures text-right text-[17px]">{x.s == null ? "–" : hm(x.s)}</span>
+            <span class="text-right text-xs text-faint">{x.awake || x.s == null ? "" : `${Math.round((x.s / night.sleepS) * 100)} %`}</span>
+          </div>
+        {/each}
+      </div>
+    </Card>
+  {/if}
+  <Tip items={tips} />
+{/if}
 
+{#if data && s}
+  <div class="mt-10 mb-4 flex items-center justify-between">
+    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <RangeTabs bind:value={period.range} />
+  </div>
+  <div class="flex flex-col gap-3.5 transition-opacity {loading ? 'opacity-60' : ''}">
     {#if nights.length < 3}
       <div class="flex items-center justify-between gap-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
         <span>
@@ -100,7 +170,7 @@
       </div>
     {/if}
 
-    <Card title={s.unit === "week" ? "Sleep per night · weekly average" : "Sleep per night"}>
+    <Card title={s.unit === "week" ? "Sleep per night · weekly average" : "Sleep per night"} aside="{count(nights.length, 'night')} out of {data.days.length}{nights.length ? `, average ${formatDuration(mean(nights.map((n) => n.sleepS)))}` : ''}">
       <TimeChart
         dates={s.dates}
         unit={s.unit}
@@ -120,8 +190,8 @@
       />
     </Card>
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <Card title="Bedtime and wake-up">
+    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+      <Card title="Bedtime and wake-up" aside={avgBed !== null && avgWake !== null ? `usually ${clockLabel(avgBed, PIVOT)} to ${clockLabel(avgWake, PIVOT)}` : undefined}>
         <TimeChart
           dates={s.dates}
           unit={s.unit}
@@ -131,7 +201,7 @@
           yInvert
           yFormat={(v) => clockLabel(v, PIVOT)}
           ariaLabel="Bedtime and wake-up time per night"
-          layers={[{ kind: "range", label: "In bed", color: COLORS.accent, lo: bed, hi: wake }]}
+          layers={[{ kind: "range", label: "In bed", color: COLORS.sleep, lo: bed, hi: wake }]}
           tooltip={(i) =>
             bed[i] == null || wake[i] == null
               ? []
@@ -141,7 +211,7 @@
                 ]}
         />
       </Card>
-      <Card title="Sleep score">
+      <Card title="Sleep score" aside={avgScore !== null ? `average ${Math.round(avgScore)}` : undefined}>
         <TimeChart
           dates={s.dates}
           unit={s.unit}
@@ -149,7 +219,7 @@
           yDomain={[0, 100]}
           yTicks={[0, 25, 50, 75, 100]}
           ariaLabel="Garmin sleep score per night"
-          layers={[{ kind: "line", label: "Score", color: COLORS.accent, values: score }]}
+          layers={[{ kind: "line", label: "Score", color: COLORS.sleep, values: score }]}
           tooltip={(i) => (score[i] == null ? [] : [{ label: slotWord === "Night" ? "score" : "average score", value: String(Math.round(score[i]!)) }])}
         />
       </Card>

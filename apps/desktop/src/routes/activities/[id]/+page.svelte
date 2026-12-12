@@ -91,7 +91,7 @@
         <span class="size-2 rounded-full" style="background: {SPORT_COLORS[a.sport]}"></span>
         {SPORT_LABELS[a.sport]} · {typeLabel(a.typeKey)}
       </p>
-      <h1 class="text-[28px] leading-tight font-semibold tracking-tight">{a.name ?? "Activity"}</h1>
+      <h1 class="text-[24px] leading-tight font-semibold">{a.name ?? "Activity"}</h1>
       <p class="mt-1 text-sm text-muted">
         {formatShortDay(a.date)} at {formatClock(a.startLocal)}{a.location ? ` · ${a.location}` : ""}
       </p>
@@ -106,16 +106,16 @@
   <div class={tab === "overview" ? "" : "hidden"}>
     <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
       {#each tiles as s (s.label)}
-        <div class="rounded-2xl border border-line bg-surface px-4 py-3.5">
+        <div class="panel px-4 py-3.5">
           <p class="eyebrow">{s.label}</p>
-          <p class="figures mt-1.5 text-[22px] leading-none font-semibold tracking-tight">{s.value}{#if s.unit}<span class="ml-1 text-xs font-normal text-faint">{s.unit}</span>{/if}</p>
+          <p class="figures mt-1.5 text-[22px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-xs font-normal text-faint">{s.unit}</span>{/if}</p>
           {#if s.detail}<p class="mt-1.5 text-[11px] text-muted">{s.detail}</p>{/if}
         </div>
       {/each}
     </div>
 
     <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
-      <div class="rounded-2xl border border-line bg-surface p-2">
+      <div class="panel p-2">
         <div class="h-full min-h-[380px]"><RouteMap {coords} {hover} {heat} /></div>
       </div>
       <Card title="Time in heart rate zones">
@@ -142,12 +142,12 @@
             <TraceChart {...axis} values={t.alt} color={COLORS.context} label="Elevation (m)" format={(v) => `${Math.round(v)}`} area height={130} bind:hover />
           {/if}
           {#if hasHr}
-            <TraceChart {...axis} values={t.hr} color={COLORS.accent} label="Heart rate (bpm)" format={(v) => `${Math.round(v)}`} height={120} bind:hover />
+            <TraceChart {...axis} values={t.hr} color={COLORS.strain} label="Heart rate (bpm)" format={(v) => `${Math.round(v)}`} height={120} bind:hover />
           {/if}
           {#if inPace}
-            <TraceChart {...axis} values={pace} color={COLORS.accent} label="Pace (/km)" format={formatPace} invert height={120} domain={paceScale?.domain} ticks={paceScale?.ticks} bind:hover />
+            <TraceChart {...axis} values={pace} color={COLORS.strain} label="Pace (/km)" format={formatPace} invert height={120} domain={paceScale?.domain} ticks={paceScale?.ticks} bind:hover />
           {:else}
-            <TraceChart {...axis} values={speed} color={COLORS.accent} label="Speed (km/h)" format={(v) => `${Math.round(v)}`} height={120} bind:hover />
+            <TraceChart {...axis} values={speed} color={COLORS.strain} label="Speed (km/h)" format={(v) => `${Math.round(v)}`} height={120} bind:hover />
           {/if}
         </div>
       </Card>

@@ -1,12 +1,12 @@
-import { CalendarDays, Footprints, HeartPulse, Moon, Settings, Sun, TrendingUp } from "@lucide/svelte";
+import { CalendarDays, Footprints, HeartPulse, House, Moon, Settings, Zap } from "@lucide/svelte";
 
 export const NAV = [
-  { href: "/", label: "Today", icon: Sun },
-  { href: "/week", label: "Week", icon: CalendarDays },
+  { href: "/", label: "Home", icon: House },
   { href: "/sleep", label: "Sleep", icon: Moon },
   { href: "/recovery", label: "Recovery", icon: HeartPulse },
+  { href: "/strain", label: "Strain", icon: Zap },
   { href: "/activities", label: "Activities", icon: Footprints },
-  { href: "/fitness", label: "Fitness", icon: TrendingUp },
+  { href: "/plan", label: "Plan", icon: CalendarDays },
 ];
 
 export const SETTINGS_NAV = { href: "/settings", label: "Settings", icon: Settings };

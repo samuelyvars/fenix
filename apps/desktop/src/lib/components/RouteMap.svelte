@@ -133,7 +133,7 @@
     {#if heat && ready}
       <Segmented options={VIEWS} bind:value={view} label="Map view" class="absolute top-3 left-3" />
       {#if view === "heat"}
-        <div class="absolute top-14 left-3 flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-[11px] text-muted">
+        <div class="absolute top-14 left-3 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-1.5 text-[11px] text-muted">
           Less time
           <span class="h-2 w-20 rounded-full" style="background: {HEAT_GRADIENT}"></span>
           More

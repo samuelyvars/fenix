@@ -7,7 +7,7 @@
 
 import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
-import { dailySummary, hrv, sleep } from "../db/schema.ts";
+import { bodyBattery, dailySummary, hrv, sleep } from "../db/schema.ts";
 import { addDays } from "../sync/dates.ts";
 
 export type DailySummary = typeof dailySummary.$inferSelect;
@@ -75,6 +75,14 @@ export async function lastNight(db: Db, date: string): Promise<Sleep | null> {
 export async function lastHrvReading(db: Db, date: string): Promise<Hrv | null> {
   const rows = await db.select().from(hrv).where(lte(hrv.date, date)).orderBy(desc(hrv.date)).limit(30);
   return rows.find((r) => r.lastNightAvg !== null) ?? null;
+}
+
+export type BodyBatteryDay = { date: string; /** [epoch ms, level 0-100], oldest first. */ samples: [number, number][] };
+
+/** Body Battery through each day from start to end (inclusive); days without a level are left out. */
+export async function listBodyBattery(db: Db, start: string, end: string): Promise<BodyBatteryDay[]> {
+  const rows = await db.select().from(bodyBattery).where(and(gte(bodyBattery.date, start), lte(bodyBattery.date, end))).orderBy(asc(bodyBattery.date));
+  return rows.map((r) => ({ date: r.date, samples: (JSON.parse(r.samples) as [number, number][]).sort((a, b) => a[0] - b[0]) }));
 }
 
 /** First day with data (history start), or null if the database is empty. */

@@ -99,9 +99,29 @@ Runs and hikes are read in pace, everything else in km/h. Computed from the trac
 
 Skiing has only been tested on simulated tracks so far.
 
-## Readiness
+## Screens
 
-A daily score from 0 to 100 on the Today screen (history on Recovery), computed in `packages/core/src/readiness`.
+Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery** (green, yellow or red) and **Strain** (blue).
+
+| Screen | Shows |
+|---|---|
+| Home | The three rings, advice, the day's sleep, activities and sessions, health figures, last 7 days, next race |
+| Sleep, Recovery, Strain | One day in detail, then trends over 30 days to the whole history |
+| Activities, Plan | Activities one by one; planned vs done for a week |
+
+- **Any day:** the arrows at the top of the first four screens move through the days. `loadDay` (`packages/core/src/day`) gathers everything about one.
+- **Arrows next to a figure** compare it with the 30 days before, from 5 measured days.
+- **Look:** pure black for OLED screens, light only where there is data. Tokens are in `apps/desktop/src/app.css`, chart colours in `src/lib/charts/palette.ts`.
+  Fonts (Avenir Next, DIN Alternate) come with macOS and iOS.
+
+## Strain
+
+From 0 to 21: `21 × (1 − e^(−load / 180))`, with the day's Garmin training load. Each point is harder to earn than the last; a load of 170 gives about 13.
+Only recorded activities count. The lighter arc on the ring is the range that suits the day's recovery: 14 to 18 when high, 8 to 14 when medium, 0 to 8 when low.
+
+## Recovery
+
+A daily score from 0 to 100, computed in `packages/core/src/readiness` (called readiness in the code and the MCP server).
 Each factor is compared with your own normal of the last 90 days; a missing factor is left out and the others are scaled up.
 
 | Factor | Weight | Measured as |
@@ -135,7 +155,7 @@ planned sessions and goal races. Health and activity data only come from Garmin,
 | `list_activities`, `get_activity` | Activities; one in detail (zones, laps, best efforts, drift, climbing) |
 | `get_week` | Planned vs done for a week |
 | `list_goal_races` | Goal races and days left |
-| `plan_sessions`, `update_session`, `delete_sessions` | Write planned sessions (shown on Today and Week) |
+| `plan_sessions`, `update_session`, `delete_sessions` | Write planned sessions (shown on Home and Plan) |
 | `save_goal_race`, `delete_goal_race` | Write goal races |
 
 - **Planned vs done:** each activity is matched to at most one session of the same day (runs with runs, other sports with other).
@@ -144,7 +164,7 @@ planned sessions and goal races. Health and activity data only come from Garmin,
 
 ## Background work
 
-Closing the window keeps Fenix in the menu bar, out of the Dock, with the day's readiness next to its icon.
+Closing the window keeps Fenix in the menu bar, out of the Dock, with the day's recovery next to its icon.
 Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or ⌘Q) really stops it.
 
 - **Heartbeat:** the native side sends a `tick` every minute (macOS slows the timers of a hidden web view down), and
@@ -175,9 +195,10 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 - [x] **0.** API exploration
 - [x] **1.** Skeleton: Tauri app, SQLite + migrations, Settings screen (key, connection test, database)
 - [x] **2.** Health sync (history backfill + incremental sync)
-- [x] **3.** Today, Sleep, Recovery screens
+- [x] **3.** Home, Sleep, Recovery screens
 - [x] **4.** Activities (FIT files, map, elevation profile)
-- [x] **5.** Metrics (load, fitness / fatigue / form, trail, records) → Fitness and Week screens
+- [x] **5.** Metrics (load, fitness / fatigue / form, trail, records) → Strain and Plan screens
 - [x] **6.** Daily readiness score and advice (the journal is set aside for now)
 - [x] **7.** MCP server for Claude Desktop + planned sessions and goal races
 - [x] **8.** Polish (menu bar, background sync, open at login, backups, install script)
+- [x] **9.** Visual redesign: black theme, three rings, day by day navigation, Strain score

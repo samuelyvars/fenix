@@ -1,21 +1,26 @@
 @import "tailwindcss";
 
-/* Fenix theme: dark and understated. A single accent color;
-   green / amber / red reserved for statuses. */
+/* Theme: true black, for OLED screens. Colour comes from the data only: sleep, recovery, strain.
+   --color-good / warn / bad are the recovery bands, reserved for statuses. */
 @theme {
-  --color-bg: #0a0b0d;
-  --color-surface: #111317;
-  --color-surface-2: #171a1f;
-  --color-line: #22262d;
-  --color-ink: #e7e9ec;
-  --color-muted: #8a9099;
-  --color-faint: #565c66;
-  --color-accent: #5ccfc4;
-  --color-good: #3ecf8e;
-  --color-warn: #f2b543;
-  --color-bad: #f2685f;
+  --color-bg: #000000;
+  --color-surface: #0c0e10;
+  --color-surface-2: #1b1f22;
+  --color-line: #1d2124;
+  --color-ink: #f6f8f9;
+  --color-muted: #a3adb3;
+  --color-faint: #737d84;
+  --color-accent: #00f19f;
+  --color-good: #16ec06;
+  --color-warn: #ffde00;
+  --color-bad: #ff2d4a;
+  --color-sleep: #a97bff;
+  --color-strain: #0093e7;
+  --color-vital: #67aee6;
 
-  --font-sans: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* Both ship with macOS and iOS: nothing to download. */
+  --font-sans: "Avenir Next", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-num: "DIN Alternate", "Avenir Next", ui-sans-serif, -apple-system, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
@@ -25,7 +30,7 @@
     background: var(--color-bg);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "tnum" 1, "cv11" 1;
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     height: 100%;
     overflow: hidden;
@@ -46,18 +51,26 @@
   }
 }
 
-/* Large standalone numbers: proportional figures (tabular ones look loose at display sizes) */
+/* Numbers that stand on their own. */
 @utility figures {
-  font-feature-settings: "tnum" 0, "cv11" 1;
+  font-family: var(--font-num);
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
-/* Small uppercase label, used above numbers and sections */
+/* Small uppercase title, above sections and next to numbers. */
 @utility eyebrow {
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-muted);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+/* Card: barely lifted from the black, slightly see-through so the page glow reaches it. */
+@utility panel {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-surface) 86%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.045);
 }
 
 /* Map credits in the app's colours instead of MapLibre's white. */

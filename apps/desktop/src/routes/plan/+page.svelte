@@ -84,15 +84,15 @@
 
 <PageHeader title={title} subtitle="{formatShortDay(week)} – {formatShortDay(end)}">
   <div class="flex items-center gap-1">
-    <button class="rounded-lg border border-line bg-surface p-1.5 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
+    <button class="rounded-lg bg-white/[0.06] p-1.5 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
       <ChevronLeft size={16} />
     </button>
     <button
-      class="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
+      class="rounded-lg bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
       disabled={week === thisWeek}
       onclick={() => (week = thisWeek)}>This week</button>
     <button
-      class="rounded-lg border border-line bg-surface p-1.5 text-muted hover:text-ink disabled:opacity-40"
+      class="rounded-lg bg-white/[0.06] p-1.5 text-muted hover:text-ink disabled:opacity-40"
       aria-label="Next week"
       disabled={week >= lastWeek}
       onclick={() => (week = addDays(week, 7))}>
@@ -107,9 +107,9 @@
   <div class="flex flex-col gap-4">
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {#each tiles as s (s.label)}
-        <div class="rounded-2xl border border-line bg-surface px-5 py-4">
+        <div class="panel px-5 py-4">
           <p class="eyebrow">{s.label}</p>
-          <p class="figures mt-2 text-[26px] leading-none font-semibold tracking-tight">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
+          <p class="figures mt-2 text-[26px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
           <p class="mt-2 text-xs text-muted">
             {#if s.avg > 0}{change(s.now, s.avg)} vs 4-week average ({s.fmt(s.avg)}){:else}No activity the 4 weeks before{/if}
           </p>
@@ -152,12 +152,12 @@
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <p class="text-[11px] text-muted">Sessions done</p>
-                <p class="figures mt-1 text-2xl font-semibold">{doneCount}<span class="ml-1 text-sm font-normal text-faint">/ {due.length} due</span></p>
+                <p class="figures mt-1 text-2xl">{doneCount}<span class="ml-1 text-sm font-normal text-faint">/ {due.length} due</span></p>
                 <p class="text-xs text-muted">{work.length} planned this week</p>
               </div>
               <div>
                 <p class="text-[11px] text-muted">Distance</p>
-                <p class="figures mt-1 text-2xl font-semibold">{formatKm(t.distanceM, 0)}<span class="ml-1 text-sm font-normal text-faint">/ {Math.round(plannedKm)} km</span></p>
+                <p class="figures mt-1 text-2xl">{formatKm(t.distanceM, 0)}<span class="ml-1 text-sm font-normal text-faint">/ {Math.round(plannedKm)} km</span></p>
                 <p class="text-xs text-muted">done / planned</p>
               </div>
             </div>
@@ -175,12 +175,12 @@
             <div class="grid grid-cols-2 gap-4">
               <div>
                 <p class="text-[11px] text-muted">Monday morning</p>
-                <p class="figures mt-1 text-2xl font-semibold">{signed(startForm.form)}</p>
+                <p class="figures mt-1 text-2xl">{signed(startForm.form)}</p>
                 <p class="text-xs text-muted">{formVerdict(startForm.form).label}</p>
               </div>
               <div>
                 <p class="text-[11px] text-muted">{end > today ? "This morning" : "Sunday morning"}</p>
-                <p class="figures mt-1 text-2xl font-semibold">{signed(endForm.form)}</p>
+                <p class="figures mt-1 text-2xl">{signed(endForm.form)}</p>
                 <p class="text-xs text-muted">{formVerdict(endForm.form).label}</p>
               </div>
             </div>

@@ -3,25 +3,21 @@
 // 1. List: pages of /activitylist-service/activities/search/activities, newest first.
 //    First import: every page. Afterwards: small pages until one only holds known activities.
 //    Each item refreshes its row (names, loads and the like can change on Garmin's side).
-// 2. Files: for each activity without a decoded FIT (newest first), the detail (perceived effort)
-//    and the FIT file. Activities of the last RECENT_DAYS days get their detail again,
-//    because the effort can be entered on the watch afterwards.
+// 2. Files: the FIT file of each activity not stored yet (newest first).
+//    The perceived effort entered on the watch is not imported: it was not filled in reliably.
 // Progress is saved after each activity: an interrupted import resumes where it stopped.
 
-import { desc, eq, gte, isNull, or, sql } from "drizzle-orm";
+import { desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, activityTrack, rawPayload } from "../db/schema.ts";
 import type { GarminClient } from "../garmin/client.ts";
-import { addDays } from "../sync/dates.ts";
 import { decodeFit, extractFit, toBase64 } from "./fit.ts";
-import { parseActivityDetail, parseActivityListItem } from "./parse.ts";
+import { parseActivityListItem } from "./parse.ts";
 
 export const ACTIVITY_LIST_PATH = "/activitylist-service/activities/search/activities";
-export const ACTIVITY_DETAIL_PATH = "/activity-service/activity";
 export const ACTIVITY_DOWNLOAD_PATH = "/download-service/files/activity";
 const FIRST_PAGE = 100;
 const NEXT_PAGE = 20;
-const RECENT_DAYS = 3;
 
 export type ActivityProgress = { done: number; total: number; date: string };
 
@@ -61,26 +57,18 @@ export async function syncActivityList(db: Db, client: Client, onRequest: () => 
   }
 }
 
-/** Activities whose files are missing (all) or whose detail should be fetched again (recent). */
-export async function activitiesToFetch(db: Db, today: string) {
+/** Activities whose FIT file is not stored yet, newest first. */
+export async function activitiesToFetch(db: Db) {
   return db
-    .select({ id: activity.id, date: activity.date, hasTrack: activityTrack.activityId })
+    .select({ id: activity.id, date: activity.date })
     .from(activity)
     .leftJoin(activityTrack, eq(activityTrack.activityId, activity.id))
-    .where(or(isNull(activityTrack.activityId), gte(activity.date, addDays(today, -(RECENT_DAYS - 1)))))
+    .where(isNull(activityTrack.activityId))
     .orderBy(desc(activity.startAt));
 }
 
-/** Step 2 for one activity: detail, then the FIT file if it is not stored yet. Returns requests sent. */
-export async function fetchActivityFiles(db: Db, client: Client, id: number, withFit: boolean): Promise<number> {
-  const detail = (await client.get(`${ACTIVITY_DETAIL_PATH}/${id}`)).data;
-  await saveRaw(db, ACTIVITY_DETAIL_PATH, String(id), detail);
-  await db
-    .update(activity)
-    .set({ ...parseActivityDetail(detail as Record<string, unknown>), detailFetchedAt: new Date().toISOString() })
-    .where(eq(activity.id, id));
-  if (!withFit) return 1;
-
+/** Step 2 for one activity: downloads, decodes and stores its FIT file (one request). */
+export async function fetchActivityFile(db: Db, client: Client, id: number): Promise<void> {
   const bytes = await client.download(`${ACTIVITY_DOWNLOAD_PATH}/${id}`);
   let fit: Uint8Array | null = null;
   let decoded: ReturnType<typeof decodeFit> | null = null;
@@ -102,5 +90,4 @@ export async function fetchActivityFiles(db: Db, client: Client, id: number, wit
   };
   const { activityId, ...rest } = values;
   await db.insert(activityTrack).values(values).onConflictDoUpdate({ target: activityTrack.activityId, set: rest });
-  return 2;
 }

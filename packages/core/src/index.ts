@@ -17,3 +17,7 @@ export * from "./activities/fit.ts";
 export * from "./activities/parse.ts";
 export * from "./activities/sync.ts";
 export * from "./activities/queries.ts";
+export * from "./metrics/track.ts";
+export * from "./metrics/load.ts";
+export * from "./metrics/store.ts";
+export * from "./metrics/summary.ts";

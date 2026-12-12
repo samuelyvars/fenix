@@ -5,7 +5,9 @@ import { createDb, type Db } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
 import { activity, activityTrack, dailySummary, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
-import { activityDetail, activityFitZip, activityListItem } from "../activities/fixtures.ts";
+import { activityFitZip, activityListItem } from "../activities/fixtures.ts";
+import { loadActivityStats } from "../metrics/summary.ts";
+import { METRICS_VERSION } from "../metrics/store.ts";
 import { getSetting } from "../db/settings.ts";
 import { GarminHttpError, type GarminClient } from "../garmin/client.ts";
 import { addDays, daysBetween } from "./dates.ts";
@@ -56,7 +58,6 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
         const [start, limit] = [Number(params?.start), Number(params?.limit)];
         return ok(activities.slice(start, start + limit).map(([id, date, type]) => activityListItem(id, date, type)));
       }
-      if (path.startsWith("/activity-service/activity/")) return ok(activityDetail());
       if (path.includes("heartRateZones")) return ok(f.heartRateZones);
       const [s, e] = range(path, params);
       if (path.includes("dailysummaries")) return limit(path, s, e, 366), ok({ data: days(s, e).map((d) => f.dailySummaryItem(d)) });
@@ -105,8 +106,7 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
   assert.equal(calls.filter((c) => c.includes("dailySleep")).length, Math.ceil(totalDays / 31));
   assert.equal(calls.filter((c) => c.includes("/hrv/daily/")).length, Math.ceil(totalDays / 60));
   assert.equal(r.requests, calls.length);
-  // One progress event per request, except an activity's detail + file, reported once.
-  assert.equal(progress.length, calls.length - calls.filter((c) => c.includes("download-service")).length);
+  assert.equal(progress.length, calls.length);
 
   // No request before the first day, except the daily summaries that look for it.
   for (const c of calls.filter((c) => !c.includes("dailysummaries") && !c.includes("heartRate")))
@@ -122,18 +122,27 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
   assert.equal((await getSetting(db, "lastSync"))?.ok, true);
   assert.ok((await rows(db, rawPayload)) > 0);
 
-  // Activities: one list page, then detail + FIT for each.
+  // Activities: one list page, then the FIT file of each.
   assert.equal(await rows(db, activity), 3);
   assert.equal(await rows(db, activityTrack), 3);
   assert.equal(calls.filter((c) => c.includes("download-service")).length, 3);
   const a = (await db.select().from(activity)).find((x) => x.id === 2)!;
   assert.equal(a.sport, "trail");
-  assert.equal(a.rpe, 4);
   const t = (await db.select().from(activityTrack)).find((x) => x.activityId === 2)!;
   assert.equal(t.error, null);
   const act = states.find((s) => s.dataset === "activities")!;
   assert.equal(act.status, "idle");
   assert.equal(act.backfilledFrom, "2025-06-01"); // oldest activity
+
+  // Track metrics computed after the files, read back with the right columns
+  // (activity and activity_metrics both have a gap_speed column).
+  const stats = await loadActivityStats(db);
+  const s2 = stats.find((x) => x.id === 2)!;
+  assert.equal(s2.metrics?.version, METRICS_VERSION);
+  assert.ok(s2.metrics!.gapSpeed! > 3.3, String(s2.metrics!.gapSpeed)); // the fixture climbs 15 %
+  assert.equal(s2.gapSpeed, 3.6); // Garmin's, from the list
+  assert.equal(s2.metrics!.climbVam, null); // under 5 minutes of climbing
+  assert.equal(s2.metrics!.decouplingPct, null); // under an hour
   assert.equal(JSON.parse(t.track!).t.length, 120);
   assert.equal(JSON.parse(t.laps!).length, 2);
 });
@@ -190,7 +199,7 @@ test("an account without any data does not loop", async () => {
   assert.ok(calls.length <= 9, calls.join("\n"));
 });
 
-test("a new activity is picked up, and recent ones get their perceived effort again", async () => {
+test("a new activity is picked up: one list page and its file, nothing else", async () => {
   const db = await freshDb();
   await runSync({ db, client: fakeGarmin().client, today: TODAY });
   const fake = fakeGarmin({
@@ -205,12 +214,11 @@ test("a new activity is picked up, and recent ones get their perceived effort ag
   const act = fake.calls.filter((c) => c.includes("activit") || c.includes("download"));
   assert.deepEqual(act, [
     "/activitylist-service/activities/search/activities?0+20",
-    "/activity-service/activity/4",
     "/download-service/files/activity/4",
   ]);
   assert.equal(await rows(db, activity), 4);
-  // Next day: activity 4 is still recent, its detail is fetched again (not its file).
+  // Next day: nothing new, no file to fetch.
   const next = fakeGarmin({ activities: [[4, "2026-12-10", "running"], [3, "2026-12-01", "running"]] });
   await runSync({ db, client: next.client, today: "2026-12-12" });
-  assert.deepEqual(next.calls.filter((c) => c.includes("activity/") || c.includes("download")), ["/activity-service/activity/4"]);
+  assert.deepEqual(next.calls.filter((c) => c.includes("activit")), ["/activitylist-service/activities/search/activities?0+20"]);
 });

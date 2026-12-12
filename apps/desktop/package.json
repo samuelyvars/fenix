@@ -1,6 +1,6 @@
 {
   "name": "@fenix/desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Fenix: desktop app (Tauri 2 + SvelteKit)",
   "type": "module",
   "scripts": {

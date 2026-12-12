@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { isTauri } from "@tauri-apps/api/core";
-  import { getActivity, getSetting, paceSecPerKm, rollingMean, type Settings } from "@fenix/core";
+  import { BEST_EFFORT_DISTANCES, BEST_EFFORT_LABELS, efficiency, getActivity, getSetting, isSteady, paceSecPerKm, rollingMean, type Settings } from "@fenix/core";
   import { ArrowLeft } from "@lucide/svelte";
   import Card from "$lib/components/Card.svelte";
   import RouteMap from "$lib/components/RouteMap.svelte";
@@ -49,8 +49,6 @@
   const hasHr = $derived(!!t?.hr.some((v) => v != null));
   const hasAlt = $derived(!!t?.alt.some((v) => v != null));
 
-  const feelLabel = (f: number | null) =>
-    f == null ? null : f <= 12 ? "very weak" : f <= 37 ? "weak" : f <= 62 ? "normal" : f <= 87 ? "strong" : "very strong";
   const typeLabel = (k: string) => k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
   const zones = $derived.by(() => {
@@ -66,6 +64,38 @@
       width: s / max,
       range: floors[i] != null ? (i < 4 && floors[i + 1] != null ? `${floors[i]}–${floors[i + 1]! - 1}` : `${floors[i]}+`) : "",
     }));
+  });
+
+  const m = $derived(data?.metrics ?? null);
+  const stats = $derived(a ? { ...a, metrics: m } : null);
+  const efforts = $derived(
+    m?.bestEfforts ? BEST_EFFORT_DISTANCES.map((d) => ({ d, s: (JSON.parse(m.bestEfforts!) as Record<string, number>)[String(d)] })).filter((x) => x.s != null) : [],
+  );
+  const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)} %`;
+  const analysis = $derived.by(() => {
+    if (!a || !stats) return [];
+    const out: { label: string; value: string; note: string }[] = [];
+    const eff = efficiency(stats);
+    if (eff != null && a.sport !== "other")
+      out.push({ label: "Speed per heartbeat", value: `${eff.toFixed(2)} m`, note: "Grade-adjusted pace ÷ average heart rate. Compare it between similar runs: higher is fitter." });
+    // On trail, hiking and descents change the effort: drift is only shown on road runs.
+    if (m?.decouplingPct != null && a.sport === "road") {
+      const steady = a.sport === "road" && isSteady(stats);
+      out.push({
+        label: "Cardiac drift",
+        value: pct(m.decouplingPct),
+        note: steady
+          ? m.decouplingPct < 5 ? "Under 5 %: heart rate held steady for the pace, the aerobic base carried the run." : "Over 5 %: heart rate crept up for the same pace (heat, fatigue, or a run beyond your current endurance)."
+          : "Pace per heartbeat, 2nd half vs 1st. On intervals it mostly reflects the session's structure: read with care.",
+      });
+    }
+    if (m?.climbVam != null)
+      out.push({ label: "Climbing", value: `${Math.round(m.climbVam)} m/h`, note: `Vertical speed on slopes over 8 %, during ${formatDuration(m.climbS ?? 0)}.` });
+    if (m?.descentSpeed != null)
+      out.push({ label: "Descending", value: `${formatPace(paceSecPerKm(m.descentSpeed))} /km`, note: `Pace on slopes under −8 %, during ${formatDuration(m.descentS ?? 0)}.` });
+    if (m?.z2Speed != null && m.z2Zone)
+      out.push({ label: "Pace in zone 2", value: `${formatPace(paceSecPerKm(m.z2Speed))} /km`, note: `Grade-adjusted pace while heart rate was ${(JSON.parse(m.z2Zone) as number[]).join("–")} bpm, for ${formatDuration(m.z2S ?? 0)}.` });
+    return out;
   });
 
   const hoverInfo = $derived(
@@ -100,7 +130,7 @@
       { label: "Pace", value: formatPace(paceSecPerKm(a.avgSpeed)), unit: "/km", detail: a.gapSpeed ? `${formatPace(paceSecPerKm(a.gapSpeed))} /km on flat ground (GAP)` : null },
       { label: "Elevation", value: `+${formatInt(a.elevationGainM)}`, unit: "m", detail: a.elevationLossM != null ? `−${formatInt(a.elevationLossM)} m` : null },
       { label: "Heart rate", value: a.avgHr != null ? String(a.avgHr) : "–", unit: "bpm", detail: a.maxHr ? `max ${a.maxHr}` : null },
-      { label: "Load", value: a.trainingLoad != null ? String(Math.round(a.trainingLoad)) : "–", unit: "", detail: a.aerobicEffect != null ? `Aerobic effect ${a.aerobicEffect.toFixed(1)}${a.anaerobicEffect ? ` · anaerobic ${a.anaerobicEffect.toFixed(1)}` : ""}` : null },
+      { label: "Load", value: a.trainingLoad != null ? String(Math.round(a.trainingLoad)) : "–", unit: "", detail: [a.aerobicEffect != null ? `Aerobic effect ${a.aerobicEffect.toFixed(1)}${a.anaerobicEffect ? ` · anaerobic ${a.anaerobicEffect.toFixed(1)}` : ""}` : null, a.bodyBatteryDelta != null ? `Body Battery ${a.bodyBatteryDelta > 0 ? "+" : ""}${a.bodyBatteryDelta}` : null].filter(Boolean).join(" · ") || null },
     ] as s (s.label)}
       <div class="rounded-2xl border border-line bg-surface px-4 py-3.5">
         <p class="eyebrow">{s.label}</p>
@@ -133,17 +163,40 @@
           <p class="text-sm text-muted">No heart rate data.</p>
         {/if}
       </Card>
-      <Card title="How it felt">
-        {#if a.rpe != null || a.feel != null}
-          <p class="figures text-3xl font-semibold">{a.rpe != null ? a.rpe : "–"}<span class="ml-1 text-sm font-normal text-faint">/10 effort</span></p>
-          {#if feelLabel(a.feel)}<p class="mt-1.5 text-sm text-muted">Felt {feelLabel(a.feel)}</p>{/if}
-        {:else}
-          <p class="text-sm text-muted">Not entered on the watch.</p>
-        {/if}
-        {#if a.bodyBatteryDelta != null}<p class="mt-3 text-xs text-faint">Body Battery {a.bodyBatteryDelta > 0 ? "+" : ""}{a.bodyBatteryDelta}</p>{/if}
-      </Card>
     </div>
   </div>
+
+  {#if analysis.length || efforts.length}
+    <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
+      <Card title="Analysis">
+        <div class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+          {#each analysis as x (x.label)}
+            <div>
+              <p class="text-[11px] text-muted">{x.label}</p>
+              <p class="figures mt-0.5 text-xl font-semibold">{x.value}</p>
+              <p class="mt-1 text-xs text-faint">{x.note}</p>
+            </div>
+          {/each}
+        </div>
+      </Card>
+      {#if efforts.length}
+        <Card title="Best efforts in this run">
+          <table class="w-full text-sm">
+            <tbody class="tabular-nums">
+              {#each efforts as e (e.d)}
+                <tr class="border-t border-line first:border-0">
+                  <td class="py-1.5 text-muted">{BEST_EFFORT_LABELS[e.d]}</td>
+                  <td class="py-1.5 text-right font-semibold">{formatHms(e.s)}</td>
+                  <td class="py-1.5 text-right text-muted">{formatPace(e.s / (e.d / 1000))} <span class="text-faint">/km</span></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <p class="mt-3 text-xs text-faint">Fastest stretch of each distance in this run.</p>
+        </Card>
+      {/if}
+    </div>
+  {/if}
 
   {#if t}
     <Card class="mt-4">

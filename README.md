@@ -58,12 +58,28 @@ Node ≥ 24, Rust (cargo) and the Xcode Command Line Tools.
 `packages/core/src/activities/` imports activities after the health data.
 
 - **List:** every activity from Garmin's activity list (distance, time, elevation, heart rate, load, training effect, time in zones).
-- **Detail:** the perceived effort and feel entered on the watch.
-  Recent activities (last 3 days) get it again, since it can be entered after the run.
 - **FIT file:** downloaded once per activity, decoded with Garmin's official FIT SDK into a 1 Hz track (position, altitude, heart rate, speed, cadence, power) and laps.
   The raw file is kept, so a better decoder can run again later without new downloads.
-- **First run:** about 2 requests per activity (2 to 3 minutes for 75 activities). Then about one request per sync, plus 2 per new activity.
+- **First run:** one request per activity (about 1 to 2 minutes for 75 activities). Then about one request per sync, plus one per new activity.
+- The perceived effort entered on the watch is not imported: it was not filled in reliably.
 - The map uses [OpenFreeMap](https://openfreemap.org) tiles (free, no key). Everything else works offline.
+
+## Metrics
+
+`packages/core/src/metrics/` computes everything from the stored data, with no request to Garmin.
+
+| Metric | How |
+|---|---|
+| Fitness, fatigue, form | 42-day and 7-day exponentially weighted averages of Garmin's training load (CTL, ATL); form = fitness − fatigue the morning before (TSB) |
+| Load ratio | Last 7 days ÷ weekly average of the last 28 days; steady between 0.8 and 1.3. Shown from 4 training days in those 28 |
+| Grade-adjusted pace | Per second, from the slope over ±25 m of altitude and a polynomial fit of Strava's grade-adjusted pace curve. Screens show Garmin's own value for whole activities |
+| Best efforts | Fastest stretch of 1 km, 5 km, 10 km, half and full marathon inside each road run |
+| Cardiac drift | Runs ≥ 60 min, after a 10-minute warm-up: grade-adjusted speed per heartbeat, 2nd half vs 1st. Read on steady road runs |
+| Climbing, descending | Vertical speed (m/h) on slopes ≥ 8 %, pace on slopes ≤ −8 %, from 5 minutes on such slopes |
+| Speed per heartbeat | Grade-adjusted speed ÷ average heart rate on steady road runs: rises as aerobic fitness improves |
+| Pace in zone 2 | Grade-adjusted pace while heart rate is in Garmin's zone 2, from 10 minutes there |
+
+Track metrics are stored in `activity_metrics` and computed again when `METRICS_VERSION` or the heart rate zones change.
 
 ## Where the data lives
 
@@ -83,7 +99,7 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 - [x] **2.** Health sync (history backfill + incremental sync)
 - [x] **3.** Today, Sleep, Recovery screens
 - [x] **4.** Activities (FIT files, map, elevation profile)
-- [ ] **5.** Metrics (load, fitness / fatigue / form, trail) → Fitness and Week screens
-- [ ] **6.** Journal + daily readiness score
+- [x] **5.** Metrics (load, fitness / fatigue / form, trail, records) → Fitness and Week screens
+- [ ] **6.** Daily readiness score (the journal is set aside for now)
 - [ ] **7.** MCP server for Claude Desktop + planned sessions
 - [ ] **8.** Polish (menu bar, automatic sync, backup)

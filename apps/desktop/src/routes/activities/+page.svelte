@@ -100,8 +100,7 @@
               <th class="py-2 text-right font-medium">Pace</th>
               <th class="py-2 text-right font-medium">Elev. gain</th>
               <th class="py-2 text-right font-medium">Avg HR</th>
-              <th class="py-2 text-right font-medium">Load</th>
-              <th class="py-2 pr-5 text-right font-medium">Effort</th>
+              <th class="py-2 pr-5 text-right font-medium">Load</th>
             </tr>
           </thead>
           <tbody class="tabular-nums">
@@ -121,8 +120,7 @@
                 <td class="py-2.5 text-right">{formatPace(paceSecPerKm(a.avgSpeed))} <span class="text-faint">/km</span></td>
                 <td class="py-2.5 text-right">{formatInt(a.elevationGainM)} <span class="text-faint">m</span></td>
                 <td class="py-2.5 text-right">{a.avgHr ?? "–"}</td>
-                <td class="py-2.5 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
-                <td class="py-2.5 pr-5 text-right">{a.rpe != null ? `${a.rpe}/10` : "–"}</td>
+                <td class="py-2.5 pr-5 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
               </tr>
             {/each}
           </tbody>

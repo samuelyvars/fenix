@@ -28,5 +28,20 @@ export const MIGRATIONS: Migration[] = [
       "CREATE INDEX `activity_date` ON `activity` (`date`);",
       "CREATE TABLE `activity_track` (\n\t`activity_id` integer PRIMARY KEY NOT NULL,\n\t`fit` text,\n\t`track` text,\n\t`laps` text,\n\t`error` text,\n\t`fetched_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tFOREIGN KEY (`activity_id`) REFERENCES `activity`(`id`) ON UPDATE no action ON DELETE cascade\n);"
     ]
+  },
+  {
+    "id": "0003_metrics",
+    "statements": [
+      "CREATE TABLE `activity_metrics` (\n\t`activity_id` integer PRIMARY KEY NOT NULL,\n\t`version` integer NOT NULL,\n\t`gap_speed` real,\n\t`best_efforts` text,\n\t`decoupling_pct` real,\n\t`climb_vam` real,\n\t`climb_s` real,\n\t`descent_speed` real,\n\t`descent_s` real,\n\t`z2_speed` real,\n\t`z2_s` real,\n\t`z2_zone` text,\n\t`computed_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tFOREIGN KEY (`activity_id`) REFERENCES `activity`(`id`) ON UPDATE no action ON DELETE cascade\n);"
+    ]
+  },
+  {
+    "id": "0004_drop_perceived_effort",
+    "statements": [
+      "ALTER TABLE `activity` DROP COLUMN `rpe`;",
+      "ALTER TABLE `activity` DROP COLUMN `feel`;",
+      "ALTER TABLE `activity` DROP COLUMN `detail_fetched_at`;",
+      "DELETE FROM `raw_payload` WHERE `endpoint` = '/activity-service/activity';"
+    ]
   }
 ];

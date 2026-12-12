@@ -24,6 +24,9 @@ export function createDb(driver: SqlDriver) {
         return { rows: [] };
       }
       // Drizzle expects rows as arrays, in the query's column order.
+      // Rows come as objects (Tauri's SQL plugin has no array mode): two selected columns with the
+      // same name would collapse into one and shift the others. So a join never selects whole tables
+      // that share a column name: select named fields, or run two queries (see metrics/summary.ts).
       const rows = (await driver.select(query, p)).map((r) => Object.values(r as object));
       return { rows: method === "get" ? (rows[0] ?? []) : rows };
     },

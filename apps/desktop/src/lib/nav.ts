@@ -3,7 +3,6 @@ import {
   Footprints,
   HeartPulse,
   Moon,
-  NotebookPen,
   Settings,
   Sun,
   TrendingUp,
@@ -37,7 +36,7 @@ export const NAV: NavItem[] = [
     label: "Week",
     icon: CalendarDays,
     step: 5,
-    upcoming: ["Planned vs done over 7 days", "Distance, elevation gain, time, load", "Zone distribution, completion rate"],
+    upcoming: ["Day by day, totals vs the 4 weeks before", "Intensity, form at the start and end of the week", "Planned vs done (step 7)"],
   },
   {
     href: "/sleep",
@@ -65,14 +64,7 @@ export const NAV: NavItem[] = [
     label: "Fitness",
     icon: TrendingUp,
     step: 5,
-    upcoming: ["Fitness, fatigue, form", "VO2 max", "Weekly volume: distance, elevation gain, effort-km", "Acute / chronic load ratio"],
-  },
-  {
-    href: "/journal",
-    label: "Journal",
-    icon: NotebookPen,
-    step: 6,
-    upcoming: ["10-second daily check-in", "Perceived effort, fatigue, soreness, pain", "History and links with HRV"],
+    upcoming: ["Fitness, fatigue, form, load ratio", "Weekly volume, intensity, VO2 max, speed per heartbeat", "Road and trail records, comparisons"],
   },
 ];
 

@@ -19,7 +19,8 @@ import { describeGarminError, type GarminClient } from "../garmin/client.ts";
 import { addDays, localToday, maxDate } from "./dates.ts";
 import { DATASETS, type Dataset, type DatasetId } from "./datasets.ts";
 import { parseHeartRateZones } from "./parse.ts";
-import { activitiesToFetch, fetchActivityFiles, syncActivityList } from "../activities/sync.ts";
+import { activitiesToFetch, fetchActivityFile, syncActivityList } from "../activities/sync.ts";
+import { computeActivityMetrics } from "../metrics/store.ts";
 
 export const RECENT_DAYS = 3;
 const HR_ZONES_PATH = "/biometric-service/heartRateZones/v2";
@@ -169,19 +170,20 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       await saveState(db, ds.id, { status: "idle", lastRunAt: new Date().toISOString() });
     }
 
-    // Activities: list, then detail + FIT file of each one not stored yet.
+    // Activities: list, then the FIT file of each one not stored yet.
     current = "activities";
     const actState = (await db.select().from(syncState).where(eq(syncState.dataset, "activities")))[0];
     await saveState(db, "activities", { status: "running", error: null });
     result.requests += await syncActivityList(db, client, () =>
       progress({ dataset: "activities", label: "Activities", phase: "recent", start: today, end: today }),
     );
-    const todo = await activitiesToFetch(db, today);
+    const todo = await activitiesToFetch(db);
     const firstImport = !actState?.backfilledFrom;
     for (const a of todo) {
       checkAbort();
-      progress({ dataset: "activities", label: "Activities", phase: a.hasTrack || !firstImport ? "recent" : "history", start: a.date, end: a.date });
-      result.requests += await fetchActivityFiles(db, client, a.id, !a.hasTrack);
+      progress({ dataset: "activities", label: "Activities", phase: firstImport ? "history" : "recent", start: a.date, end: a.date });
+      await fetchActivityFile(db, client, a.id);
+      result.requests++;
       result.rows.activities++;
     }
     const oldest = todo.at(-1)?.date ?? actState?.backfilledFrom ?? today;
@@ -192,6 +194,9 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
       lastRunAt: new Date().toISOString(),
     });
     current = null;
+
+    // Metrics of each activity's track: no request, only what is missing or outdated.
+    await computeActivityMetrics(db, await getSetting(db, "heartRateProfile"));
 
     const total = Object.values(result.rows).reduce((a, b) => a + b, 0);
     await setSetting(db, "lastSync", {

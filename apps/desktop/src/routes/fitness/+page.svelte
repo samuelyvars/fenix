@@ -1,5 +1,323 @@
 <script lang="ts">
-  import Placeholder from "$lib/components/Placeholder.svelte";
+  import { isTauri } from "@tauri-apps/api/core";
+  import {
+    addDays, BEST_EFFORT_DISTANCES, BEST_EFFORT_LABELS, bucketDays, bucketUnit, efficiency, formVerdict, intensity,
+    isSteady, loadActivityStats, loadSeries, localToday, maxDate, mean, paceSecPerKm, ratioVerdict, records, totals,
+    vo2maxHistory, weeks, type ActivityStats, type Verdict,
+  } from "@fenix/core";
+  import PageHeader from "$lib/components/PageHeader.svelte";
+  import Card from "$lib/components/Card.svelte";
+  import Stat from "$lib/components/Stat.svelte";
+  import RangeTabs from "$lib/components/RangeTabs.svelte";
+  import IntensityBar from "$lib/components/IntensityBar.svelte";
+  import TimeChart from "$lib/charts/TimeChart.svelte";
+  import { COLORS, LOAD_COLORS, SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
+  import { getDb } from "$lib/db";
+  import { RANGES, period } from "$lib/health.svelte";
+  import { appState } from "$lib/state.svelte";
+  import { syncStatus } from "$lib/sync.svelte";
+  import { errorMessage, formatDuration, formatHms, formatInt, formatKm, formatPace, formatShortDay } from "$lib/format";
+
+  const native = isTauri();
+  let acts = $state<ActivityStats[]>([]);
+  let vo2 = $state<{ date: string; value: number }[]>([]);
+  let loaded = $state(false);
+
+  $effect(() => {
+    void syncStatus.version;
+    if (!native) return;
+    (async () => {
+      const { db } = await getDb();
+      [acts, vo2] = await Promise.all([loadActivityStats(db), vo2maxHistory(db)]);
+      loaded = true;
+    })().catch((e) => (appState.dbError = errorMessage(e)));
+  });
+
+  const today = localToday();
+  const first = $derived(acts[0]?.date ?? today);
+  // Fitness and fatigue are computed from the first activity, whatever the range shown.
+  const series = $derived(loadSeries(acts.map((a) => ({ date: a.date, load: a.trainingLoad })), first, today));
+  const now = $derived(series.at(-1) ?? null);
+
+  const start = $derived.by(() => {
+    const preset = RANGES.find((r) => r.id === period.range)!;
+    return preset.days ? maxDate(addDays(today, -(preset.days - 1)), first) : first;
+  });
+  const unit = $derived(bucketUnit(start, today));
+  const shown = $derived(series.filter((d) => d.date >= start));
+  const slotsArr = $derived(unit === "day" ? shown.map((d) => ({ start: d.date, items: [d] })) : bucketDays(shown, "week"));
+  const dates = $derived(slotsArr.map((b) => b.start));
+  /** Value at the end of each slot (fitness is a running state, not something to sum). */
+  const endOf = <K extends "fitness" | "fatigue" | "form" | "ratio">(k: K) => slotsArr.map((b) => b.items.at(-1)?.[k] ?? null);
+  const fitness = $derived(endOf("fitness"));
+  const fatigue = $derived(endOf("fatigue"));
+  const form = $derived(endOf("form"));
+  const ratio = $derived(endOf("ratio"));
+  const constant = (v: number) => dates.map(() => v);
+  /** Round ticks for the form, 0 always included: steps of 10, 20 or 25 for at most 6 ticks. */
+  const formScale = $derived.by(() => {
+    const vals = form.filter((v): v is number => v != null);
+    const lo = Math.min(-10, ...vals), hi = Math.max(5, ...vals);
+    const step = [10, 20, 25, 50].find((s) => (Math.ceil(hi / s) - Math.floor(lo / s)) <= 5) ?? 50;
+    const domain: [number, number] = [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
+    const ticks: number[] = [];
+    for (let v = domain[0]; v <= domain[1]; v += step) ticks.push(v);
+    return { domain, ticks };
+  });
+
+  const inRange = $derived(acts.filter((a) => a.date >= start));
+  const wk = $derived(weeks(inRange, start, today));
+  const wkDates = $derived(wk.map((w) => w.start));
+  const wkKm = (sport: "road" | "trail" | "other") => wk.map((w) => w.acts.filter((a) => a.sport === sport).reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000 || null);
+  const wkTotals = $derived(wk.map((w) => totals(w.acts)));
+
+  /** Mean of per-activity values inside each chart slot. */
+  function perSlot(items: { date: string; v: number | null }[]) {
+    return slotsArr.map((b) => {
+      const end = unit === "day" ? b.start : addDays(b.start, 6);
+      return mean(items.filter((x) => x.date >= b.start && x.date <= end).map((x) => x.v));
+    });
+  }
+  const steadyRoad = $derived(inRange.filter((a) => a.sport === "road" && isSteady(a)));
+  const eff = $derived(perSlot(steadyRoad.map((a) => ({ date: a.date, v: efficiency(a) }))));
+  const vo2Slots = $derived(perSlot(vo2.filter((v) => v.date >= start).map((v) => ({ date: v.date, v: v.value }))));
+  const vo2Latest = $derived(vo2.at(-1) ?? null);
+
+  const zones = $derived(intensity(inRange));
+  const rec = $derived(records(acts));
+  const rangeTotals = $derived(totals(inRange));
+
+  // Period comparisons (fixed, whatever the range).
+  const between = (a: string, b: string) => totals(acts.filter((x) => x.date >= a && x.date <= b));
+  const monthStart = today.slice(0, 8) + "01";
+  const lastYear = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;
+  const comparisons = $derived([
+    { title: "Last 4 weeks", vs: "4 weeks before", a: between(addDays(today, -27), today), b: between(addDays(today, -55), addDays(today, -28)) },
+    { title: "This month so far", vs: "Same days last year", a: between(monthStart, today), b: between(lastYear(monthStart), lastYear(today)) },
+  ]);
+  const compareRows = [
+    { label: "Activities", pick: (t: ReturnType<typeof totals>) => t.count, fmt: (v: number) => String(v) },
+    { label: "Distance", pick: (t: ReturnType<typeof totals>) => t.distanceM / 1000, fmt: (v: number) => `${formatInt(v)} km` },
+    { label: "Elevation gain", pick: (t: ReturnType<typeof totals>) => t.ascentM, fmt: (v: number) => `${formatInt(v)} m` },
+    { label: "Moving time", pick: (t: ReturnType<typeof totals>) => t.timeS, fmt: (v: number) => formatDuration(v) },
+    { label: "Effort-km", pick: (t: ReturnType<typeof totals>) => t.effortKm, fmt: (v: number) => formatInt(v) },
+    { label: "Load", pick: (t: ReturnType<typeof totals>) => t.load, fmt: (v: number) => formatInt(v) },
+  ];
+  const delta = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : "−"}${Math.round((Math.abs(a - b) / b) * 100)} %` : a > 0 ? "new" : "–");
+
+  const fv = $derived(now ? formVerdict(now.form) : null);
+  const rv = $derived(now ? ratioVerdict(now.ratio) : null);
+  const toneClass = (v: Verdict | null) => (!v ? "text-muted" : v.tone === "good" ? "text-good" : v.tone === "warn" ? "text-warn" : v.tone === "bad" ? "text-bad" : "text-ink");
+  const r0 = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
+  const signed = (v: number | null | undefined) => (v == null ? "–" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
 </script>
 
-<Placeholder href="/fitness" />
+<PageHeader title="Fitness">
+  <RangeTabs bind:value={period.range} />
+</PageHeader>
+
+{#if !native}
+  <p class="text-sm text-muted">Fitness is available in the app.</p>
+{:else if loaded && !acts.length}
+  <p class="text-sm text-muted">No activity yet: fitness is computed from your activities.</p>
+{:else if now}
+  <div class="flex flex-col gap-4">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <Stat label="Fitness" value={r0(now.fitness)} detail="Load over 6 weeks (CTL)" />
+      <Stat label="Fatigue" value={r0(now.fatigue)} detail="Load over 7 days (ATL)" />
+      <div class="rounded-2xl border border-line bg-surface px-5 py-4">
+        <p class="eyebrow">Form this morning</p>
+        <p class="figures mt-2 text-[26px] leading-none font-semibold tracking-tight">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
+        <p class="mt-2 text-xs text-muted">{fv?.text}</p>
+      </div>
+      <div class="rounded-2xl border border-line bg-surface px-5 py-4">
+        <p class="eyebrow">Load ratio</p>
+        <p class="figures mt-2 text-[26px] leading-none font-semibold tracking-tight">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
+        <p class="mt-2 text-xs text-muted">{rv?.text ?? "Needs at least 4 sessions in the last 4 weeks."}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Card title="Fitness and fatigue">
+        <TimeChart
+          {dates}
+          {unit}
+          ariaLabel="Fitness and fatigue"
+          layers={[
+            { kind: "line", label: "Fitness (6 weeks)", color: LOAD_COLORS.fitness, values: fitness },
+            { kind: "line", label: "Fatigue (7 days)", color: LOAD_COLORS.fatigue, values: fatigue },
+          ]}
+          tooltip={(i) => [
+            { label: "Fitness", value: r0(fitness[i]), color: LOAD_COLORS.fitness },
+            { label: "Fatigue", value: r0(fatigue[i]), color: LOAD_COLORS.fatigue },
+          ]}
+        />
+        <p class="mt-3 text-xs text-faint">From Garmin's training load of each activity, since your first one on {formatShortDay(first)}.</p>
+      </Card>
+      <Card title="Form">
+        <TimeChart
+          {dates}
+          {unit}
+          ariaLabel="Form"
+          yDomain={formScale.domain}
+          yTicks={formScale.ticks}
+          layers={[
+            { kind: "band", label: "Neutral (−10 to +5)", color: COLORS.context, lo: constant(-10), hi: constant(5) },
+            { kind: "line", label: "Form", color: COLORS.accent, values: form },
+          ]}
+          tooltip={(i) => [{ label: form[i] != null ? formVerdict(form[i]!).label : "", value: signed(form[i]), color: COLORS.accent }]}
+        />
+        <p class="mt-3 text-xs text-faint">Fitness − fatigue. Below −30 for long: plan easy days. Above +5: fresh, good before a race.</p>
+      </Card>
+
+      <Card title="Load ratio">
+        <TimeChart
+          {dates}
+          {unit}
+          ariaLabel="Load ratio"
+          yFormat={(v) => v.toFixed(1)}
+          layers={[
+            { kind: "band", label: "Steady (0.8 to 1.3)", color: COLORS.context, lo: constant(0.8), hi: constant(1.3) },
+            { kind: "line", label: "Load ratio", color: COLORS.accent, values: ratio },
+          ]}
+          tooltip={(i) => [{ label: ratio[i] != null ? ratioVerdict(ratio[i])!.label : "", value: ratio[i] != null ? ratio[i]!.toFixed(2) : "–", color: COLORS.accent }]}
+        />
+        <p class="mt-3 text-xs text-faint">Last 7 days ÷ weekly average of the last 4 weeks, shown from 4 sessions in those weeks. Above 1.5: injury risk rises.</p>
+      </Card>
+      <Card title="Time in heart rate zones">
+        <IntensityBar {...zones} />
+        <p class="mt-4 text-xs text-faint">
+          {formatDuration(zones.easy + zones.moderate + zones.hard)} with heart rate in this period. Endurance plans usually keep about 80 % easy.
+        </p>
+      </Card>
+
+      <Card title="Weekly distance">
+        <TimeChart
+          dates={wkDates}
+          unit="week"
+          ariaLabel="Weekly distance by sport"
+          layers={[{ kind: "stack", series: (["road", "trail", "other"] as const).map((s) => ({ label: SPORT_LABELS[s], color: SPORT_COLORS[s], values: wkKm(s) })) }]}
+          tooltip={(i) => [
+            ...(["road", "trail", "other"] as const)
+              .map((s) => ({ s, km: wk[i]!.acts.filter((a) => a.sport === s).reduce((t, a) => t + (a.distanceM ?? 0), 0) }))
+              .filter((x) => x.km > 0)
+              .map((x) => ({ label: SPORT_LABELS[x.s], value: `${formatKm(x.km, 1)} km`, color: SPORT_COLORS[x.s], key: "rect" as const })),
+            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m` },
+            { label: "effort-km", value: formatInt(wkTotals[i]!.effortKm) },
+          ]}
+        />
+      </Card>
+      <Card title="Weekly elevation gain">
+        <TimeChart
+          dates={wkDates}
+          unit="week"
+          ariaLabel="Weekly elevation gain"
+          layers={[{ kind: "stack", series: [{ label: "Elevation gain", color: COLORS.accent, values: wkTotals.map((t) => t.ascentM || null) }] }]}
+          tooltip={(i) => [
+            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m`, color: COLORS.accent, key: "rect" },
+            { label: "effort-km", value: formatInt(wkTotals[i]!.effortKm) },
+          ]}
+        />
+        <p class="mt-3 text-xs text-faint">
+          {formatInt(rangeTotals.ascentM)} m in this period · {formatInt(rangeTotals.effortKm)} effort-km (km + elevation gain ÷ 100).
+        </p>
+      </Card>
+
+      <Card title="Speed per heartbeat">
+        <TimeChart
+          {dates}
+          {unit}
+          ariaLabel="Speed per heartbeat on steady road runs"
+          yFormat={(v) => v.toFixed(2)}
+          layers={[{ kind: "line", label: "Metres per heartbeat", color: COLORS.accent, values: eff, bridge: dates.length }]}
+          tooltip={(i) => [{ label: "m per heartbeat", value: eff[i] != null ? eff[i]!.toFixed(2) : "–", color: COLORS.accent }]}
+        />
+        <p class="mt-3 text-xs text-faint">
+          Steady road runs: grade-adjusted pace ÷ heart rate ({steadyRoad.length} runs). Going up means the same heart rate carries you further: aerobic fitness improves.
+        </p>
+      </Card>
+      <Card title="VO2 max">
+        <TimeChart
+          {dates}
+          {unit}
+          ariaLabel="VO2 max"
+          yFormat={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
+          layers={[{ kind: "line", label: "VO2 max", color: COLORS.accent, values: vo2Slots, bridge: dates.length }]}
+          tooltip={(i) => [{ label: "VO2 max", value: vo2Slots[i] != null ? vo2Slots[i]!.toFixed(1) : "–", color: COLORS.accent }]}
+        />
+        <p class="mt-3 text-xs text-faint">Garmin's running estimate{vo2Latest ? `: ${vo2Latest.value.toFixed(1)} on ${formatShortDay(vo2Latest.date)}` : ""}.</p>
+      </Card>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <Card title="Road records">
+        {#if rec.efforts.size}
+          <table class="w-full text-sm">
+            <tbody class="tabular-nums">
+              {#each BEST_EFFORT_DISTANCES.filter((m) => rec.efforts.has(m)) as m (m)}
+                {@const r = rec.efforts.get(m)!}
+                <tr class="border-t border-line first:border-0">
+                  <td class="py-2 text-muted">{BEST_EFFORT_LABELS[m]}</td>
+                  <td class="py-2 text-right font-semibold">{formatHms(r.value)}</td>
+                  <td class="py-2 text-right text-muted">{formatPace(r.value / (m / 1000))} <span class="text-faint">/km</span></td>
+                  <td class="py-2 pl-4 text-right"><a href="/activities/{r.activity.id}" class="text-muted hover:text-accent">{formatShortDay(r.activity.date)}</a></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <p class="mt-3 text-xs text-faint">Fastest stretch of each distance inside any road run.</p>
+        {:else}
+          <p class="text-sm text-muted">No road run yet.</p>
+        {/if}
+      </Card>
+      <Card title="Trail records">
+        <table class="w-full text-sm">
+          <tbody class="tabular-nums">
+            {#each [
+              { label: "Longest", r: rec.longest, v: (x: number) => `${formatKm(x, 1)} km` },
+              { label: "Most climbing", r: rec.mostAscent, v: (x: number) => `${formatInt(x)} m` },
+              { label: "Fastest climbing", r: rec.bestClimb, v: (x: number) => `${formatInt(x)} m/h` },
+              { label: "Fastest descending", r: rec.bestDescent, v: (x: number) => `${formatPace(paceSecPerKm(x))} /km` },
+            ] as row (row.label)}
+              <tr class="border-t border-line first:border-0">
+                <td class="py-2 text-muted">{row.label}</td>
+                <td class="py-2 text-right font-semibold">{row.r ? row.v(row.r.value) : "–"}</td>
+                <td class="py-2 pl-4 text-right">
+                  {#if row.r}<a href="/activities/{row.r.activity.id}" class="text-muted hover:text-accent">{formatShortDay(row.r.activity.date)}</a>{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <p class="mt-3 text-xs text-faint">Climbing and descending: on slopes steeper than 8 %, at least 10 and 5 minutes.</p>
+      </Card>
+    </div>
+
+    <Card title="Compared with before">
+      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        {#each comparisons as c (c.title)}
+          <table class="w-full text-sm">
+            <thead class="text-left text-[11px] text-muted">
+              <tr>
+                <th class="pb-2 font-medium"></th>
+                <th class="pb-2 text-right font-medium text-ink">{c.title}</th>
+                <th class="pb-2 text-right font-medium">{c.vs}</th>
+                <th class="w-16 pb-2 text-right font-medium">Change</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              {#each compareRows as row (row.label)}
+                <tr class="border-t border-line">
+                  <td class="py-1.5 text-muted">{row.label}</td>
+                  <td class="py-1.5 text-right font-medium">{row.fmt(row.pick(c.a))}</td>
+                  <td class="py-1.5 text-right text-muted">{row.fmt(row.pick(c.b))}</td>
+                  <td class="py-1.5 text-right text-muted">{delta(row.pick(c.a), row.pick(c.b))}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/each}
+      </div>
+    </Card>
+  </div>
+{/if}

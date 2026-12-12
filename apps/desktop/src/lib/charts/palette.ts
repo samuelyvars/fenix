@@ -22,6 +22,16 @@ export const COLORS = {
 export const SPORT_COLORS = { road: "#338ced", trail: "#e76624", other: "#00a888" } as const;
 export const SPORT_LABELS = { road: "Road", trail: "Trail", other: "Other" } as const;
 
+/** Fitness / fatigue lines: validated pair, 2026-12-12. */
+export const LOAD_COLORS = { fitness: "#00a888", fatigue: "#9887ef" } as const;
+
+/** Heart rate intensity (zones 1-2 / 3 / 4-5): validated all-pairs, 2026-12-12. Always labelled with text. */
+export const INTENSITY = [
+  { key: "easy", label: "Easy", zones: "zones 1-2", color: "#00a888" },
+  { key: "moderate", label: "Moderate", zones: "zone 3", color: "#9887ef" },
+  { key: "hard", label: "Hard", zones: "zones 4-5", color: "#e76624" },
+] as const;
+
 export const STAGES = [
   { key: "deep", label: "Deep", color: COLORS.deep },
   { key: "light", label: "Light", color: COLORS.light },

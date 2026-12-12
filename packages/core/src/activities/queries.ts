@@ -2,7 +2,7 @@
 
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
-import { activity, activityTrack } from "../db/schema.ts";
+import { activity, activityMetrics, activityTrack } from "../db/schema.ts";
 import type { Lap, Track } from "./fit.ts";
 import type { Sport } from "./parse.ts";
 
@@ -18,14 +18,22 @@ export async function listActivities(db: Db, start: string, end: string, sport?:
 export async function getActivity(
   db: Db,
   id: number,
-): Promise<{ activity: Activity; track: Track | null; laps: Lap[]; error: string | null } | null> {
+): Promise<{
+  activity: Activity;
+  metrics: typeof activityMetrics.$inferSelect | null;
+  track: Track | null;
+  laps: Lap[];
+  error: string | null;
+} | null> {
   const a = (await db.select().from(activity).where(eq(activity.id, id)))[0];
   if (!a) return null;
   const t = (await db.select({ track: activityTrack.track, laps: activityTrack.laps, error: activityTrack.error })
     .from(activityTrack)
     .where(eq(activityTrack.activityId, id)))[0];
+  const metrics = (await db.select().from(activityMetrics).where(eq(activityMetrics.activityId, id)))[0] ?? null;
   return {
     activity: a,
+    metrics,
     track: t?.track ? (JSON.parse(t.track) as Track) : null,
     laps: t?.laps ? (JSON.parse(t.laps) as Lap[]) : [],
     error: t?.error ?? null,

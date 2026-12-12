@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeFit, extractFit, fromBase64, toBase64 } from "./fit.ts";
-import { parseActivityDetail, parseActivityListItem, sportOf } from "./parse.ts";
-import { activityDetail, activityFitZip, activityListItem } from "./fixtures.ts";
+import { parseActivityListItem, sportOf } from "./parse.ts";
+import { activityFitZip, activityListItem } from "./fixtures.ts";
 
 test("activity list item → row", () => {
   const r = parseActivityListItem(activityListItem(42, "2026-03-02", "trail_running"))!;
@@ -21,12 +21,6 @@ test("sports: road groups road, track and treadmill", () => {
   assert.equal(sportOf("track_running"), "road");
   assert.equal(sportOf("trail_running"), "trail");
   assert.equal(sportOf("soccer"), "other");
-});
-
-test("perceived effort: Garmin stores it ×10, 0 means not entered", () => {
-  assert.deepEqual(parseActivityDetail(activityDetail(40, 75)), { rpe: 4, feel: 75 });
-  assert.equal(parseActivityDetail(activityDetail(0)).rpe, null);
-  assert.deepEqual(parseActivityDetail({}), { rpe: null, feel: null });
 });
 
 test("FIT file in a ZIP → 1 Hz track and laps", () => {

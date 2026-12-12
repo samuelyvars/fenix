@@ -43,7 +43,6 @@ export const activityListItem = (id: number, date: string, typeKey = "running") 
   lapCount: 2,
 });
 
-export const activityDetail = (rpe = 40, feel = 75) => ({ summaryDTO: { directWorkoutRpe: rpe, directWorkoutFeel: feel } });
 
 /** 120 one-second records heading north, 2 laps of 60 s, zipped. */
 export function activityFitZip(date: string): Uint8Array {

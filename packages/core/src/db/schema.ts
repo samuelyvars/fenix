@@ -1,8 +1,8 @@
 // SQLite schema of Fenix.
 // After any change: `npm run db:generate` (generates the SQL migration and bundles it).
 //
-// Technical tables (settings, sync state, raw responses), health tables (step 2), activities (step 4).
-// Load, journal and plan tables arrive with the steps that use them.
+// Technical tables (settings, sync state, raw responses), health tables (step 2), activities (step 4),
+// activity metrics (step 5). Plan tables arrive with the step that uses them.
 // Health tables hold one row per day (or night) that actually has data: a missing day has no row,
 // it is never stored as zeros.
 
@@ -157,7 +157,7 @@ export const vo2max = sqliteTable(
 
 // ---------- Activities (step 4) ----------
 
-/** One row per activity: list fields (/activitylist-service) + perceived effort from the detail. */
+/** One row per activity, from the activity list (/activitylist-service). */
 export const activity = sqliteTable(
   "activity",
   {
@@ -197,15 +197,10 @@ export const activity = sqliteTable(
     vo2max: real("vo2max"),
     /** Seconds in heart rate zones 1 to 5 (JSON array). */
     hrZonesS: text("hr_zones_s"),
-    /** Perceived effort entered on the watch, 1-10. */
-    rpe: real("rpe"),
-    /** How it felt, entered on the watch: 0 (very weak) to 100 (very strong). */
-    feel: integer("feel"),
     bodyBatteryDelta: integer("body_battery_delta"),
     startLat: real("start_lat"),
     startLon: real("start_lon"),
     lapCount: integer("lap_count"),
-    detailFetchedAt: text("detail_fetched_at"),
     updatedAt: text("updated_at").notNull().default(now),
   },
   (t) => [index("activity_date").on(t.date)],
@@ -224,4 +219,30 @@ export const activityTrack = sqliteTable("activity_track", {
   laps: text("laps"),
   error: text("error"),
   fetchedAt: text("fetched_at").notNull().default(now),
+});
+
+// ---------- Metrics (step 5) ----------
+
+/** What we compute from an activity's track (metrics/track.ts). Recomputed when METRICS_VERSION changes. */
+export const activityMetrics = sqliteTable("activity_metrics", {
+  activityId: integer("activity_id")
+    .primaryKey()
+    .references(() => activity.id, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  /** Grade-adjusted speed over moving time, m/s. */
+  gapSpeed: real("gap_speed"),
+  /** JSON { "<metres>": seconds } of the fastest efforts. */
+  bestEfforts: text("best_efforts"),
+  decouplingPct: real("decoupling_pct"),
+  /** m/h on slopes ≥ 8 %. */
+  climbVam: real("climb_vam"),
+  climbS: real("climb_s"),
+  /** m/s on slopes ≤ −8 %. */
+  descentSpeed: real("descent_speed"),
+  descentS: real("descent_s"),
+  /** Grade-adjusted speed (m/s) in heart rate zone 2, and the zone used (bpm, JSON [lo, hi]). */
+  z2Speed: real("z2_speed"),
+  z2S: real("z2_s"),
+  z2Zone: text("z2_zone"),
+  computedAt: text("computed_at").notNull().default(now),
 });

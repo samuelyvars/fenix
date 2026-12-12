@@ -1,4 +1,4 @@
-// Activity list items and details → activity rows.
+// Activity list items → activity rows.
 
 import type { activity } from "../db/schema.ts";
 import { num } from "../sync/parse.ts";
@@ -26,7 +26,7 @@ const int = (v: unknown) => {
 const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 /** Fields of an item of /activitylist-service/activities/search/activities. Null if unusable. */
-export function parseActivityListItem(a: Json): Omit<ActivityRow, "rpe" | "feel" | "detailFetchedAt"> | null {
+export function parseActivityListItem(a: Json): ActivityRow | null {
   const id = a?.activityId;
   const startLocal = localIso(a?.startTimeLocal);
   const startAt = utcIso(a?.startTimeGMT);
@@ -67,11 +67,4 @@ export function parseActivityListItem(a: Json): Omit<ActivityRow, "rpe" | "feel"
     startLon: typeof a.startLongitude === "number" ? a.startLongitude : null,
     lapCount: int(a.lapCount),
   };
-}
-
-/** Perceived effort and feel from /activity-service/activity/{id}. Garmin stores the effort ×10 (20 = 2/10). */
-export function parseActivityDetail(d: Json): { rpe: number | null; feel: number | null } {
-  const s = d?.summaryDTO ?? {};
-  const rpe = num(s.directWorkoutRpe);
-  return { rpe: rpe === null || rpe === 0 ? null : rpe / 10, feel: int(s.directWorkoutFeel) };
 }

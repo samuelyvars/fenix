@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb } from "./driver.ts";
-import { migrate, schemaVersion, tableCounts } from "./migrate.ts";
+import { migrate, pendingMigrations, schemaVersion, tableCounts } from "./migrate.ts";
 import { nodeSqliteDriver } from "./node-driver.ts";
 import { getSetting, setSetting, deleteSetting } from "./settings.ts";
 
@@ -14,6 +14,16 @@ test("migrations are applied only once", async () => {
   const tables = (await tableCounts(driver)).map((t) => t.table);
   for (const t of ["settings", "sync_state", "raw_payload"]) assert.ok(tables.includes(t), `missing table ${t}`);
   assert.ok(!tables.includes("__migrations"));
+  driver.close();
+});
+
+test("pending migrations: null on an empty database, then what is left to apply", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  const step = (id: string) => ({ id, statements: [`CREATE TABLE t_${id} (x INTEGER)`] });
+  assert.equal(await pendingMigrations(driver, [step("a")]), null);
+  await migrate(driver, [step("a")]);
+  assert.deepEqual(await pendingMigrations(driver, [step("a")]), []);
+  assert.deepEqual(await pendingMigrations(driver, [step("a"), step("b")]), ["b"]);
   driver.close();
 });
 

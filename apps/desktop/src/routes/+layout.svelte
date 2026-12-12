@@ -8,7 +8,8 @@
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
-  import { startAutoSync, syncNow, syncStatus } from "$lib/sync.svelte";
+  import { startBackground } from "$lib/background.svelte";
+  import { syncNow, syncStatus } from "$lib/sync.svelte";
   import { RefreshCw } from "@lucide/svelte";
 
   let { children }: { children: Snippet } = $props();
@@ -19,7 +20,7 @@
     try {
       const { db } = await getDb();
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");
-      await startAutoSync();
+      await startBackground();
     } catch (e) {
       appState.dbError = errorMessage(e);
     }
@@ -138,7 +139,10 @@
             : `Your Garmin key expires in ${keyDaysLeft} day${keyDaysLeft === 1 ? "" : "s"}. Remember to renew it.`}
         </a>
       {/if}
-      {@render children()}
+      <!-- A new day opens the screens again: they read the date when they start. -->
+      {#key appState.today}
+        {@render children()}
+      {/key}
     </div>
   </main>
 </div>

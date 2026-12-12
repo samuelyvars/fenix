@@ -11,6 +11,8 @@ export const TOKEN_PATH = "/personalapitoken-service/personal-api/personal-api-k
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
 const MAX_RETRIES = 3;
+/** A request cut by the Mac going to sleep may never answer: give up after this delay. */
+const TIMEOUT_MS = 60_000;
 
 export type FetchLike = (
   url: string,
@@ -59,6 +61,8 @@ export type GarminClientOptions = {
   baseUrl?: string;
   /** Minimum interval between two requests (1 s by default, as a precaution). */
   minIntervalMs?: number;
+  /** Longest wait for an answer (60 s by default). */
+  timeoutMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -72,6 +76,14 @@ export function createGarminClient(opts: GarminClientOptions) {
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let token: string | null = null;
   let lastRequestAt = 0;
+
+  async function withTimeout<T>(work: Promise<T>): Promise<T> {
+    let timer: ReturnType<typeof setTimeout>;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Network timeout: Garmin did not answer")), opts.timeoutMs ?? TIMEOUT_MS);
+    });
+    return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  }
 
   async function throttle() {
     const wait = lastRequestAt + minInterval - now();
@@ -89,7 +101,7 @@ export function createGarminClient(opts: GarminClientOptions) {
       await throttle();
       let res: Response;
       try {
-        res = await opts.fetch(url, init);
+        res = await withTimeout(opts.fetch(url, init));
       } catch (e) {
         if (attempt >= MAX_RETRIES) throw e;
         await sleep(2 ** attempt * 2000);
@@ -114,7 +126,7 @@ export function createGarminClient(opts: GarminClientOptions) {
     const url = baseUrl + TOKEN_PATH;
     const apiKey = (await opts.getApiKey()).trim();
     const res = await fetchWithRetry(url, { method: "POST", headers: { Authorization: `ApiKey ${apiKey}` } });
-    const text = (await res.text()).trim();
+    const text = (await withTimeout(res.text())).trim();
     if (!res.ok) throw new GarminHttpError(res.status, url, text);
     token = text.startsWith("{") ? String((JSON.parse(text) as { access_token: string }).access_token) : text;
     jwtExpiry(token); // make sure it is a JWT
@@ -139,7 +151,7 @@ export function createGarminClient(opts: GarminClientOptions) {
   async function get<T = unknown>(path: string, params?: Record<string, string | number | boolean | undefined>): Promise<GarminResponse<T>> {
     const res = await request(path, params);
     const contentType = res.headers.get("content-type") ?? "";
-    const text = await res.text();
+    const text = await withTimeout(res.text());
     if (!res.ok) throw new GarminHttpError(res.status, res.url || path, text);
     return { status: res.status, contentType, data: text ? (JSON.parse(text) as T) : null };
   }
@@ -148,7 +160,7 @@ export function createGarminClient(opts: GarminClientOptions) {
   async function download(path: string): Promise<Uint8Array> {
     const res = await request(path);
     if (!res.ok) throw new GarminHttpError(res.status, res.url || path, await res.text());
-    return new Uint8Array(await res.arrayBuffer());
+    return new Uint8Array(await withTimeout(res.arrayBuffer()));
   }
 
   return { getToken, get, download };

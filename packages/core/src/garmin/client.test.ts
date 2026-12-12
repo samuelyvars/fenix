@@ -102,3 +102,18 @@ test("describeGarminError gives readable messages", async () => {
   assert.match(describeGarminError(new GarminHttpError(503, GARMIN_BASE_URL + "/x", "")), /Garmin's server/);
   assert.match(describeGarminError(new TypeError("Load failed")), /internet connection/);
 });
+
+test("a request that never answers times out and is retried", async () => {
+  const token = jwt(Date.now() / 1000 + 86400);
+  let n = 0;
+  const c = createGarminClient({
+    fetch: () => (++n === 1 ? new Promise<Response>(() => {}) : Promise.resolve(new Response("{}"))),
+    getApiKey: async () => "k",
+    tokenStore: { load: async () => token, save: async () => {} },
+    minIntervalMs: 0,
+    timeoutMs: 20,
+    sleep: async () => {},
+  });
+  assert.deepEqual((await c.get("/x")).data, {});
+  assert.equal(n, 2);
+});

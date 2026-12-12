@@ -5,7 +5,8 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { appConfigDir, join } from "@tauri-apps/api/path";
 import Database from "@tauri-apps/plugin-sql";
-import { createDb, migrate, type Db, type SqlDriver } from "@fenix/core";
+import { createDb, migrate, pendingMigrations, type Db, type SqlDriver } from "@fenix/core";
+import { backUp } from "./backup.svelte";
 
 export const DB_FILE = "fenix.db";
 
@@ -22,8 +23,11 @@ async function open(): Promise<AppDb> {
     },
     select: (sql, params = []) => sqlite.select(sql, params),
   };
-  // WAL: lets the future MCP server read the database while the app writes.
+  // WAL: lets the MCP server read the database while the app writes.
   await driver.select("PRAGMA journal_mode = WAL");
+  // A copy before any schema change. If it fails, the database is left as it is.
+  const pending = await pendingMigrations(driver);
+  if (pending?.length) await backUp(driver, `before-${pending[0]}`);
   await migrate(driver);
   return { driver, db: createDb(driver), path: await join(await appConfigDir(), DB_FILE) };
 }

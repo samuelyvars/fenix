@@ -9,6 +9,7 @@ export * from "./garmin/client.ts";
 export * from "./sync/dates.ts";
 export * from "./sync/datasets.ts";
 export * from "./sync/engine.ts";
+export * from "./sync/schedule.ts";
 export * from "./sync/parse.ts";
 export * from "./health/buckets.ts";
 export * from "./health/days.ts";

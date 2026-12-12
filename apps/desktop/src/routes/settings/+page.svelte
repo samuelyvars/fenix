@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { isTauri } from "@tauri-apps/api/core";
+  import { invoke, isTauri } from "@tauri-apps/api/core";
   import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
   import {
     DATASETS,
@@ -23,6 +23,7 @@
   import { appState } from "$lib/state.svelte";
   import { daysUntil, dmyToIso, errorMessage, formatAgo, formatDateTime, formatDay, isoToDmy } from "$lib/format";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
+  import { backUp, backups, refreshBackups } from "$lib/backup.svelte";
 
   const KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken";
   const native = isTauri();
@@ -140,7 +141,24 @@
     appState.keyExpiresOn = expiresOn || null;
   }
 
+  let atLogin = $state<boolean | null>(null);
+  let loginError = $state<string | null>(null);
+  async function toggleLogin() {
+    loginError = null;
+    try {
+      atLogin = await invoke<boolean>("set_launch_at_login", { enabled: !atLogin });
+    } catch (e) {
+      loginError = errorMessage(e);
+    }
+  }
+
+  const backUpNow = async () => backUp((await getDb()).driver, appState.today).catch(() => {}); // error shown below
+
   onMount(() => {
+    if (native) {
+      invoke<boolean>("launch_at_login").then((v) => (atLogin = v), (e) => (loginError = errorMessage(e)));
+      void refreshBackups().catch(() => {});
+    }
     if (native) refresh().catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -311,9 +329,54 @@
         </tbody>
       </table>
       <p class="mt-3 text-xs text-faint">
-        On launch, then every 30 minutes while the app is open. The last 3 days are always fetched again:
-        Garmin finalises sleep and HRV after you wake up.
+        On launch, then every 30 minutes, even with the window closed: Fenix stays in the menu bar until you quit it.
+        The last 3 days are always fetched again: Garmin finalises sleep and HRV after you wake up.
       </p>
+      <div class="mt-4 flex items-center justify-between gap-4 border-t border-line pt-4">
+        <div>
+          <p class="text-sm" id="at-login">Open at login</p>
+          <p class="mt-0.5 text-xs text-faint">Starts in the menu bar, without opening the window.</p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={atLogin === true}
+          aria-labelledby="at-login"
+          class="relative h-6 w-10 shrink-0 rounded-full disabled:opacity-40 {atLogin ? 'bg-accent' : 'bg-line'}"
+          onclick={toggleLogin}
+          disabled={atLogin === null}
+        >
+          <span class="absolute top-1 left-1 size-4 rounded-full bg-ink {atLogin ? 'translate-x-4' : ''}"></span>
+        </button>
+      </div>
+      {#if loginError}<p class="mt-2 text-xs text-bad selectable">{loginError}</p>{/if}
+    </Card>
+
+    <!-- Backups -->
+    <Card title="Backups">
+      <div class="flex items-start justify-between gap-4">
+        <p class="text-sm text-muted">
+          {#if backups.list[0]}
+            Last one {formatAgo(new Date(backups.list[0].at).toISOString())}
+            <span class="text-faint">· {backups.list.length} kept, {Math.round(backups.list.reduce((a, b) => a + b.bytes, 0) / 1e6)} MB</span>
+          {:else}
+            No backup yet.
+          {/if}
+        </p>
+        <div class="flex shrink-0 items-center gap-3">
+          {#if backups.list[0]}
+            <button class="text-xs text-muted hover:text-ink" onclick={() => revealItemInDir(backups.list[0]!.path)}>Show</button>
+          {/if}
+          <button
+            class="rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:border-accent/50 disabled:opacity-40"
+            onclick={backUpNow}
+            disabled={!native || backups.running}
+          >
+            {backups.running ? "Backing up…" : "Back up now"}
+          </button>
+        </div>
+      </div>
+      {#if backups.error}<p class="mt-2 text-xs text-bad selectable">{backups.error}</p>{/if}
+      <p class="mt-3 text-xs text-faint">One a day (the last 7 are kept), and one before each change of the database structure.</p>
     </Card>
 
     <!-- Database -->
@@ -341,6 +404,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.6.0 · phase 1, step 7</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.7.0 · phase 1, step 8</p>
   </div>
 </div>

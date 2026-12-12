@@ -1,12 +1,10 @@
-// Health sync in the app: on launch, then every 30 minutes while the app is open,
-// or on demand ("Sync now"). Only one sync runs at a time.
+// Health sync in the app: automatic (see background.svelte.ts) or on demand ("Sync now").
+// Only one sync runs at a time.
 
 import { getSetting, runSync, type SyncProgress, type Settings } from "@fenix/core";
 import { getDb } from "./db";
 import { apiKey, getGarminClient } from "./garmin";
 import { errorMessage } from "./format";
-
-const AUTO_SYNC_EVERY_MS = 30 * 60_000;
 
 export const syncStatus = $state({
   running: false,
@@ -19,9 +17,13 @@ export const syncStatus = $state({
 });
 
 let current: Promise<void> | null = null;
+let attemptedAt: number | null = null;
+/** Start of the last sync since launch (epoch ms). */
+export const lastAttempt = () => attemptedAt;
 
 export function syncNow(): Promise<void> {
   current ??= (async () => {
+    attemptedAt = Date.now();
     syncStatus.running = true;
     syncStatus.progress = null;
     try {
@@ -45,14 +47,4 @@ export function syncNow(): Promise<void> {
     }
   })();
   return current;
-}
-
-let timer: ReturnType<typeof setInterval> | null = null;
-
-/** Starts automatic sync (call once, at launch). */
-export async function startAutoSync() {
-  if (timer) return;
-  syncStatus.last = await getSetting((await getDb()).db, "lastSync");
-  void syncNow();
-  timer = setInterval(() => void syncNow(), AUTO_SYNC_EVERY_MS);
 }

@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createDb, localToday, migrate } from "@fenix/core";
+import { createDb, localToday, pendingMigrations } from "@fenix/core";
 import { nodeSqliteDriver } from "@fenix/core/db/node";
 import { INSTRUCTIONS, SERVER_NAME, SERVER_TITLE, SERVER_VERSION } from "./info.ts";
 import { registerTools } from "./tools.ts";
@@ -21,7 +21,12 @@ if (!existsSync(path)) {
 }
 
 const driver = nodeSqliteDriver(path);
-await migrate(driver); // same migrations as the app: harmless when already applied
+// Only the app changes the schema: it makes a backup first.
+const pending = await pendingMigrations(driver);
+if (pending === null || pending.length) {
+  console.error("The Fenix database is not up to date with this version. Open the Fenix app once, then try again.");
+  process.exit(1);
+}
 const server = new McpServer({ name: SERVER_NAME, title: SERVER_TITLE, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
 registerTools(server, createDb(driver), { today: () => localToday() });
 await server.connect(new StdioServerTransport());

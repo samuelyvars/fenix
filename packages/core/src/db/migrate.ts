@@ -21,6 +21,14 @@ export async function migrate(driver: SqlDriver, migrations: Migration[] = MIGRA
   return applied;
 }
 
+/** Ids of the migrations not applied yet; null on a new, empty database. */
+export async function pendingMigrations(driver: SqlDriver, migrations: Migration[] = MIGRATIONS): Promise<string[] | null> {
+  const rows = await driver.select<{ id: string }>("SELECT id FROM __migrations").catch(() => []);
+  if (!rows.length) return null;
+  const done = new Set(rows.map((r) => r.id));
+  return migrations.filter((m) => !done.has(m.id)).map((m) => m.id);
+}
+
 /** Id of the last applied migration (null if the database is empty). */
 export async function schemaVersion(driver: SqlDriver): Promise<string | null> {
   const rows = await driver.select<{ id: string }>(

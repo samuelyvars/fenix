@@ -151,7 +151,7 @@ Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or â
   `apps/desktop/src/lib/background.svelte.ts` does what is due: sync, backup, menu bar texts, new day.
 - **Sync:** every 30 minutes, 5 after a failure. Decided from the clock, so it catches up after the Mac slept.
 - **Open at login:** off by default, in Settings. The app then starts in the menu bar.
-- **Backups:** one a day (the last 7 are kept) and one before each schema change (the last 3), written by SQLite
+- **Backups:** one a day (the last 3 are kept) and one before each schema change (only the last), written by SQLite
   (`VACUUM INTO`). They are on the same disk: they cover a bad migration or a deleted plan, not a lost Mac.
 
 To restore a backup, quit Fenix (from the menu bar) and Claude Desktop, then in

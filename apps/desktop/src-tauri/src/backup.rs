@@ -13,9 +13,9 @@ use std::os::unix::fs::PermissionsExt;
 const PREFIX: &str = "fenix-";
 const BEFORE: &str = "fenix-before-";
 const TEMP: &str = "in-progress.tmp";
-/// Daily backups kept, and backups made before a schema change.
-const KEEP_DAILY: usize = 7;
-const KEEP_BEFORE: usize = 3;
+/// Daily backups kept, and backups made before a schema change. Each one is a full copy of the database.
+const KEEP_DAILY: usize = 3;
+const KEEP_BEFORE: usize = 1;
 
 #[derive(serde::Serialize)]
 pub struct Backup {
@@ -113,7 +113,7 @@ mod tests {
         assert_eq!(names.len(), KEEP_DAILY + KEEP_BEFORE);
         assert_eq!(names[0], "fenix-before-0005_x.db");
         assert!(names.contains(&"fenix-2026-12-10.db".to_string()));
-        assert!(!names.contains(&"fenix-2026-12-03.db".to_string()));
+        assert!(!names.contains(&"fenix-2026-12-07.db".to_string()));
         assert!(dir.join("unrelated.txt").exists());
 
         fs::write(dir.join(TEMP), "x").unwrap();

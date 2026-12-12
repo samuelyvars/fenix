@@ -16,24 +16,21 @@
   import Segmented from "./Segmented.svelte";
 
   maplibregl.setWorkerUrl(workerUrl);
-  // IGN leaves a few requests in a hundred hanging, which would leave holes in the picture: give up after 2.5 s and ask again.
-  // A plain timer: with AbortSignal.any() and AbortSignal.timeout(), no retry was seen in WebKit.
+  // IGN leaves a few requests in a hundred hanging. Every 0.7 s without an answer, ask again alongside; the first answer wins.
   maplibregl.addProtocol("ign", async ({ url }, { signal }) => {
-    for (let attempt = 1; ; attempt++) {
-      const request = new AbortController();
-      const stop = () => request.abort();
-      const timer = setTimeout(stop, 2500);
-      signal.addEventListener("abort", stop);
-      try {
-        const res = await fetch(url.replace("ign://", "https://"), { signal: request.signal });
-        if (!res.ok) throw new Error(`IGN answered ${res.status}`);
-        return { data: await res.arrayBuffer() };
-      } catch (e) {
-        if (signal.aborted || attempt === 6) throw e;
-      } finally {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", stop);
-      }
+    const done = new AbortController();
+    signal.addEventListener("abort", () => done.abort());
+    const ask = async (_: unknown, i: number) => {
+      await new Promise((resolve) => setTimeout(resolve, i * 700));
+      // Once there is an answer, the remaining requests stop here, before reaching the network.
+      const res = await fetch(url.replace("ign://", "https://"), { signal: done.signal });
+      if (!res.ok) throw new Error(`IGN answered ${res.status}`);
+      return { data: await res.arrayBuffer() };
+    };
+    try {
+      return await Promise.any(Array.from({ length: 6 }, ask));
+    } finally {
+      done.abort();
     }
   });
 

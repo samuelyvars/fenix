@@ -24,4 +24,5 @@ planned sessions and goal races. Health and activity data only come from Garmin,
 
 - **Planned vs done:** each activity is matched to at most one session of the same day (runs with runs, other sports with other).
   A session is done from 80 % of its planned distance (or time), partial below, missed when its day passed without a match.
+  A session the watch did not record (gym…) is done once marked by hand, in the app or by the Coach (`update_session`, `done`); it adds no load.
 - Sessions are not sent to the watch: Garmin's Personal API is read-only.

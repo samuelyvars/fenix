@@ -1,0 +1,1 @@
+ALTER TABLE `planned_session` ADD `done_at` text;

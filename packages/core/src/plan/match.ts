@@ -1,4 +1,5 @@
 // Planned vs done: each activity is matched to at most one session of the same day.
+// A session marked done by hand is done, with or without an activity.
 
 import type { Activity } from "../activities/queries.ts";
 import { KIND_INFO } from "./kinds.ts";
@@ -48,6 +49,7 @@ export function matchPlan(sessions: PlannedSession[], activities: Activity[], to
     const completion = a ? completionOf(s, a) : null;
     let status: SessionStatus;
     if (KIND_INFO[s.kind].demand === "rest") status = "rest";
+    else if (s.doneAt) status = "done";
     else if (a) status = completion == null || completion >= DONE_RATIO ? "done" : "partial";
     else status = s.date < today ? "missed" : s.date === today ? "today" : "upcoming";
     return { session: s, activity: a, completion, status };

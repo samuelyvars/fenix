@@ -123,6 +123,13 @@ test("the plan: sessions and races, written then read back", async () => {
   assert.equal(moved.data.updated.durationMin, 55);
   assert.equal(moved.data.updated.title, "6 × 1 km");
 
+  // A session the watch did not record: done once marked.
+  const doneSession = async () => (await call("get_week", { date: "2026-12-14" })).data.sessions[0];
+  await call("update_session", { id, date: "2026-12-14", done: true });
+  assert.deepEqual([(await doneSession()).status, (await doneSession()).markedDone], ["done", true]);
+  await call("update_session", { id, done: false });
+  assert.equal((await doneSession()).status, "upcoming");
+
   // Rewriting the 13th replaces its session.
   await call("plan_sessions", { sessions: [{ date: "2026-12-13", sport: "road", kind: "easy", title: "Easy 8 km", distance_km: 8 }], replace_days: true });
   const after = await call("get_week", { date: "2026-12-13" });

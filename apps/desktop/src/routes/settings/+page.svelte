@@ -197,7 +197,7 @@
         {/if}
       </div>
       <button
-        class="shrink-0 rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-medium transition hover:border-accent/50 disabled:opacity-40"
+        class="btn"
         onclick={testConnection}
         disabled={!native || !keyStatus?.exists || checking}
       >
@@ -206,7 +206,7 @@
     </div>
 
     <form class="mt-6 border-t border-line pt-5" onsubmit={saveKey}>
-      <label for="api-key" class="eyebrow">{keyStatus?.exists ? "Replace key" : "Add key"}</label>
+      <label for="api-key" class="text-[13px] text-muted">{keyStatus?.exists ? "Replace key" : "Add key"}</label>
       <div class="mt-2 flex gap-2">
         <input
           id="api-key"
@@ -215,11 +215,11 @@
           spellcheck="false"
           placeholder="GCDC_…"
           bind:value={newKey}
-          class="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 font-mono text-sm placeholder:text-faint focus:border-accent/60 focus:outline-none"
+          class="min-w-0 flex-1 rounded-full border border-line bg-black/30 px-4 py-2 font-mono text-sm placeholder:text-faint focus:border-white/30 focus:outline-none"
         />
         <button
           type="submit"
-          class="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-bg transition hover:brightness-110 disabled:opacity-40"
+          class="btn btn-main"
           disabled={!native || !newKey.trim() || savingKey}
         >
           {savingKey ? "Saving…" : "Save"}
@@ -236,7 +236,7 @@
 
     <div class="mt-6 flex items-end justify-between gap-6 border-t border-line pt-5">
       <div>
-        <label for="key-expiry" class="eyebrow">Key expiry</label>
+        <label for="key-expiry" class="text-[13px] text-muted">Key expiry</label>
         <input
           id="key-expiry"
           type="text"
@@ -245,7 +245,7 @@
           bind:value={expiresInput}
           onchange={saveExpiry}
           disabled={!native}
-          class="mt-2 block w-36 rounded-lg border border-line bg-bg px-3 py-2 font-mono text-sm placeholder:text-faint focus:border-accent/60 focus:outline-none"
+          class="mt-2 block w-36 rounded-full border border-line bg-black/30 px-4 py-2 font-mono text-sm placeholder:text-faint focus:border-white/30 focus:outline-none"
         />
         {#if expiryError}<p class="mt-1.5 text-xs text-bad">{expiryError}</p>{/if}
       </div>
@@ -268,7 +268,7 @@
         <div class="grid grid-cols-3 gap-4">
           {#each [["Max HR", hrProfile.maxHr], ["Threshold HR", hrProfile.thresholdHr], ["Resting HR", hrProfile.restingHr]] as [label, value] (label)}
             <div>
-              <p class="eyebrow">{label}</p>
+              <p class="text-[13px] text-muted">{label}</p>
               <p class="mt-1 text-xl font-semibold tabular-nums">{value ?? "–"}<span class="ml-1 text-xs font-normal text-faint">bpm</span></p>
             </div>
           {/each}
@@ -298,7 +298,7 @@
           {/if}
         </p>
         <button
-          class="shrink-0 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:border-accent/50 disabled:opacity-40"
+          class="btn"
           onclick={() => syncNow()}
           disabled={!native || syncStatus.running}
         >
@@ -341,7 +341,7 @@
           role="switch"
           aria-checked={atLogin === true}
           aria-labelledby="at-login"
-          class="relative h-6 w-10 shrink-0 rounded-full disabled:opacity-40 {atLogin ? 'bg-accent' : 'bg-line'}"
+          class="relative h-6 w-10 shrink-0 rounded-full disabled:opacity-40 {atLogin ? 'bg-accent' : 'bg-white/15'}"
           onclick={toggleLogin}
           disabled={atLogin === null}
         >
@@ -367,7 +367,7 @@
             <button class="text-xs text-muted hover:text-ink" onclick={() => revealItemInDir(backups.list[0]!.path)}>Show</button>
           {/if}
           <button
-            class="rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium transition hover:border-accent/50 disabled:opacity-40"
+            class="btn"
             onclick={backUpNow}
             disabled={!native || backups.running}
           >

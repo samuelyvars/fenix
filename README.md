@@ -6,7 +6,7 @@
 
 **Sleep, recovery and strain from your Garmin watch, in one dark and simple Mac app.**
 
-[![Version](https://img.shields.io/badge/version-0.9.0-00f19f)](#)
+[![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](#)
 [![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#requirements)
 [![Tauri](https://img.shields.io/badge/Tauri-2.13-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
 [![Svelte](https://img.shields.io/badge/Svelte-5-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev)
@@ -38,7 +38,7 @@
 - 🏃 **Activities**: map, satellite view, heart rate zones, charts, laps and best efforts
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
-- 📅 **Plan**: sessions planned against done, and a countdown to the next race
+- 📅 **Plan**: sessions planned against done, a tick for the gym, and a countdown to the next race
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
 - 🔒 **Private**: everything stays in a local database on your Mac
@@ -147,7 +147,7 @@ the tests share it, and an iPhone app could too.
 - [x] Health sync, activities, metrics and recovery score
 - [x] AI coach, planned sessions and goal races
 - [x] Menu bar, background sync and backups
-- [x] Black theme with the three rings
+- [x] Dark glass design with the three rings
 - [ ] iPhone app
 
 ## Credits

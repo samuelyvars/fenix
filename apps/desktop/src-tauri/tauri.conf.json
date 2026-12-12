@@ -20,7 +20,7 @@
         "minHeight": 680,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
-        "backgroundColor": "#000000",
+        "backgroundColor": "#050708",
         "visible": false,
         "backgroundThrottling": "disabled"
       }

@@ -62,17 +62,17 @@
   <p class="text-sm text-muted">Activities are available in the app.</p>
 {:else}
   <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
-    <div class="flex gap-0.5 self-start rounded-[10px] bg-white/[0.06] p-[3px]" role="radiogroup" aria-label="Sport">
+    <div class="flex gap-0.5 self-start rounded-full bg-white/[0.06] p-[3px]" role="radiogroup" aria-label="Sport">
       {#each tabs as t (t)}
         <button
           role="radio"
           aria-checked={sport === t}
-          class="flex items-center gap-2 rounded-md px-3 py-1 text-xs font-medium {sport === t ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}"
+          class="flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-medium {sport === t ? 'bg-ink text-bg' : 'text-muted hover:text-ink'}"
           onclick={() => (sport = t)}
         >
           {#if t !== "all"}<span class="size-2 rounded-full" style="background: {SPORT_COLORS[t]}"></span>{/if}
           {t === "all" ? "All" : SPORT_LABELS[t]}
-          <span class="text-faint">{counts[t]}</span>
+          <span class="opacity-55">{counts[t]}</span>
         </button>
       {/each}
     </div>
@@ -90,28 +90,27 @@
 
     {#each months as m (m.key)}
       <section class="panel">
-        <h2 class="eyebrow border-b border-line px-5 py-3">{m.label}</h2>
+        <h2 class="eyebrow border-b border-line px-6 py-4">{m.label}</h2>
         <table class="w-full text-sm">
           <thead class="text-left text-[11px] text-muted">
             <tr>
-              <th class="w-28 py-2 pl-5 font-medium">Date</th>
+              <th class="w-28 py-2 pl-6 font-medium">Date</th>
               <th class="py-2 font-medium">Activity</th>
               <th class="py-2 text-right font-medium">Distance</th>
               <th class="py-2 text-right font-medium">Time</th>
               <th class="py-2 text-right font-medium">{sport === "other" ? "Speed" : "Pace"}</th>
               <th class="py-2 text-right font-medium">Elev. gain</th>
               <th class="py-2 text-right font-medium">Avg HR</th>
-              <th class="py-2 pr-5 text-right font-medium">Load</th>
+              <th class="py-2 pr-6 text-right font-medium">Load</th>
             </tr>
           </thead>
           <tbody class="tabular-nums">
             {#each m.items as a (a.id)}
-              <tr class="group cursor-pointer border-t border-line hover:bg-surface-2/60">
-                <td class="py-2.5 pl-5 text-muted">
-                  <a href="/activities/{a.id}" class="block">{formatShortDay(a.date)}</a>
-                </td>
+              <tr class="group relative cursor-pointer border-t border-line hover:bg-white/[0.03]">
+                <td class="py-2.5 pl-6 text-muted">{formatShortDay(a.date)}</td>
                 <td class="py-2.5">
-                  <a href="/activities/{a.id}" class="flex items-center gap-2.5">
+                  <!-- Its ::after covers the row: a click anywhere opens the activity. -->
+                  <a href="/activities/{a.id}" class="flex items-center gap-2.5 after:absolute after:inset-0">
                     <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
                     <span class="truncate font-medium group-hover:text-accent">{a.name ?? "Activity"}</span>
                   </a>
@@ -121,7 +120,7 @@
                 <td class="py-2.5 text-right">{speedText(a.typeKey, a.avgSpeed).value} <span class="text-faint">{speedText(a.typeKey, a.avgSpeed).unit}</span></td>
                 <td class="py-2.5 text-right">{formatInt(a.elevationGainM)}{#if a.elevationGainM != null}&nbsp;<span class="text-faint">m</span>{/if}</td>
                 <td class="py-2.5 text-right">{a.avgHr ?? "–"}</td>
-                <td class="py-2.5 pr-5 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
+                <td class="py-2.5 pr-6 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
               </tr>
             {/each}
           </tbody>

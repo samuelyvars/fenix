@@ -21,6 +21,7 @@ import {
   loadReadiness,
   loadSeries,
   loadTodayReadiness,
+  markSession,
   matchPlan,
   nextGoalRace,
   records,
@@ -312,7 +313,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       title: "Week: planned vs done",
       description:
         "A week (Monday to Sunday): planned sessions with their status (done, partial, missed, today, upcoming, rest), " +
-        "the activity that matched each one and the completion, unplanned activities, and planned vs done totals.",
+        "the activity that matched each one and the completion (markedDone: ticked by hand, the watch may have recorded nothing), unplanned activities, and planned vs done totals.",
       inputSchema: { date: date.optional().describe("Any day of the week (default: today)") },
       annotations: READ,
     },
@@ -330,7 +331,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
         unplannedActivities: unplanned.map(activitySummary),
         totals: {
           planned: { sessions: runs.length, distanceKm: round(runs.reduce((a, s) => a + (s.distanceM ?? 0), 0) / 1000, 1), ascentM: round(runs.reduce((a, s) => a + (s.elevationGainM ?? 0), 0)) },
-          done: { sessionsMatched: done.length, activities: acts.length, distanceKm: round(acts.reduce((a, x) => a + (x.distanceM ?? 0), 0) / 1000, 1), ascentM: round(acts.reduce((a, x) => a + (x.elevationGainM ?? 0), 0)) },
+          done: { sessions: done.length, activities: acts.length, distanceKm: round(acts.reduce((a, x) => a + (x.distanceM ?? 0), 0) / 1000, 1), ascentM: round(acts.reduce((a, x) => a + (x.elevationGainM ?? 0), 0)) },
         },
       };
     }),
@@ -380,11 +381,12 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
     "update_session",
     {
       title: "Update a planned session",
-      description: "Changes some fields of a planned session (move it, change its distance or structure). Only the given fields change.",
-      inputSchema: { id: z.number().int(), date: date.optional(), ...Object.fromEntries(Object.entries(sessionFields).map(([k, v]) => [k, v.optional()])) },
+      description: "Changes some fields of a planned session (move it, change its distance or structure), or marks it done. Only the given fields change.",
+      inputSchema: { id: z.number().int(), date: date.optional(), ...Object.fromEntries(Object.entries(sessionFields).map(([k, v]) => [k, v.optional()])), done: z.boolean().optional().describe("true once the runner says they did it, for a session the watch did not record (gym…); false to take it back") },
       annotations: { ...WRITE, idempotentHint: true },
     },
-    safe(async ({ id, ...patch }: { id: number } & Record<string, unknown>) => {
+    safe(async ({ id, done, ...patch }: { id: number; done?: boolean } & Record<string, unknown>) => {
+      if (done !== undefined) await markSession(db, id, done);
       const s = await updateSession(db, id, toSession(patch));
       if (!s) throw new Error(`No planned session ${id}`);
       return { updated: sessionView(s) };

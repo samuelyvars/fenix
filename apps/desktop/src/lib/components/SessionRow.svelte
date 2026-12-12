@@ -1,6 +1,7 @@
 <script lang="ts">
-  // A planned session: what was planned, its status, the activity that matched it, and an adaptation to the day.
+  // A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and an adaptation to the day.
   import { KIND_INFO, paceSecPerKm, type SessionResult } from "@fenix/core";
+  import DoneToggle from "./DoneToggle.svelte";
   import { SPORT_COLORS } from "$lib/charts/palette";
   import { formatDuration, formatInt, formatKm, formatPace } from "$lib/format";
 
@@ -9,12 +10,12 @@
   const a = $derived(result.activity);
 
   const STATUS = {
-    done: { label: "Done", cls: "border-good/40 text-good" },
-    partial: { label: "Partial", cls: "border-warn/40 text-warn" },
-    missed: { label: "Missed", cls: "border-bad/40 text-bad" },
-    today: { label: "Today", cls: "border-accent/40 text-accent" },
-    upcoming: { label: "Planned", cls: "border-line text-muted" },
-    rest: { label: "Rest", cls: "border-line text-muted" },
+    done: { label: "Done", cls: "text-good" },
+    partial: { label: "Partial", cls: "text-warn" },
+    missed: { label: "Missed", cls: "text-bad" },
+    today: { label: "Today", cls: "text-ink" },
+    upcoming: { label: "Planned", cls: "text-muted" },
+    rest: { label: "Rest", cls: "text-muted" },
   } as const;
   const st = $derived(STATUS[result.status]);
 
@@ -29,14 +30,17 @@
 </script>
 
 <div class="flex flex-col gap-1">
-  <div class="flex items-baseline justify-between gap-3">
+  <div class="flex items-center justify-between gap-3">
     <p class="flex min-w-0 items-center gap-2 {large ? 'text-base' : 'text-sm'}">
       {#if s.kind !== "rest"}<span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[s.sport]}"></span>{/if}
       <span class="truncate font-medium">{s.title}</span>
       <span class="shrink-0 text-xs text-faint">{KIND_INFO[s.kind].label}</span>
     </p>
-    <span class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] {st.cls}">
-      {st.label}{#if result.completion != null && result.status !== "done"} · {Math.round(result.completion * 100)} %{/if}
+    <span class="flex shrink-0 items-center gap-2">
+      <span class="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] {st.cls}">
+        {st.label}{#if result.completion != null && result.status !== "done"} · {Math.round(result.completion * 100)} %{/if}
+      </span>
+      <DoneToggle {result} />
     </span>
   </div>
   {#if planned}<p class="text-xs text-muted">{planned}</p>{/if}

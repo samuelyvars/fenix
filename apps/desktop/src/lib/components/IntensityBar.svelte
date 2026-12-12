@@ -12,7 +12,7 @@
 </script>
 
 {#if total > 0}
-  <div class="flex h-3 w-full gap-0.5 overflow-hidden rounded-[4px]" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.s / total) * 100)} %`).join(", ")}>
+  <div class="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.s / total) * 100)} %`).join(", ")}>
     {#each parts as p (p.key)}
       <div style="width: {(p.s / total) * 100}%; background: {p.color}"></div>
     {/each}

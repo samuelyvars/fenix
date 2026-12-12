@@ -135,7 +135,7 @@
   {@const e = v.effort}
   {@const d = v.health.daily}
   <Glow lights={[{ color: COLORS.strain, x: 24, strength: 0.35 + 0.65 * Math.min(1, e.strain / 12) }]} />
-  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+  <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
       <Ring size={280} label="Day strain" fill={e.strain / STRAIN_MAX} color={COLORS.strain} value={e.strain.toFixed(1)}
         target={v.strainTarget && [v.strainTarget[0] / STRAIN_MAX, v.strainTarget[1] / STRAIN_MAX]} ariaLabel="Strain {e.strain} out of {STRAIN_MAX}" />
@@ -159,10 +159,10 @@
   <p class="mt-8 text-sm text-muted">No activity yet: strain and fitness are computed from your activities.</p>
 {:else if now}
   <div class="mt-10 mb-4 flex items-center justify-between">
-    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />
   </div>
-  <div class="flex flex-col gap-3.5">
+  <div class="flex flex-col gap-4">
     <Card title={unit === "week" ? "Strain · weekly average of training days" : "Daily strain"} aside="from your activities, 0 to {STRAIN_MAX}">
       <TimeChart
         {dates}
@@ -175,22 +175,22 @@
         tooltip={(i) => [{ label: "strain", value: strains[i] != null ? strains[i]!.toFixed(1) : "Rest", color: COLORS.strain, key: "rect" }]}
       />
     </Card>
-    <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Stat label="Fitness" value={r0(now.fitness)} detail="Load over 6 weeks (CTL)" />
       <Stat label="Fatigue" value={r0(now.fatigue)} detail="Load over 7 days (ATL)" />
-      <div class="panel px-5 py-4">
-        <p class="eyebrow">Form this morning</p>
-        <p class="figures mt-2 text-[26px] leading-none">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
+      <div class="panel px-6 py-5">
+        <p class="text-[13px] text-muted">Form this morning</p>
+        <p class="figures mt-2 text-[28px] leading-none">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
         <p class="mt-2 text-xs text-muted">{fv?.text}</p>
       </div>
-      <div class="panel px-5 py-4">
-        <p class="eyebrow">Load ratio</p>
-        <p class="figures mt-2 text-[26px] leading-none">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
+      <div class="panel px-6 py-5">
+        <p class="text-[13px] text-muted">Load ratio</p>
+        <p class="figures mt-2 text-[28px] leading-none">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
         <p class="mt-2 text-xs text-muted">{rv?.text ?? "Needs at least 4 sessions in the last 4 weeks."}</p>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Fitness and fatigue">
         <TimeChart
           {dates}
@@ -302,7 +302,7 @@
       </Card>
     </div>
 
-    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Road records">
         {#if rec.efforts.size}
           <table class="w-full text-sm">

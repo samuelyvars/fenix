@@ -269,6 +269,8 @@ export const plannedSession = sqliteTable(
     elevationGainM: real("elevation_gain_m"),
     /** Target intensity in plain words: "zone 2", "6 × 1 km at 4:00 /km". */
     target: text("target"),
+    /** When the runner marked it done by hand: a session the watch did not record (gym…). */
+    doneAt: text("done_at"),
     createdAt: text("created_at").notNull().default(now),
     updatedAt: text("updated_at").notNull().default(now),
   },

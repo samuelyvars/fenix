@@ -51,5 +51,11 @@ export const MIGRATIONS: Migration[] = [
       "CREATE TABLE `planned_session` (\n\t`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`date` text NOT NULL,\n\t`sport` text NOT NULL,\n\t`kind` text NOT NULL,\n\t`title` text NOT NULL,\n\t`description` text,\n\t`distance_m` real,\n\t`duration_s` real,\n\t`elevation_gain_m` real,\n\t`target` text,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);",
       "CREATE INDEX `planned_session_date` ON `planned_session` (`date`);"
     ]
+  },
+  {
+    "id": "0006_session_done",
+    "statements": [
+      "ALTER TABLE `planned_session` ADD `done_at` text;"
+    ]
   }
 ];

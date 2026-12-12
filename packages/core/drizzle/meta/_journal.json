@@ -43,6 +43,13 @@
       "when": 1797071909094,
       "tag": "0005_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797112858038,
+      "tag": "0006_session_done",
+      "breakpoints": true
     }
   ]
 }

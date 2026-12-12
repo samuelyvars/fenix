@@ -64,21 +64,20 @@
   <a
     href={item.href}
     aria-current={active ? "page" : undefined}
-    class="grid w-[76px] justify-items-center gap-1.5 rounded-xl py-2.5 text-[11px] font-semibold {active ? 'text-ink' : 'text-faint hover:text-muted'}"
+    class="grid justify-items-center gap-1 py-1.5 text-[11px] font-medium {active ? 'text-ink' : 'text-faint hover:text-muted'}"
   >
-    <item.icon size={21} strokeWidth={1.8} />
+    <span class="grid h-8 w-12 place-items-center rounded-full {active ? 'bg-white/10' : ''}"><item.icon size={19} strokeWidth={1.7} /></span>
     {item.label}
   </a>
 {/snippet}
 
 <div class="flex h-screen">
   <!-- Rail -->
-  <nav class="flex w-[92px] shrink-0 flex-col items-center gap-0.5 pb-3" data-tauri-drag-region>
-    <div class="h-12 w-full shrink-0" data-tauri-drag-region></div>
+  <nav class="panel mt-11 mb-3 ml-3 flex w-[80px] shrink-0 flex-col gap-1 py-3" data-tauri-drag-region>
     {#each NAV as item (item.href)}{@render link(item)}{/each}
     <div class="flex-1" data-tauri-drag-region></div>
     <button
-      class="grid w-[76px] justify-items-center gap-1.5 rounded-xl py-2.5 text-center text-[11px] leading-tight font-medium {syncFailed ? 'text-bad' : 'text-faint hover:text-muted'}"
+      class="grid justify-items-center gap-1.5 py-2 text-center text-[11px] leading-tight font-medium {syncFailed ? 'text-bad' : 'text-faint hover:text-muted'}"
       onclick={() => syncNow()}
       disabled={!native || syncStatus.running}
       title={syncFailed ? syncStatus.last?.message : "Sync now"}

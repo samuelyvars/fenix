@@ -1,50 +1,44 @@
-// Chart colors (dark theme only), the same as app.css. Validated with the dataviz skill's validator
-// against the card surface on 2026-12-12:
-// - sleep stages, in stack order: all checks pass (adjacent CVD ΔE ≥ 15, normal-vision ΔE ≥ 19).
-// - single-series charts use the colour of what they measure (sleep, vital, strain), the app accent otherwise;
-//   context series (averages) are gray, with a legend.
-// - recovery bands are statuses: always shown with their value.
+// Chart colors (dark theme only), the same as app.css. Few and soft: a screen wears the colour of its score, the rest is
+// white and gray. Checked with the dataviz skill's validator against the card surface on 2026-12-12:
+// - parts of a whole that have an order (sleep stages, intensity) are steps of one hue: ordinal checks pass.
+// - recovery bands are statuses, close for some colour-blind readers: always shown with their value.
 
 export const COLORS = {
-  surface: "#0c0e10",
-  grid: "#1b1e21",
-  axis: "#33393d",
-  ink: "#f6f8f9",
-  muted: "#a3adb3",
-  faint: "#737d84",
-  accent: "#00f19f",
-  context: "#8a9399",
-  sleep: "#a97bff",
-  vital: "#67aee6",
-  strain: "#0093e7",
-  high: "#16ec06",
-  medium: "#ffde00",
-  low: "#ff2d4a",
-  deep: "#338ced",
-  light: "#00a888",
-  rem: "#9887ef",
-  awake: "#e76624",
+  surface: "#0d0f10",
+  grid: "#171b1e",
+  axis: "#2b3135",
+  ink: "#f4f6f7",
+  muted: "#a1aab0",
+  faint: "#727b82",
+  accent: "#17d39a",
+  context: "#7d878e",
+  sleep: "#a594f5",
+  vital: "#d3dbe0",
+  strain: "#4a9df0",
+  high: "#17d39a",
+  medium: "#efbe55",
+  low: "#e4546a",
 } as const;
 
-/** Sport colors (road, trail, other): validated all-pairs on the card surface, 2026-12-11. */
-export const SPORT_COLORS = { road: "#338ced", trail: "#e76624", other: "#00a888" } as const;
+/** Sport colors (road, trail, other): told apart in every pair, also by colour-blind readers. */
+export const SPORT_COLORS = { road: "#4a9df0", trail: "#dd7d45", other: "#b4bdc2" } as const;
 export const SPORT_LABELS = { road: "Road", trail: "Trail", other: "Other" } as const;
 
-/** Fitness / fatigue lines: validated pair, 2026-12-12. */
-export const LOAD_COLORS = { fitness: "#00a888", fatigue: "#9887ef" } as const;
+export const LOAD_COLORS = { fitness: COLORS.strain, fatigue: COLORS.vital } as const;
 
-/** Heart rate intensity (zones 1-2 / 3 / 4-5): validated all-pairs, 2026-12-12. Always labelled with text. */
+/** Heart rate intensity (zones 1-2 / 3 / 4-5), from deep to light blue. Always labelled with text. */
 export const INTENSITY = [
-  { key: "easy", label: "Easy", zones: "zones 1-2", color: "#00a888" },
-  { key: "moderate", label: "Moderate", zones: "zone 3", color: "#9887ef" },
-  { key: "hard", label: "Hard", zones: "zones 4-5", color: "#e76624" },
+  { key: "easy", label: "Easy", zones: "zones 1-2", color: "#2a5f96" },
+  { key: "moderate", label: "Moderate", zones: "zone 3", color: "#4a9df0" },
+  { key: "hard", label: "Hard", zones: "zones 4-5", color: "#b9dbff" },
 ] as const;
 
+/** Sleep stages, from deep to light violet; awake is not sleep, so it is gray. */
 export const STAGES = [
-  { key: "deep", label: "Deep", color: COLORS.deep },
-  { key: "light", label: "Light", color: COLORS.light },
-  { key: "rem", label: "REM", color: COLORS.rem },
-  { key: "awake", label: "Awake", color: COLORS.awake },
+  { key: "deep", label: "Deep", color: "#5a48c4" },
+  { key: "light", label: "Light", color: "#8c7aee" },
+  { key: "rem", label: "REM", color: "#c8beff" },
+  { key: "awake", label: "Awake", color: "#566067" },
 ] as const;
 
 /** Heatmap, the usual sports colours: transparent, blue, green, yellow, red. Always shown with its legend. */

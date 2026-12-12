@@ -161,6 +161,7 @@ export function resultView(r: SessionResult, readiness?: Readiness | null) {
   return compact({
     ...sessionView(r.session),
     status: r.status,
+    markedDone: r.session.doneAt ? true : null,
     completionPct: r.completion == null ? null : round(r.completion * 100),
     doneWith: r.activity ? activitySummary(r.activity) : null,
     adaptation: readiness && (r.status === "today" || r.status === "upcoming") ? adaptation(r.session.kind, readiness) : null,

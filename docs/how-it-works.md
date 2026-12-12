@@ -4,6 +4,7 @@
 
 What is synced, how each score is computed and what runs in the background.
 The MCP server has its own page: [coach.md](coach.md).
+Notes on the Garmin API are in [step-0-api-exploration.md](step-0-api-exploration.md).
 
 ## Health sync
 
@@ -28,6 +29,21 @@ The MCP server has its own page: [coach.md](coach.md).
 - **First run:** one request per activity (about 1 to 2 minutes for 75 activities). Then about one request per sync, plus one per new activity.
 - The perceived effort entered on the watch is not imported: it was not filled in reliably.
 - Maps use [OpenFreeMap](https://openfreemap.org) tiles and, for the satellite view (France only), [IGN](https://geoservices.ign.fr) aerial photos: both free, no key. Everything else works offline.
+
+## Screens
+
+Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery** (green, yellow or red) and **Strain** (blue).
+
+| Screen | Shows |
+|---|---|
+| Home | The three rings, advice, the day's sleep, activities and sessions, health figures, last 7 days, next race |
+| Sleep, Recovery, Strain | One day in detail, then trends over 30 days to the whole history |
+| Activities, Plan | Activities one by one; planned vs done for a week |
+
+- **Any day:** the arrows at the top of the first four screens move through the days. `loadDay` (`packages/core/src/day`) gathers everything about one.
+- **Arrows next to a figure** compare it with the 30 days before, from 5 measured days.
+- **Look:** near black, white and gray, on cards of dark glass. Soft colours, only for data: a screen wears the colour of its score. Tokens are in `apps/desktop/src/app.css`, chart colours in `src/lib/charts/palette.ts`.
+  Fonts (Avenir Next, DIN Alternate) come with macOS and iOS.
 
 ## Strain
 

@@ -1,6 +1,6 @@
 // Planned sessions and goal races: reads for the screens, writes for the MCP server.
 
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { goalRace, plannedSession } from "../db/schema.ts";
 import { daysBetween } from "../sync/dates.ts";
@@ -25,15 +25,26 @@ export async function listPlanned(db: Db, start: string, end: string): Promise<P
   return db.select().from(plannedSession).where(and(gte(plannedSession.date, start), lte(plannedSession.date, end))).orderBy(asc(plannedSession.date), asc(plannedSession.id));
 }
 
-/** Creates sessions; with `replace`, first deletes the sessions already planned on their dates. Returns the new ids. */
+/**
+ * Creates sessions; with `replace`, first deletes the sessions already planned on their dates. Returns the new ids.
+ * A session marked done by hand stays done when the same kind is planned again that day.
+ */
 export async function createSessions(db: Db, sessions: NewSession[], replace = false): Promise<number[]> {
   for (const s of sessions) {
     checkDate(s.date);
     checkPositive({ distanceM: s.distanceM, durationS: s.durationS, elevationGainM: s.elevationGainM });
   }
-  if (replace && sessions.length) await db.delete(plannedSession).where(inArray(plannedSession.date, [...new Set(sessions.map((s) => s.date))]));
+  let marked: PlannedSession[] = [];
+  if (replace && sessions.length) {
+    const sameDays = inArray(plannedSession.date, [...new Set(sessions.map((s) => s.date))]);
+    marked = await db.select().from(plannedSession).where(and(sameDays, isNotNull(plannedSession.doneAt)));
+    await db.delete(plannedSession).where(sameDays);
+  }
   const ids: number[] = [];
-  for (const s of sessions) ids.push((await db.insert(plannedSession).values(s).returning({ id: plannedSession.id }))[0]!.id);
+  for (const s of sessions) {
+    const doneAt = marked.find((m) => m.date === s.date && m.kind === s.kind)?.doneAt;
+    ids.push((await db.insert(plannedSession).values({ doneAt, ...s }).returning({ id: plannedSession.id }))[0]!.id);
+  }
   return ids;
 }
 
@@ -45,6 +56,9 @@ export async function updateSession(db: Db, id: number, patch: Partial<NewSessio
   if (Object.keys(fields).length) await db.update(plannedSession).set({ ...fields, updatedAt: stamp }).where(eq(plannedSession.id, id));
   return (await db.select().from(plannedSession).where(eq(plannedSession.id, id)))[0] ?? null;
 }
+
+/** Marks a session done by hand, or takes the mark back. */
+export const markSession = (db: Db, id: number, done: boolean) => updateSession(db, id, { doneAt: done ? new Date().toISOString() : null });
 
 /** Deletes sessions by id, or all sessions between two dates. Returns how many were deleted. */
 export async function deleteSessions(db: Db, by: { ids?: number[]; start?: string; end?: string }): Promise<number> {

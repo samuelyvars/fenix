@@ -8,7 +8,7 @@ import type { Readiness } from "../readiness/score.ts";
 import { bandOf } from "../readiness/score.ts";
 import { adaptation } from "./kinds.ts";
 import { matchPlan } from "./match.ts";
-import { createSessions, deleteGoalRace, deleteSessions, listGoalRaces, listPlanned, nextGoalRace, saveGoalRace, updateSession, type PlannedSession } from "./queries.ts";
+import { createSessions, deleteGoalRace, deleteSessions, listGoalRaces, listPlanned, markSession, nextGoalRace, saveGoalRace, updateSession, type PlannedSession } from "./queries.ts";
 
 async function freshDb(): Promise<Db> {
   const driver = nodeSqliteDriver(":memory:");
@@ -62,7 +62,7 @@ test("goal races: create, update, next one, delete", async () => {
 });
 
 const session = (id: number, date: string, kind: PlannedSession["kind"], distanceM: number | null, sport: PlannedSession["sport"] = "road"): PlannedSession =>
-  ({ id, date, sport, kind, title: kind, description: null, distanceM, durationS: null, elevationGainM: null, target: null, createdAt: "", updatedAt: "" });
+  ({ id, date, sport, kind, title: kind, description: null, distanceM, durationS: null, elevationGainM: null, target: null, doneAt: null, createdAt: "", updatedAt: "" });
 const act = (id: number, date: string, distanceM: number, sport: Activity["sport"] = "road") => ({ id, date, sport, distanceM, movingS: 3000, durationS: 3000 }) as Activity;
 
 test("planned vs done: matching, completion and status", () => {
@@ -95,6 +95,29 @@ test("planned vs done: matching, completion and status", () => {
   assert.equal(by[7]!.status, "upcoming");
   assert.equal(by[8]!.status, "missed"); // a run does not count as strength
   assert.deepEqual(unplanned.map((a) => a.id), [104]);
+});
+
+test("a session marked done by hand counts without an activity", async () => {
+  const db = await freshDb();
+  const [gym] = await createSessions(db, [{ date: "2026-12-11", sport: "other", kind: "strength", title: "Gym" }]);
+  const status = async (acts: Activity[] = []) => matchPlan(await listPlanned(db, "2026-12-11", "2026-12-11"), acts, "2026-12-12").results.map((r) => r.status);
+  assert.deepEqual(await status(), ["missed"]);
+  await markSession(db, gym!, true);
+  assert.deepEqual(await status(), ["done"]);
+
+  // Planned again the same day, the gym session stays done; the new run does not become done.
+  const [again] = await createSessions(db, [
+    { date: "2026-12-11", sport: "other", kind: "strength", title: "Gym, legs" },
+    { date: "2026-12-11", sport: "road", kind: "easy", title: "Easy 8 km", distanceM: 8000 },
+  ], true);
+  assert.deepEqual(await status(), ["done", "missed"]);
+  await markSession(db, again!, false);
+  assert.deepEqual(await status(), ["missed", "missed"]);
+
+  // A run cut short counts as done once marked.
+  const cut = { ...session(1, "2026-12-11", "easy", 10000), doneAt: "2026-12-11T18:00:00Z" };
+  const [r] = matchPlan([cut], [act(101, "2026-12-11", 5000)], "2026-12-12").results;
+  assert.deepEqual([r!.status, r!.completion, r!.activity?.id], ["done", 0.5, 101]);
 });
 
 const ready = (score: number, night = true) => ({ score, band: bandOf(score), night }) as Readiness;

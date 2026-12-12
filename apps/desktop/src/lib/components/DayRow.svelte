@@ -1,21 +1,26 @@
-<!-- One thing that happened (or is planned) in the day: a coloured figure, a name, the times. -->
+<!-- One thing that happened (or is planned) in the day: its icon in colour, a name, the times, a figure, an action. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import type { LucideIcon } from "@lucide/svelte";
-  type Props = { href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string; note?: string | null };
-  let { href, icon: RowIcon, value, color, title, detail, aside, note = null }: Props = $props();
+  type Props = { href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string; note?: string | null; action?: Snippet };
+  let { href, icon: RowIcon, value, color, title, detail, aside, note = null, action }: Props = $props();
 </script>
 
-<a {href} class="block rounded-xl p-2 pr-4 hover:bg-white/[0.07] {color ? 'bg-white/[0.04]' : 'shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08)]'}">
+<div class="border-t border-line py-3.5 first:border-0">
   <div class="flex items-center gap-4">
-    <span class="figures flex h-[42px] w-[92px] shrink-0 items-center justify-center gap-2 rounded-lg text-[19px] {color ? '' : 'text-muted'}"
-      style={color ? `background: ${color}; box-shadow: 0 0 26px color-mix(in srgb, ${color} 38%, transparent)` : ""}>
-      <RowIcon size={17} strokeWidth={2} />{value ?? ""}
-    </span>
-    <span class="min-w-0 flex-1">
-      <span class="eyebrow block truncate">{title}</span>
-      <span class="mt-0.5 block truncate text-[12.5px] text-muted">{detail}</span>
-    </span>
-    {#if aside}<span class="figures shrink-0 text-right text-[13px] leading-snug whitespace-pre-line text-muted">{aside}</span>{/if}
+    <a {href} class="group flex min-w-0 flex-1 items-center gap-4">
+      <span class="grid size-10 shrink-0 place-items-center rounded-full {color ? '' : 'bg-white/[0.06] text-muted'}"
+        style={color ? `color: ${color}; background: color-mix(in srgb, ${color} 14%, transparent)` : ""}>
+        <RowIcon size={17} strokeWidth={1.8} />
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[15px] font-semibold group-hover:text-accent">{title}</span>
+        <span class="mt-0.5 block truncate text-[13px] text-muted">{detail}</span>
+      </span>
+      {#if aside}<span class="figures shrink-0 text-right text-[13px] leading-snug whitespace-pre-line text-faint">{aside}</span>{/if}
+      {#if value}<span class="figures w-14 shrink-0 text-right text-[22px] leading-none">{value}</span>{/if}
+    </a>
+    {@render action?.()}
   </div>
-  {#if note}<p class="mt-2 ml-1 text-xs leading-relaxed text-warn">{note}</p>{/if}
-</a>
+  {#if note}<p class="mt-2.5 ml-14 text-xs leading-relaxed text-warn">{note}</p>{/if}
+</div>

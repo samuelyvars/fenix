@@ -128,7 +128,7 @@
   {@const today = v.recovery.score}
   {@const color = bandColor(v.recovery.band?.tone)}
   <Glow lights={[{ color, x: 24, strength: today == null ? 0 : v.recovery.night ? 1 : 0.6 }]} />
-  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+  <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
       <Ring size={280} label="Recovery" fill={today == null ? null : today / 100} {color} value={today == null ? "–" : String(today)} unit={today == null ? undefined : "%"}
         partial={!v.recovery.night} ariaLabel={today == null ? "No recovery score" : `Recovery ${today} %, ${v.recovery.band!.label}`} />
@@ -149,10 +149,10 @@
 
 {#if data && s}
   <div class="mt-10 mb-4 flex items-center justify-between">
-    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />
   </div>
-  <div class="flex flex-col gap-3.5 transition-opacity {loading ? 'opacity-60' : ''}">
+  <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
     <Card title="Recovery" aside="{count(readyNights, 'day')} of {days.length} with a recorded night, the others are paler">
       <TimeChart
         dates={s.dates}
@@ -200,7 +200,7 @@
       <p class="mt-3 text-xs text-faint">Milliseconds, measured during sleep. Garmin sets the balanced range after about 3 weeks of nights.</p>
     </Card>
 
-    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Resting heart rate">
         <TimeChart
           dates={s.dates}
@@ -239,7 +239,7 @@
       </Card>
     </div>
 
-    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Stress">
         <TimeChart
           dates={s.dates}

@@ -3,6 +3,7 @@
   import { adaptation, bandOf, isRun, nextGoalRace, STRAIN_MAX, strain, type Activity, type GoalRace } from "@fenix/core";
   import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
   import Card from "$lib/components/Card.svelte";
+  import DoneToggle from "$lib/components/DoneToggle.svelte";
   import DayRow from "$lib/components/DayRow.svelte";
   import Glow from "$lib/components/Glow.svelte";
   import MetricRow from "$lib/components/MetricRow.svelte";
@@ -94,10 +95,10 @@
     })}
   </section>
 
-  <div class="flex flex-col gap-3.5">
+  <div class="flex flex-col gap-4">
     <Tip items={tips} />
 
-    <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-[7fr_5fr]">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
       <Card title="My day">
         <div class="flex flex-col gap-2">
           {#if v.health.sleep}
@@ -110,9 +111,12 @@
               title={a.name ?? "Activity"} detail={activityDetail(a)} aside="{formatClock(a.startLocal)}&#10;{endClock(a)}" />
           {/each}
           {#each open as r (r.session.id)}
-            <DayRow href="/plan" icon={CalendarDays} title={r.session.title}
+            {@const done = r.status === "done"}
+            <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
               detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(" · ") || "Planned"}
-              aside={r.status === "missed" ? "Missed" : "To do"} note={r.status === "today" ? adaptation(r.session.kind, v.recovery) : null} />
+              aside={done ? "Done" : r.status === "missed" ? "Missed" : "To do"} note={r.status === "today" ? adaptation(r.session.kind, v.recovery) : null}>
+              {#snippet action()}<DoneToggle result={r} />{/snippet}
+            </DayRow>
           {/each}
           {#if !v.health.sleep && !v.activities.length && !open.length}
             <p class="py-6 text-center text-sm text-muted">{rest ? `Rest day: ${rest.session.title}` : "Nothing recorded or planned."}</p>
@@ -131,7 +135,7 @@
       </Card>
     </div>
 
-    <div class="grid grid-cols-1 gap-3.5 lg:grid-cols-[8fr_4fr]">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[8fr_4fr]">
       <Card title="Last 7 days">
         <div class="grid grid-cols-2 gap-10">
           <div>

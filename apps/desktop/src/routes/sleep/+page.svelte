@@ -100,7 +100,7 @@
   <p class="text-sm text-muted">Health data is available in the app.</p>
 {:else if v}
   <Glow lights={[{ color: COLORS.sleep, x: 24, strength: v.sleep ? 1 : 0.35 }]} />
-  <section class="mb-3.5 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
+  <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
       <Ring size={280} label={v.sleep ? "Of your need" : "No night"} fill={v.sleep ? v.sleep.performance / 100 : null} color={COLORS.sleep}
         value={v.sleep ? String(v.sleep.performance) : "–"} unit={v.sleep ? "%" : undefined}
@@ -133,10 +133,10 @@
     {/if}
   </section>
   {#if night}
-    <Card title="Stages" class="mb-3.5">
+    <Card title="Stages" class="mb-4">
       <div class="grid gap-x-10 gap-y-1 md:grid-cols-2">
         {#each stages as x (x.label)}
-          <div class="grid grid-cols-[54px_1fr_46px_38px] items-center gap-3.5 py-1.5 text-sm">
+          <div class="grid grid-cols-[54px_1fr_46px_38px] items-center gap-4 py-1.5 text-sm">
             <span class="font-semibold">{x.label}</span>
             <span class="h-2 overflow-hidden rounded-full bg-white/10">
               <span class="block h-full rounded-full" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
@@ -153,10 +153,10 @@
 
 {#if data && s}
   <div class="mt-10 mb-4 flex items-center justify-between">
-    <h2 class="eyebrow !text-[13px]">Trends</h2>
+    <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />
   </div>
-  <div class="flex flex-col gap-3.5 transition-opacity {loading ? 'opacity-60' : ''}">
+  <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
     {#if nights.length < 3}
       <div class="flex items-center justify-between gap-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
         <span>
@@ -190,7 +190,7 @@
       />
     </Card>
 
-    <div class="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Bedtime and wake-up" aside={avgBed !== null && avgWake !== null ? `usually ${clockLabel(avgBed, PIVOT)} to ${clockLabel(avgWake, PIVOT)}` : undefined}>
         <TimeChart
           dates={s.dates}

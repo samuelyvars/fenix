@@ -84,15 +84,15 @@
 
 <PageHeader title={title} subtitle="{formatShortDay(week)} – {formatShortDay(end)}">
   <div class="flex items-center gap-1">
-    <button class="rounded-lg bg-white/[0.06] p-1.5 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
+    <button class="rounded-full bg-white/[0.06] p-2 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
       <ChevronLeft size={16} />
     </button>
     <button
-      class="rounded-lg bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
+      class="rounded-full bg-white/[0.06] px-4 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
       disabled={week === thisWeek}
       onclick={() => (week = thisWeek)}>This week</button>
     <button
-      class="rounded-lg bg-white/[0.06] p-1.5 text-muted hover:text-ink disabled:opacity-40"
+      class="rounded-full bg-white/[0.06] p-2 text-muted hover:text-ink disabled:opacity-40"
       aria-label="Next week"
       disabled={week >= lastWeek}
       onclick={() => (week = addDays(week, 7))}>
@@ -107,9 +107,9 @@
   <div class="flex flex-col gap-4">
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {#each tiles as s (s.label)}
-        <div class="panel px-5 py-4">
-          <p class="eyebrow">{s.label}</p>
-          <p class="figures mt-2 text-[26px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
+        <div class="panel px-6 py-5">
+          <p class="text-[13px] text-muted">{s.label}</p>
+          <p class="figures mt-2 text-[28px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
           <p class="mt-2 text-xs text-muted">
             {#if s.avg > 0}{change(s.now, s.avg)} vs 4-week average ({s.fmt(s.avg)}){:else}No activity the 4 weeks before{/if}
           </p>
@@ -161,7 +161,7 @@
                 <p class="text-xs text-muted">done / planned</p>
               </div>
             </div>
-            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time).</p>
+            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, or anything your watch did not record.</p>
           {:else}
             <p class="text-sm text-muted">Nothing planned this week.</p>
             <p class="mt-2 text-xs text-faint">Ask the Coach in Claude Desktop to plan it: sessions show here, next to what you did.</p>

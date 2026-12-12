@@ -87,7 +87,7 @@
 {:else if a}
   <header class="mb-6 flex items-end justify-between gap-6">
     <div class="min-w-0">
-      <p class="eyebrow mb-2 flex items-center gap-2">
+      <p class="mb-2 text-[13px] text-muted flex items-center gap-2">
         <span class="size-2 rounded-full" style="background: {SPORT_COLORS[a.sport]}"></span>
         {SPORT_LABELS[a.sport]} · {typeLabel(a.typeKey)}
       </p>
@@ -107,7 +107,7 @@
     <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
       {#each tiles as s (s.label)}
         <div class="panel px-4 py-3.5">
-          <p class="eyebrow">{s.label}</p>
+          <p class="text-[13px] text-muted">{s.label}</p>
           <p class="figures mt-1.5 text-[22px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-xs font-normal text-faint">{s.unit}</span>{/if}</p>
           {#if s.detail}<p class="mt-1.5 text-[11px] text-muted">{s.detail}</p>{/if}
         </div>

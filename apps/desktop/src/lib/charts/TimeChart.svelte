@@ -52,7 +52,7 @@
   const plotH = $derived(height - M.top - M.bottom);
   const slot = $derived(n ? plotW / n : 0);
   const cx = (i: number) => M.left + slot * (i + 0.5);
-  const barW = $derived(slot >= 4 ? Math.min(24, slot - 2) : Math.max(1, slot * 0.6));
+  const barW = $derived(slot >= 4 ? Math.min(16, slot - 2) : Math.max(1, slot * 0.6));
   const radius = $derived(Math.min(4, barW / 2));
 
   // ---- y scale ----
@@ -314,7 +314,7 @@
       {#each bandMarks as m, k (k)}<path d={m.d} fill={m.color} opacity="0.12" />{/each}
       {#each fades as color (color)}
         <linearGradient id="{uid}-{color.slice(1)}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={M.top} y2={baseline}>
-          <stop offset="0" stop-color={color} /><stop offset="1" stop-color={color} stop-opacity="0.4" />
+          <stop offset="0" stop-color={color} /><stop offset="1" stop-color={color} stop-opacity="0.3" />
         </linearGradient>
       {/each}
       {#each stackMarks as m, k (k)}<path d={m.d} fill={m.fade ? `url(#${uid}-${m.color.slice(1)})` : m.color} opacity={m.opacity} />{/each}
@@ -324,7 +324,6 @@
         <text x={width - M.right} y={y(reference.value) - 6} text-anchor="end" font-size="10.5" fill={COLORS.muted}>{reference.label}</text>
       {/if}
       {#each lineMarks.paths as m, k (k)}
-        <path d={m.d} fill="none" stroke={m.color} stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity="0.14" />
         <path d={m.d} fill="none" stroke={m.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
       {/each}
       {#each lineMarks.dots as d, k (k)}
@@ -347,7 +346,7 @@
 
     {#if hover !== null}
       <div
-        class="pointer-events-none absolute top-2 z-10 w-[176px] rounded-lg border border-line bg-surface-2/95 px-3 py-2 shadow-xl backdrop-blur"
+        class="pointer-events-none absolute top-2 z-10 w-[176px] glass rounded-xl px-3.5 py-2.5"
         style="left: {tipLeft}px"
       >
         <p class="mb-1.5 text-[11px] text-muted">{title(hover)}</p>

@@ -359,7 +359,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
     {
       title: "Plan sessions",
       description:
-        "Adds planned sessions; they appear in the Fenix app (Today, Week). With replace_days, the sessions already planned on " +
+        "Adds planned sessions; they appear in the Fenix app (Home, Plan). With replace_days, the sessions already planned on " +
         "those dates are removed first: use it to rewrite days. Sessions are not sent to the watch (Garmin's API is read-only). " +
         "Plan rest days too (kind rest).",
       inputSchema: {

@@ -404,6 +404,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.8.0</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.9.0</p>
   </div>
 </div>

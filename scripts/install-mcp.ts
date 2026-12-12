@@ -22,7 +22,6 @@ data.mcpServers ??= {};
 // (a stable link such as /opt/homebrew/bin/node) rather than process.execPath, which points into a versioned
 // folder that disappears when Node is upgraded.
 const node = (process.env.PATH ?? "").split(":").map((d) => join(d, "node")).find((p) => existsSync(p)) ?? process.execPath;
-delete data.mcpServers["fenix"]; // former name
 data.mcpServers[NAME] = { command: node, args: [server] };
 writeFileSync(config, `${JSON.stringify(data, null, 2)}\n`);
 console.log(`Added "${NAME}" to ${config}:\n  ${node} ${server}\nRestart Claude Desktop to load it.`);

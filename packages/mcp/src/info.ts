@@ -1,7 +1,7 @@
 export const SERVER_NAME = "fenix";
 /** Display name. */
 export const SERVER_TITLE = "Fenix";
-export const SERVER_VERSION = "0.8.0";
+export const SERVER_VERSION = "0.9.0";
 
 /** Sent to Claude when it connects: what this server is and how to use it. */
 export const INSTRUCTIONS = `Fenix holds one runner's Garmin data (road and trail running), synced by the Fenix app on their Mac.

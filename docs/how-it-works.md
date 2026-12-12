@@ -1,0 +1,100 @@
+# How Fenix works
+
+[← Back to the README](../README.md)
+
+What is synced, how each score is computed and what runs in the background.
+The MCP server has its own page: [coach.md](coach.md).
+
+## Health sync
+
+`packages/core/src/sync/` imports daily summaries, sleep, HRV, Body Battery, VO2 max and the heart rate profile.
+
+- **First run:** imports the whole history, about 80 requests in under 2 minutes.
+  - Daily summaries go back year by year until two empty years; that sets where the history starts.
+  - The other datasets go back to that date, in chunks that respect Garmin's range limits.
+  - The import saves its position after each chunk, so it resumes where it stopped.
+- **Then:** on launch and every 30 minutes (window closed or not), only the last 3 days, about 5 requests.
+  Sleep and HRV are finalised after waking up, and Garmin can correct a day afterwards.
+- One row per day (or night) that has data; a missing day has no row, never zeros.
+  Each raw response is kept in `raw_payload`, one per endpoint and day.
+
+## Activities
+
+`packages/core/src/activities/` imports activities after the health data.
+
+- **List:** every activity from Garmin's activity list (distance, time, elevation, heart rate, load, training effect, time in zones).
+- **FIT file:** downloaded once per activity, decoded with Garmin's official FIT SDK into a 1 Hz track (position, altitude, heart rate, speed, cadence, power) and laps.
+  The raw file is kept, so a better decoder can run again later without new downloads.
+- **First run:** one request per activity (about 1 to 2 minutes for 75 activities). Then about one request per sync, plus one per new activity.
+- The perceived effort entered on the watch is not imported: it was not filled in reliably.
+- Maps use [OpenFreeMap](https://openfreemap.org) tiles and, for the satellite view (France only), [IGN](https://geoservices.ign.fr) aerial photos: both free, no key. Everything else works offline.
+
+## Strain
+
+From 0 to 21: `21 × (1 − e^(−load / 180))`, with the day's Garmin training load. Each point is harder to earn than the last; a load of 170 gives about 13.
+Only recorded activities count. The lighter arc on the ring is the range that suits the day's recovery: 14 to 18 when high, 8 to 14 when medium, 0 to 8 when low.
+
+## Recovery
+
+A daily score from 0 to 100, computed in `packages/core/src/readiness` (called readiness in the code and the MCP server).
+Each factor is compared with your own normal of the last 90 days; a missing factor is left out and the others are scaled up.
+
+| Factor | Weight | Measured as |
+|---|---|---|
+| HRV | 30 | Last night's ln(rMSSD) vs the usual, as a z-score (needs 7 nights in 90 days) |
+| Sleep | 25 | Duration vs Garmin's estimated need, averaged with Garmin's sleep score |
+| Training load | 20 | Form this morning; lowered when the load ratio is above 1.3; never below 10 |
+| Resting HR | 15 | Last night's value vs the usual, in bpm (needs 5 nights) |
+| Stress | 10 | Yesterday's average vs the usual, only when the watch was worn 12 h or more |
+
+- **Bands:** ready from 67, moderate from 34, low below.
+- **Without a recorded night** the score rests on training load (and stress): it is marked partial.
+- **Advice:** the type of session for the day, a bedtime from the usual wake-up time (median of the last 30 recorded nights) and Garmin's sleep need (+30 min after a low score or heavy load), stress, and a reminder to wear the watch at night.
+
+## Metrics
+
+`packages/core/src/metrics/` computes everything from the stored data, with no request to Garmin.
+
+| Metric | How |
+|---|---|
+| Fitness, fatigue, form | 42-day and 7-day exponentially weighted averages of Garmin's training load (CTL, ATL); form = fitness − fatigue the morning before (TSB) |
+| Load ratio | Last 7 days ÷ weekly average of the last 28 days; steady between 0.8 and 1.3. Shown from 4 training days in those 28 |
+| Grade-adjusted pace | Per second, from the slope over ±25 m of altitude and a polynomial fit of Strava's grade-adjusted pace curve. Screens show Garmin's own value for whole activities |
+| Best efforts | Fastest stretch of 1 km, 5 km, 10 km, half and full marathon inside each road run |
+| Cardiac drift | Runs ≥ 60 min, after a 10-minute warm-up: grade-adjusted speed per heartbeat, 2nd half vs 1st. Read on steady road runs |
+| Climbing, descending | Vertical speed (m/h) on slopes ≥ 8 %, pace on slopes ≤ −8 %, from 5 minutes on such slopes |
+| Speed per heartbeat | Grade-adjusted speed ÷ average heart rate on steady road runs: rises as aerobic fitness improves |
+| Pace in zone 2 | Grade-adjusted pace while heart rate is in Garmin's zone 2, from 10 minutes there |
+
+Track metrics are stored in `activity_metrics` and computed again when `METRICS_VERSION` or the heart rate zones change.
+
+### Activity page
+
+Two tabs: **Overview** (main figures, map, heart rate zones, charts) and **Stats** (every figure by theme: speed, time, heart rate, elevation, training effect, running form, power, energy, then best efforts and laps). Stats read Garmin's stored answer (`raw_payload`) for the figures that have no column; what was not measured is left out.
+
+### Other sports
+
+Runs and hikes are read in pace, everything else in km/h. Computed from the track when the activity is opened; nothing is stored.
+
+| Sport | Shown |
+|---|---|
+| Team sports (football, rugby…) | Heatmap of the time spent on the pitch, top speed, sprints (above 20 km/h), distance above 15 km/h, time in each speed band, distance per minute |
+| Skiing, snowboarding | Top speed, vertical drop, distance and time without the lifts, one line per run (a descent of at least 40 m) |
+
+Skiing has only been tested on simulated tracks so far.
+
+## Background work
+
+Closing the window keeps Fenix in the menu bar, out of the Dock, with the day's recovery next to its icon.
+Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or ⌘Q) really stops it.
+
+- **Heartbeat:** the native side sends a `tick` every minute (macOS slows the timers of a hidden web view down), and
+  `apps/desktop/src/lib/background.svelte.ts` does what is due: sync, backup, menu bar texts, new day.
+- **Sync:** every 30 minutes, 5 after a failure. Decided from the clock, so it catches up after the Mac slept.
+- **Open at login:** off by default, in Settings. The app then starts in the menu bar.
+- **Backups:** one a day (the last 3 are kept) and one before each schema change (only the last), written by SQLite
+  (`VACUUM INTO`). They are on the same disk: they cover a bad migration or a deleted plan, not a lost Mac.
+
+To restore a backup, quit Fenix (from the menu bar) and Claude Desktop, then in
+`~/Library/Application Support/fr.fenix.desktop/`: move `fenix.db`, `fenix.db-wal` and `fenix.db-shm`
+elsewhere, and copy the backup as `fenix.db`.

@@ -1,0 +1,27 @@
+# Coach (MCP server)
+
+[← Back to the README](../README.md)
+
+`packages/mcp` is a local MCP server for Claude Desktop (stdio). It reads the app's database and writes only the plan:
+planned sessions and goal races. Health and activity data only come from Garmin, through the app's sync.
+
+- **Install:** `npm run mcp:install` adds it to Claude Desktop's configuration (with a backup), then restart Claude Desktop.
+  It uses the absolute path of Node, since Claude Desktop does not see the shell's `PATH`.
+- **Schema:** only the app changes it (after a backup). If the server says the database is not up to date, open the app once.
+- **Database:** the app's, or `FENIX_DB`. Both processes share it (WAL mode, 5 s busy timeout); the app reloads its screens when its window gets the focus back.
+
+| Tool | Does |
+|---|---|
+| `get_today` | Readiness and its factors, advice, load, today's sessions (with an adaptation when readiness is not high), next race |
+| `get_athlete_profile` | Heart rate zones, VO2 max, weekly averages (4 and 12 weeks), intensity split, road and trail records |
+| `get_training_load` | Daily load, fitness, fatigue, form, load ratio; weekly totals |
+| `get_health` | Day by day: readiness, sleep, HRV, resting HR, stress, Body Battery |
+| `list_activities`, `get_activity` | Activities; one in detail (zones, laps, best efforts, drift, climbing) |
+| `get_week` | Planned vs done for a week |
+| `list_goal_races` | Goal races and days left |
+| `plan_sessions`, `update_session`, `delete_sessions` | Write planned sessions (shown on Home and Plan) |
+| `save_goal_race`, `delete_goal_race` | Write goal races |
+
+- **Planned vs done:** each activity is matched to at most one session of the same day (runs with runs, other sports with other).
+  A session is done from 80 % of its planned distance (or time), partial below, missed when its day passed without a match.
+- Sessions are not sent to the watch: Garmin's Personal API is read-only.

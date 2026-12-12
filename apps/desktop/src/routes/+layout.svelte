@@ -10,6 +10,7 @@
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
   import { startBackground } from "$lib/background.svelte";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
+  import Pill from "$lib/components/Pill.svelte";
   import { RefreshCw } from "@lucide/svelte";
 
   let { children }: { children: Snippet } = $props();
@@ -40,6 +41,7 @@
   });
 
   const keyDaysLeft = $derived(appState.keyExpiresOn ? daysUntil(appState.keyExpiresOn) : null);
+  const icons = $state<Record<string, HTMLElement>>({});
   const isActive = (href: string) => (href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href));
 
   // Refreshes "5 min ago" every minute.
@@ -66,14 +68,15 @@
     aria-current={active ? "page" : undefined}
     class="grid justify-items-center gap-1 py-1.5 text-[11px] font-medium {active ? 'text-ink' : 'text-faint hover:text-muted'}"
   >
-    <span class="grid h-8 w-12 place-items-center rounded-full {active ? 'bg-white/10' : ''}"><item.icon size={19} strokeWidth={1.7} /></span>
+    <span bind:this={icons[item.href]} class="grid h-8 w-12 place-items-center"><item.icon size={19} strokeWidth={1.7} /></span>
     {item.label}
   </a>
 {/snippet}
 
 <div class="flex h-screen">
   <!-- Rail -->
-  <nav class="panel mt-11 mb-3 ml-3 flex w-[80px] shrink-0 flex-col gap-1 py-3" data-tauri-drag-region>
+  <nav class="panel relative mt-11 mb-3 ml-3 flex w-[80px] shrink-0 flex-col gap-1 py-3" data-tauri-drag-region>
+    <Pill target={icons[[...NAV, SETTINGS_NAV].find((item) => isActive(item.href))?.href ?? ""]} class="bg-white/10" />
     {#each NAV as item (item.href)}{@render link(item)}{/each}
     <div class="flex-1" data-tauri-drag-region></div>
     <button

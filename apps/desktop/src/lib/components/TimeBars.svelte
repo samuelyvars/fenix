@@ -12,7 +12,7 @@
   {#each zones.toReversed() as z (z.label)}
     <div class="grid grid-cols-[96px_1fr_92px] items-center gap-3 text-xs">
       <span class="text-muted">{z.label}{#if z.range}<span class="block text-[10.5px] text-faint tabular-nums">{z.range}</span>{/if}</span>
-      <div class="h-1.5 rounded-full" style="width: {Math.max((z.secs / max) * 100, 0.5)}%; background: {COLORS.strain}; opacity: {z.secs ? 1 : 0.25}"></div>
+      <div class="h-1.5 animate-grow-x rounded-full" style="width: {Math.max((z.secs / max) * 100, 0.5)}%; background: {COLORS.strain}; opacity: {z.secs ? 1 : 0.25}"></div>
       <span class="text-right tabular-nums"><span class="text-ink">{formatHms(z.secs)}</span> <span class="text-faint">{Math.round((z.secs / total) * 100)}%</span></span>
     </div>
   {/each}

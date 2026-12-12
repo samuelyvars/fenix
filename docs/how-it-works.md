@@ -44,6 +44,7 @@ Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery
 - **Arrows next to a figure** compare it with the 30 days before, from 5 measured days.
 - **Look:** near black, white and gray, on cards of dark glass. Soft colours, only for data: a screen wears the colour of its score. Tokens are in `apps/desktop/src/app.css`, chart colours in `src/lib/charts/palette.ts`.
   Fonts (Avenir Next, DIN Alternate) come with macOS and iOS.
+- **Motion:** under a second, and only to show what changed: cards rise in, rings and bars fill, charts draw a new period, the selected tab glides. Plain CSS, tokens in `app.css`; the macOS setting "Reduce motion" turns it off.
 
 ## Strain
 

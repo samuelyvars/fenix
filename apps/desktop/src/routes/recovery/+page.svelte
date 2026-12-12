@@ -147,7 +147,8 @@
   <Tip items={tips} />
 {/if}
 
-{#if data && s}
+<!-- After the day, so the page does not jump while it loads. -->
+{#if v && data && s}
   <div class="mt-10 mb-4 flex items-center justify-between">
     <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />

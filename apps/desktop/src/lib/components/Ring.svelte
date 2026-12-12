@@ -56,15 +56,9 @@
 
 <style>
   .arc {
-    transition: stroke-dashoffset 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transition: stroke-dashoffset 0.9s var(--ease-soft);
   }
   .tint {
     transition: opacity 0.9s ease-out;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .arc,
-    .tint {
-      transition: none;
-    }
   }
 </style>

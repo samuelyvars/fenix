@@ -155,9 +155,10 @@
   <Tip items={tip ? [tip] : []} />
 {/if}
 
-{#if loaded && !acts.length}
+<!-- After the day, so the page does not jump while it loads. -->
+{#if v && loaded && !acts.length}
   <p class="mt-8 text-sm text-muted">No activity yet: strain and fitness are computed from your activities.</p>
-{:else if now}
+{:else if v && loaded && now}
   <div class="mt-10 mb-4 flex items-center justify-between">
     <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />

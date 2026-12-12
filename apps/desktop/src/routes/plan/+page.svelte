@@ -26,13 +26,14 @@
   let acts = $state<ActivityStats[]>([]);
   let planned = $state<PlannedSession[]>([]);
   let races = $state<GoalRace[]>([]);
+  const loaded = $state({ activities: false, plan: false });
 
   $effect(() => {
     void syncStatus.version;
     if (!native) return;
     getDb()
       .then(({ db }) => Promise.all([loadActivityStats(db), listGoalRaces(db, today)]))
-      .then(([a, r]) => ((acts = a), (races = r)))
+      .then(([a, r]) => ((acts = a), (races = r), (loaded.activities = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -42,7 +43,7 @@
     if (!native) return;
     getDb()
       .then(({ db }) => listPlanned(db, from, to))
-      .then((p) => (planned = p))
+      .then((p) => ((planned = p), (loaded.plan = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -103,7 +104,7 @@
 
 {#if !native}
   <p class="text-sm text-muted">The week is available in the app.</p>
-{:else}
+{:else if loaded.activities && loaded.plan}
   <div class="flex flex-col gap-4">
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {#each tiles as s (s.label)}
@@ -132,7 +133,7 @@
                   <a href="/activities/{a.id}" class="group grid grid-cols-[1fr_auto] items-baseline gap-4 text-sm">
                     <span class="flex min-w-0 items-center gap-2">
                       <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
-                      <span class="truncate font-medium group-hover:text-accent">{a.name ?? "Activity"}</span>
+                      <span class="truncate font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
                     </span>
                     <span class="text-xs whitespace-nowrap text-muted tabular-nums">
                       {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? ` · +${formatInt(a.elevationGainM)} m` : ""} · load {Math.round(a.trainingLoad ?? 0)}

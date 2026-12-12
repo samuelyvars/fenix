@@ -139,7 +139,7 @@
           <div class="grid grid-cols-[54px_1fr_46px_38px] items-center gap-4 py-1.5 text-sm">
             <span class="font-semibold">{x.label}</span>
             <span class="h-2 overflow-hidden rounded-full bg-white/10">
-              <span class="block h-full rounded-full" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
+              <span class="block h-full animate-grow-x rounded-full transition-[width] duration-500 ease-soft" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
             </span>
             <span class="figures text-right text-[17px]">{x.s == null ? "–" : hm(x.s)}</span>
             <span class="text-right text-xs text-faint">{x.awake || x.s == null ? "" : `${Math.round((x.s / night.sleepS) * 100)} %`}</span>
@@ -151,7 +151,8 @@
   <Tip items={tips} />
 {/if}
 
-{#if data && s}
+<!-- After the day, so the page does not jump while it loads. -->
+{#if v && data && s}
   <div class="mt-10 mb-4 flex items-center justify-between">
     <h2 class="text-[19px] font-semibold">Trends</h2>
     <RangeTabs bind:value={period.range} />

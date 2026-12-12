@@ -3,6 +3,7 @@
   import { addDays, firstDataDay, listActivities, localToday, type Activity, type Sport } from "@fenix/core";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Stat from "$lib/components/Stat.svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import { SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
   import { speedText } from "$lib/activity";
@@ -16,6 +17,7 @@
   let sport = $state<Sport | "all">("all");
   let all = $state<Activity[]>([]);
   let loading = $state(false);
+  let loaded = $state(false);
 
   $effect(() => {
     const range = period.range;
@@ -28,6 +30,7 @@
       const preset = RANGES.find((r) => r.id === range)!;
       const start = preset.days ? addDays(end, -(preset.days - 1)) : ((await firstDataDay(db)) ?? "2000-01-01");
       all = await listActivities(db, start, end);
+      loaded = true;
     })()
       .catch((e) => (appState.dbError = errorMessage(e)))
       .finally(() => (loading = false));
@@ -45,13 +48,10 @@
     }
     return out;
   });
-  const counts = $derived({
-    all: all.length,
-    road: all.filter((a) => a.sport === "road").length,
-    trail: all.filter((a) => a.sport === "trail").length,
-    other: all.filter((a) => a.sport === "other").length,
-  });
-  const tabs = ["all", "road", "trail", "other"] as const;
+  const sports = $derived([
+    { id: "all" as const, label: "All", count: all.length },
+    ...(["road", "trail", "other"] as const).map((s) => ({ id: s, label: SPORT_LABELS[s], color: SPORT_COLORS[s], count: all.filter((a) => a.sport === s).length })),
+  ]);
 </script>
 
 <PageHeader title="Activities">
@@ -60,22 +60,9 @@
 
 {#if !native}
   <p class="text-sm text-muted">Activities are available in the app.</p>
-{:else}
+{:else if loaded}
   <div class="flex flex-col gap-4 transition-opacity {loading ? 'opacity-60' : ''}">
-    <div class="flex gap-0.5 self-start rounded-full bg-white/[0.06] p-[3px]" role="radiogroup" aria-label="Sport">
-      {#each tabs as t (t)}
-        <button
-          role="radio"
-          aria-checked={sport === t}
-          class="flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-medium {sport === t ? 'bg-ink text-bg' : 'text-muted hover:text-ink'}"
-          onclick={() => (sport = t)}
-        >
-          {#if t !== "all"}<span class="size-2 rounded-full" style="background: {SPORT_COLORS[t]}"></span>{/if}
-          {t === "all" ? "All" : SPORT_LABELS[t]}
-          <span class="opacity-55">{counts[t]}</span>
-        </button>
-      {/each}
-    </div>
+    <Segmented options={sports} bind:value={sport} label="Sport" class="self-start" />
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Stat label="Activities" value={String(shown.length)} />
@@ -106,13 +93,14 @@
           </thead>
           <tbody class="tabular-nums">
             {#each m.items as a (a.id)}
-              <tr class="group relative cursor-pointer border-t border-line hover:bg-white/[0.03]">
+              <!-- Solid line: WebKit paints the borders of positioned rows several times, a translucent one would brighten. -->
+              <tr class="group relative cursor-pointer border-t border-surface-2 hover:bg-white/[0.03]">
                 <td class="py-2.5 pl-6 text-muted">{formatShortDay(a.date)}</td>
                 <td class="py-2.5">
                   <!-- Its ::after covers the row: a click anywhere opens the activity. -->
                   <a href="/activities/{a.id}" class="flex items-center gap-2.5 after:absolute after:inset-0">
                     <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
-                    <span class="truncate font-medium group-hover:text-accent">{a.name ?? "Activity"}</span>
+                    <span class="truncate font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
                   </a>
                 </td>
                 <td class="py-2.5 text-right">{formatKm(a.distanceM, 1)} <span class="text-faint">km</span></td>

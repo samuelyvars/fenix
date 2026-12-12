@@ -77,7 +77,7 @@
     {#snippet dial(href: string, name: string, note: string, props: Omit<import("svelte").ComponentProps<typeof Ring>, "size">)}
       <a {href} class="group grid justify-items-center gap-4 rounded-2xl">
         <Ring {...props} size={176} />
-        <p class="eyebrow group-hover:text-accent">{name}{#if note}<span class="ml-1.5 text-faint">· {note}</span>{/if}</p>
+        <p class="eyebrow transition-colors group-hover:text-accent">{name}{#if note}<span class="ml-1.5 text-faint">· {note}</span>{/if}</p>
       </a>
     {/snippet}
     {@render dial("/sleep", "Sleep", "", {

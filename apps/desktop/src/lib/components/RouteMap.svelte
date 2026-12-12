@@ -128,10 +128,10 @@
     <!-- Sized with h-full, not inset-0: MapLibre sets position: relative on its container. -->
     <div bind:this={el} class="h-full w-full"></div>
     {#if hasSatellite && ready}
-      <Segmented options={BASES} bind:value={appState.mapBase} label="Background" floating class="absolute top-3 right-3" />
+      <Segmented options={BASES} bind:value={appState.mapBase} label="Background" floating class="top-3 right-3" />
     {/if}
     {#if heat && ready}
-      <Segmented options={VIEWS} bind:value={view} label="Map view" floating class="absolute top-3 left-3" />
+      <Segmented options={VIEWS} bind:value={view} label="Map view" floating class="top-3 left-3" />
       {#if view === "heat"}
         <div class="absolute top-14 left-3 flex items-center glass gap-2 rounded-full px-3.5 py-1.5 text-[11px] text-ink">
           Less time

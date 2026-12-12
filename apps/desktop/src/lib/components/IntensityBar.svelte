@@ -12,9 +12,9 @@
 </script>
 
 {#if total > 0}
-  <div class="flex h-2 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.s / total) * 100)} %`).join(", ")}>
+  <div class="flex h-2 w-full animate-grow-x gap-0.5 overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${Math.round((p.s / total) * 100)} %`).join(", ")}>
     {#each parts as p (p.key)}
-      <div style="width: {(p.s / total) * 100}%; background: {p.color}"></div>
+      <div class="transition-[width] duration-500 ease-soft" style="width: {(p.s / total) * 100}%; background: {p.color}"></div>
     {/each}
   </div>
   <div class="mt-3 grid grid-cols-3 gap-3">

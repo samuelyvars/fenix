@@ -311,24 +311,33 @@
         <rect x={M.left + slot * hover} y={M.top} width={slot} height={plotH} fill="#ffffff" opacity="0.04" />
       {/if}
 
-      {#each bandMarks as m, k (k)}<path d={m.d} fill={m.color} opacity="0.12" />{/each}
       {#each fades as color (color)}
         <linearGradient id="{uid}-{color.slice(1)}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={M.top} y2={baseline}>
           <stop offset="0" stop-color={color} /><stop offset="1" stop-color={color} stop-opacity="0.3" />
         </linearGradient>
       {/each}
-      {#each stackMarks as m, k (k)}<path d={m.d} fill={m.fade ? `url(#${uid}-${m.color.slice(1)})` : m.color} opacity={m.opacity} />{/each}
-      {#each rangeMarks as m, k (k)}<path d={m.d} fill={m.color} />{/each}
+      <!-- A new period draws its marks again: columns grow from the baseline, the rest unrolls with time. -->
+      {#key `${dates[0]} ${n}`}
+        <g class="animate-reveal">
+          {#each bandMarks as m, k (k)}<path d={m.d} fill={m.color} opacity="0.12" />{/each}
+        </g>
+        <g class="animate-grow-y" style="transform-origin: 0 {baseline}px">
+          {#each stackMarks as m, k (k)}<path d={m.d} fill={m.fade ? `url(#${uid}-${m.color.slice(1)})` : m.color} opacity={m.opacity} />{/each}
+        </g>
+        <g class="animate-reveal">
+          {#each rangeMarks as m, k (k)}<path d={m.d} fill={m.color} />{/each}
+          {#each lineMarks.paths as m, k (k)}
+            <path d={m.d} fill="none" stroke={m.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+          {/each}
+          {#each lineMarks.dots as d, k (k)}
+            <circle cx={d.x} cy={d.y} r="4" fill={d.color} stroke={COLORS.surface} stroke-width="2" />
+          {/each}
+        </g>
+      {/key}
       {#if reference}
         <line x1={M.left} x2={width - M.right} y1={y(reference.value)} y2={y(reference.value)} stroke={COLORS.muted} stroke-width="1.5" stroke-dasharray="6 4" />
         <text x={width - M.right} y={y(reference.value) - 6} text-anchor="end" font-size="10.5" fill={COLORS.muted}>{reference.label}</text>
       {/if}
-      {#each lineMarks.paths as m, k (k)}
-        <path d={m.d} fill="none" stroke={m.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-      {/each}
-      {#each lineMarks.dots as d, k (k)}
-        <circle cx={d.x} cy={d.y} r="4" fill={d.color} stroke={COLORS.surface} stroke-width="2" />
-      {/each}
 
       {#if hover !== null && hasLines}
         <line x1={cx(hover)} x2={cx(hover)} y1={M.top} y2={M.top + plotH} stroke={COLORS.muted} stroke-width="1" opacity="0.5" />
@@ -346,7 +355,7 @@
 
     {#if hover !== null}
       <div
-        class="pointer-events-none absolute top-2 z-10 w-[176px] glass rounded-xl px-3.5 py-2.5"
+        class="pointer-events-none absolute top-2 z-10 w-[176px] animate-fade glass rounded-xl px-3.5 py-2.5"
         style="left: {tipLeft}px"
       >
         <p class="mb-1.5 text-[11px] text-muted">{title(hover)}</p>

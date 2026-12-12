@@ -14,7 +14,7 @@
         <RowIcon size={17} strokeWidth={1.8} />
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-semibold group-hover:text-accent">{title}</span>
+        <span class="block truncate text-[15px] font-semibold transition-colors group-hover:text-accent">{title}</span>
         <span class="mt-0.5 block truncate text-[13px] text-muted">{detail}</span>
       </span>
       {#if aside}<span class="figures shrink-0 text-right text-[13px] leading-snug whitespace-pre-line text-faint">{aside}</span>{/if}

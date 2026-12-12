@@ -81,6 +81,23 @@ Node ≥ 24, Rust (cargo) and the Xcode Command Line Tools.
 
 Track metrics are stored in `activity_metrics` and computed again when `METRICS_VERSION` or the heart rate zones change.
 
+## Readiness
+
+A daily score from 0 to 100 on the Today screen (history on Recovery), computed in `packages/core/src/readiness`.
+Each factor is compared with your own normal of the last 90 days; a missing factor is left out and the others are scaled up.
+
+| Factor | Weight | Measured as |
+|---|---|---|
+| HRV | 30 | Last night's ln(rMSSD) vs the usual, as a z-score (needs 7 nights in 90 days) |
+| Sleep | 25 | Duration vs Garmin's estimated need, averaged with Garmin's sleep score |
+| Training load | 20 | Form this morning; lowered when the load ratio is above 1.3; never below 10 |
+| Resting HR | 15 | Last night's value vs the usual, in bpm (needs 5 nights) |
+| Stress | 10 | Yesterday's average vs the usual, only when the watch was worn 12 h or more |
+
+- **Bands:** ready from 67, moderate from 34, low below.
+- **Without a recorded night** the score rests on training load (and stress): it is marked partial.
+- **Advice:** the type of session for the day, a bedtime from the usual wake-up time (median of the last 30 recorded nights) and Garmin's sleep need (+30 min after a low score or heavy load), stress, and a reminder to wear the watch at night.
+
 ## Where the data lives
 
 | What | Where |
@@ -100,6 +117,6 @@ It expires after 30 days to 1 year: enter its expiry date in Settings to get a r
 - [x] **3.** Today, Sleep, Recovery screens
 - [x] **4.** Activities (FIT files, map, elevation profile)
 - [x] **5.** Metrics (load, fitness / fatigue / form, trail, records) → Fitness and Week screens
-- [ ] **6.** Daily readiness score (the journal is set aside for now)
+- [x] **6.** Daily readiness score and advice (the journal is set aside for now)
 - [ ] **7.** MCP server for Claude Desktop + planned sessions
 - [ ] **8.** Polish (menu bar, automatic sync, backup)

@@ -5,14 +5,19 @@
     lastHrvReading,
     lastNight,
     loadHealthDays,
+    loadTodayReadiness,
     localToday,
     mean,
     restingHrReadings,
+    type Advice,
     type HealthDay,
     type Hrv,
+    type Readiness,
     type Sleep,
   } from "@fenix/core";
+  import { BedDouble, Dumbbell, Gauge, Watch } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
+  import ReadinessRing from "$lib/components/ReadinessRing.svelte";
   import Card from "$lib/components/Card.svelte";
   import SegmentBar from "$lib/charts/SegmentBar.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
@@ -30,17 +35,23 @@
   let night = $state<Sleep | null>(null);
   let hrvLast = $state<Hrv | null>(null);
   let rhr = $state<{ date: string; value: number }[]>([]);
+  let ready = $state<Readiness | null>(null);
+  let advice = $state<Advice[]>([]);
   let loaded = $state(false);
 
   async function load() {
     const { db } = await getDb();
     today = localToday();
-    [days, night, hrvLast, rhr] = await Promise.all([
+    let r: Awaited<ReturnType<typeof loadTodayReadiness>>;
+    [days, night, hrvLast, rhr, r] = await Promise.all([
       loadHealthDays(db, addDays(today, -(WEAR_DAYS - 1)), today),
       lastNight(db, today),
       lastHrvReading(db, today),
       restingHrReadings(db, today, 11),
+      loadTodayReadiness(db, today),
     ]);
+    ready = r.readiness;
+    advice = r.advice;
     loaded = true;
   }
 
@@ -81,16 +92,84 @@
     dayOnly: days.map((d) => (!d.sleep && d.wornMin != null ? d.wornMin / 60 : null)),
   });
   const nightsRecorded = $derived(days.filter((d) => d.sleep).length);
+
+  const TONE = { good: "text-good", warn: "text-warn", bad: "text-bad" } as const;
+  const ADVICE_ICONS = { training: Dumbbell, sleep: BedDouble, stress: Gauge, watch: Watch } as const;
+  const measured = $derived(ready?.factors.filter((f) => f.score != null) ?? []);
+  const bandText = {
+    high: "Recovered: your body can take a hard session.",
+    medium: "Partly recovered: train, but not at full intensity.",
+    low: "Not recovered: today is for rest or very easy effort.",
+  } as const;
 </script>
 
-<PageHeader title="Today" subtitle={formatToday()}>
-  <span class="rounded-full border border-line px-3 py-1 text-xs text-muted">Readiness score in step 6</span>
-</PageHeader>
+<PageHeader title="Today" subtitle={formatToday()} />
 
 {#if !native}
   <p class="text-sm text-muted">Health data is available in the app.</p>
 {:else if loaded}
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <!-- Readiness -->
+    {#if ready}
+      <Card title="Readiness" class="lg:col-span-2">
+        <div class="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div>
+        <div class="flex items-center gap-6">
+          <ReadinessRing score={ready.score} tone={ready.band?.tone ?? null} />
+          <div class="min-w-0">
+            {#if ready.band}
+              <p class="text-xl font-semibold {TONE[ready.band.tone]}">{ready.band.label}</p>
+              <p class="mt-1.5 text-sm text-muted">{bandText[ready.band.key]}</p>
+            {:else}
+              <p class="text-xl font-medium text-muted">No score</p>
+              <p class="mt-1.5 text-sm text-muted">Nothing measured yet for today.</p>
+            {/if}
+            {#if ready.score != null && ready.coverage < 1}
+              <p class="mt-3 inline-block rounded-full border border-line px-2.5 py-0.5 text-[11px] text-muted">
+                Partial · {measured.map((f) => f.label.toLowerCase()).join(" + ")} only
+              </p>
+            {/if}
+          </div>
+        </div>
+        <p class="mt-6 text-[11px] leading-relaxed text-faint">
+          Each factor against your own normal of the last 90 days. Weights: HRV 30, sleep 25, training load 20, resting HR 15, stress 10;
+          a missing factor is left out.
+        </p>
+        </div>
+        <ul class="flex flex-col gap-3">
+          {#each ready.factors as f (f.key)}
+            <li>
+              <div class="flex items-baseline justify-between gap-3 text-xs">
+                <span class={f.score == null ? "text-faint" : "text-ink"}>{f.label}</span>
+                <span class="figures {f.score == null ? 'text-faint' : 'text-muted'}">{f.score == null ? "–" : Math.round(f.score)}</span>
+              </div>
+              <div class="mt-1 h-1.5 rounded-full bg-surface-2">
+                {#if f.score != null}<div class="h-full rounded-full bg-accent" style="width: {Math.max(f.score, 2)}%"></div>{/if}
+              </div>
+              <p class="mt-1 text-[11px] text-faint">{f.detail}</p>
+            </li>
+          {/each}
+        </ul>
+        </div>
+      </Card>
+
+      <!-- Advice -->
+      <Card title="Today's advice">
+        <ul class="flex flex-col divide-y divide-line">
+          {#each advice as a (a.key)}
+            {@const Icon = ADVICE_ICONS[a.key]}
+            <li class="flex gap-4 py-4 first:pt-0 last:pb-0">
+              <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-accent"><Icon size={16} /></span>
+              <div>
+                <p class="text-sm font-medium">{a.title}</p>
+                <p class="mt-1 text-sm leading-relaxed text-muted">{a.text}</p>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </Card>
+    {/if}
+
     <!-- Last night -->
     <Card title="Last night">
       {#if night && lastNightIsToday}

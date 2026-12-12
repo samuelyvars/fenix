@@ -257,7 +257,7 @@
         </div>
         <p class="mt-4 text-xs text-faint">
           Zones from {hrProfile.zoneFloors.join(" · ")} bpm. From Garmin ({hrProfile.method === "HR_MAX" ? "% of max HR" : hrProfile.method}),
-          updated {formatAgo(hrProfile.fetchedAt)}. Editable in step 5, when the load calculations use it.
+          updated {formatAgo(hrProfile.fetchedAt)}. Used for the pace in zone 2.
         </p>
       {:else}
         <p class="text-sm text-muted">Taken from your Garmin heart rate zones on the first sync.</p>
@@ -341,6 +341,6 @@
       {/if}
     </Card>
 
-    <p class="px-1 text-xs text-faint">Fenix 0.4.0 · phase 1, step 5</p>
+    <p class="px-1 text-xs text-faint">Fenix 0.5.0 · phase 1, step 6</p>
   </div>
 </div>

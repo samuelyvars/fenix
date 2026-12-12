@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { mean, type HealthDay } from "@fenix/core";
+  import { bandOf, loadReadiness, mean, type HealthDay, type Readiness } from "@fenix/core";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import Stat from "$lib/components/Stat.svelte";
@@ -8,6 +8,7 @@
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS } from "$lib/charts/palette";
   import { loadRange, period } from "$lib/health.svelte";
+  import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { count, per, slots } from "$lib/aggregate";
@@ -16,6 +17,7 @@
   const native = isTauri();
 
   let data = $state<{ days: HealthDay[]; start: string; end: string } | null>(null);
+  let scores = $state<Map<string, Readiness>>(new Map());
   let loading = $state(false);
 
   $effect(() => {
@@ -24,7 +26,12 @@
     if (!native) return;
     loading = true;
     loadRange(range)
-      .then((r) => (data = r))
+      .then(async (r) => {
+        const { db } = await getDb();
+        const { days } = await loadReadiness(db, r.start, r.end);
+        scores = new Map(days.map((d) => [d.date, d]));
+        data = r;
+      })
       .catch((e) => (appState.dbError = errorMessage(e)))
       .finally(() => (loading = false));
   });
@@ -32,6 +39,13 @@
   const days = $derived(data?.days ?? []);
   const s = $derived(data ? slots(data.days, data.start, data.end) : null);
   const b = $derived(s?.buckets ?? []);
+
+  // Readiness per slot, split by whether a night was recorded (full score) or not (load and stress only).
+  const readyAll = $derived(per(b, (d) => scores.get(d.date)?.score));
+  const nightsIn = $derived(b.map((x) => x.items.filter((d) => scores.get(d.date)?.night).length));
+  const readyNight = $derived(readyAll.map((v, i) => (nightsIn[i]! > 0 ? v : null)));
+  const readyLoad = $derived(readyAll.map((v, i) => (nightsIn[i] === 0 ? v : null)));
+  const readyNights = $derived(days.filter((d) => scores.get(d.date)?.night).length);
 
   const hrvNight = $derived(per(b, (d) => d.hrv?.lastNightAvg));
   const hrvWeek = $derived(per(b, (d) => d.hrv?.weeklyAvg));
@@ -75,6 +89,37 @@
       <Stat label="Resting HR" value={r(rhrAvg)} unit="bpm" detail="average over {count(rhrDays.length, 'recorded night')}" />
       <Stat label="Full days worn" value={String(fullDays.length)} detail="12 h or more, out of {days.length} days" />
     </div>
+
+    <Card title="Readiness">
+      <TimeChart
+        dates={s.dates}
+        unit={s.unit}
+        height={200}
+        yDomain={[0, 100]}
+        yTicks={[0, 34, 67, 100]}
+        ariaLabel="Daily readiness score, with or without a recorded night"
+        layers={[
+          {
+            kind: "stack",
+            series: [
+              { label: "With a recorded night", color: COLORS.accent, values: readyNight },
+              { label: "Training load only", color: COLORS.faint, values: readyLoad },
+            ],
+          },
+        ]}
+        tooltip={(i) => {
+          const v = readyAll[i];
+          if (v == null) return [];
+          return [
+            { label: `score ${slotLabel}`.trim(), value: `${Math.round(v)} · ${bandOf(v).label}`, color: nightsIn[i] ? COLORS.accent : COLORS.faint, key: "rect" },
+            { label: "nights recorded", value: String(nightsIn[i]) },
+          ];
+        }}
+      />
+      <p class="mt-3 text-xs text-faint">
+        Ready from 67, moderate from 34. {count(readyNights, "day")} of {days.length} with a recorded night: the others rest on training load (and stress when worn all day).
+      </p>
+    </Card>
 
     <Card title="HRV">
       <TimeChart

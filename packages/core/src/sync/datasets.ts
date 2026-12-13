@@ -2,11 +2,11 @@
 // (verified in step 0) and how a response maps to table rows.
 
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
-import { bodyBattery, dailySummary, hrv, sleep, vo2max } from "../db/schema.ts";
+import { bodyBattery, dailySummary, heartRateDay, hrv, sleep, vo2max } from "../db/schema.ts";
 import type { GarminClient } from "../garmin/client.ts";
-import { parseBodyBattery, parseDailySummary, parseHrv, parseSleep, parseVo2max } from "./parse.ts";
+import { parseBodyBattery, parseDailySummary, parseHeartRateDay, parseHrv, parseSleep, parseVo2max } from "./parse.ts";
 
-export type DatasetId = "daily_summary" | "sleep" | "hrv" | "body_battery" | "vo2max";
+export type DatasetId = "daily_summary" | "sleep" | "hrv" | "body_battery" | "vo2max" | "heart_rate";
 
 type Item = { date: string; raw: unknown };
 type Row = { date: string } & Record<string, unknown>;
@@ -17,6 +17,8 @@ export type Dataset = {
   endpoint: string;
   /** Maximum number of days per call. */
   maxDays: number;
+  /** History calls per sync at most, for a dataset fetched day by day: the history comes over several syncs. */
+  historyCallsPerSync?: number;
   table: SQLiteTable & { date: any };
   /** Calls Garmin for [start, end] and splits the response into one item per day. */
   fetch(client: Pick<GarminClient, "get">, start: string, end: string): Promise<Item[]>;
@@ -93,5 +95,18 @@ export const DATASETS: Dataset[] = [
       return byDate(list(r.data), (x) => x?.generic?.calendarDate ?? x?.cycling?.calendarDate);
     },
     parse: (raw) => parseVo2max(raw as any),
+  },
+  {
+    id: "heart_rate",
+    label: "Heart rate",
+    endpoint: "/wellness-service/wellness/dailyHeartRate",
+    maxDays: 1,
+    historyCallsPerSync: 60,
+    table: heartRateDay,
+    async fetch(client, date) {
+      const r = await client.get(this.endpoint, { date });
+      return byDate([r.data], (x) => x?.calendarDate);
+    },
+    parse: (raw) => one(parseHeartRateDay(raw as any)),
   },
 ];

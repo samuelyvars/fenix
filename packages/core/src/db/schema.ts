@@ -142,6 +142,16 @@ export const bodyBattery = sqliteTable("body_battery", {
   updatedAt: text("updated_at").notNull().default(now),
 });
 
+/** Heart rate through the day, while the watch was worn: /wellness-service/wellness/dailyHeartRate. */
+export const heartRateDay = sqliteTable("heart_rate_day", {
+  date: text("date").primaryKey(),
+  minHr: integer("min_hr"),
+  maxHr: integer("max_hr"),
+  /** JSON array of [epoch ms, bpm] every 2 minutes, readings without a value removed. */
+  samples: text("samples").notNull(),
+  updatedAt: text("updated_at").notNull().default(now),
+});
+
 /** VO2 max estimates: /metrics-service/metrics/maxmet/daily. */
 export const vo2max = sqliteTable(
   "vo2max",

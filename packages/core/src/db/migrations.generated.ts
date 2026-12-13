@@ -57,5 +57,11 @@ export const MIGRATIONS: Migration[] = [
     "statements": [
       "ALTER TABLE `planned_session` ADD `done_at` text;"
     ]
+  },
+  {
+    "id": "0007_heart_rate",
+    "statements": [
+      "CREATE TABLE `heart_rate_day` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`min_hr` integer,\n\t`max_hr` integer,\n\t`samples` text NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);"
+    ]
   }
 ];

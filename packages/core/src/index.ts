@@ -33,4 +33,5 @@ export * from "./readiness/queries.ts";
 export * from "./plan/kinds.ts";
 export * from "./plan/queries.ts";
 export * from "./plan/match.ts";
+export * from "./plan/estimate.ts";
 export * from "./day/view.ts";

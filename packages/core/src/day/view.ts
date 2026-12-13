@@ -3,7 +3,7 @@
 
 import type { Db } from "../db/driver.ts";
 import { listActivities, type Activity } from "../activities/queries.ts";
-import { lastNight, loadHealthDays, type HealthDay, type Sleep } from "../health/days.ts";
+import { heartRateOn, lastNight, loadHealthDays, type HealthDay, type HeartRateDay, type Sleep } from "../health/days.ts";
 import { mean, type Maybe } from "../health/stats.ts";
 import type { LoadDay } from "../metrics/load.ts";
 import { strain, strainTarget } from "../metrics/strain.ts";
@@ -78,6 +78,8 @@ export type DayView = {
   /** Most recent recorded night, this one included. */
   lastNight: Sleep | null;
   recovery: Readiness;
+  /** Heart rate through the day, null if the watch was not worn. */
+  heartRate: HeartRateDay | null;
   load: LoadDay | undefined;
   /** Advice, today only. */
   advice: Advice[];
@@ -95,12 +97,13 @@ export type DayView = {
 
 export async function loadDay(db: Db, date: string, today: string): Promise<DayView> {
   const start = addDays(date, -COMPARE_DAYS);
-  const [health, ready, acts, night, planned] = await Promise.all([
+  const [health, ready, acts, night, planned, heartRate] = await Promise.all([
     loadHealthDays(db, start, date),
     loadReadiness(db, start, date),
     listActivities(db, start, date),
     lastNight(db, date),
     listPlanned(db, date, date),
+    heartRateOn(db, date),
   ]);
   const day = health.at(-1)!;
   const recovery = ready.days.at(-1)!;
@@ -124,6 +127,7 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
     sleep,
     lastNight: night,
     recovery,
+    heartRate,
     load,
     advice: date === today ? await adviceOf(db, date, recovery, load) : [],
     activities,

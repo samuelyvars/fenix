@@ -113,6 +113,20 @@ export const bodyBatteryItem = (date: string, levels: (number | null)[] = [40, 8
   };
 };
 
+/** Heart rate every 2 minutes while worn; null before the watch is put on. */
+export const heartRateDayItem = (date: string, bpm: (number | null)[] = [null, 72, 95, 140, 88]) => {
+  const t0 = Date.parse(`${date}T08:00:00Z`);
+  const values = bpm.filter((v): v is number => v !== null);
+  return {
+    calendarDate: date,
+    minHeartRate: values.length ? Math.min(...values) : null,
+    maxHeartRate: values.length ? Math.max(...values) : null,
+    restingHeartRate: 60,
+    heartRateValueDescriptors: [{ index: 0, key: "timestamp" }, { index: 1, key: "heartrate" }],
+    heartRateValues: bpm.map((v, i) => [t0 + i * 120_000, v]),
+  };
+};
+
 export const vo2maxItem = (date: string, value = 55.4) => ({
   generic: { calendarDate: date, vo2MaxPreciseValue: value, vo2MaxValue: Math.round(value), sport: "RUNNING", subSport: "GENERIC" },
   cycling: null,

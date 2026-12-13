@@ -24,6 +24,7 @@ import {
   markSession,
   matchPlan,
   nextGoalRace,
+  raceEstimates,
   records,
   saveGoalRace,
   totals,
@@ -130,7 +131,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
         trainingLoad: loadView(load),
         plannedToday: results.map((r) => resultView(r, readiness)),
         doneToday: unplanned.length ? unplanned.map(activitySummary) : null,
-        nextRace: race ? raceView(race, race.daysLeft) : null,
+        nextRace: race ? raceView(race, race.daysLeft, (await raceEstimates(db, [race], today)).get(race.id)) : null,
       });
     }),
   );
@@ -341,15 +342,18 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
     "list_goal_races",
     {
       title: "Goal races",
-      description: "The races being prepared (A: main goal, B: important, C: preparation), with the days left.",
+      description:
+        "The races being prepared (A: main goal, B: important, C: preparation), with the days left and an estimated finish time " +
+        "at today's form (from the best road efforts, VO2 max and, on trail, the runner's own trail factor).",
       inputSchema: { include_past: z.boolean().default(false) },
       annotations: READ,
     },
     safe(async ({ include_past }: { include_past: boolean }) => {
       const today = opts.today();
       const races = await listGoalRaces(db, include_past ? undefined : today);
+      const estimates = await raceEstimates(db, races.filter((r) => r.date >= today), today);
       const days = (d: string) => Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-      return races.map((r) => raceView(r, days(r.date)));
+      return races.map((r) => raceView(r, days(r.date), estimates.get(r.id)));
     }),
   );
 

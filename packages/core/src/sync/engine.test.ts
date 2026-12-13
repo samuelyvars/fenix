@@ -4,7 +4,7 @@ import { count } from "drizzle-orm";
 import { createDb, type Db } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
-import { activity, activityTrack, dailySummary, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
+import { activity, activityTrack, dailySummary, heartRateDay, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
 import { activityFitZip, activityListItem } from "../activities/fixtures.ts";
 import { loadActivityStats } from "../metrics/summary.ts";
 import { METRICS_VERSION } from "../metrics/store.ts";
@@ -19,7 +19,8 @@ const FIRST_DAY = "2025-01-10";
 
 /**
  * Fake Personal API: data every day from FIRST_DAY to today, a night with the watch
- * every 3rd day, a VO2 max estimate every 7th day. Rejects ranges longer than Garmin's limits.
+ * every 3rd day, a VO2 max estimate every 7th day, heart rate one day per call.
+ * Rejects ranges longer than Garmin's limits.
  */
 function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?: [number, string, string][] } = {}) {
   const firstDay = opts.firstDay ?? FIRST_DAY;
@@ -38,6 +39,7 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
   const night = (d: string) => daysBetween(firstDay, d) % 3 === 0;
   const range = (path: string, params?: Record<string, unknown>) => {
     if (params?.startDate) return [String(params.startDate), String(params.endDate)];
+    if (params?.date) return [String(params.date), String(params.date)];
     const parts = path.split("/");
     return [parts.at(-2)!, parts.at(-1)!];
   };
@@ -51,7 +53,9 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
       return activityFitZip(activities.find((a) => a[0] === id)![1]);
     },
     async get<T>(path: string, params?: Record<string, string | number | boolean | undefined>) {
-      calls.push(params?.startDate ? `${path}?${params.startDate}..${params.endDate}` : params?.limit ? `${path}?${params.start}+${params.limit}` : path);
+      calls.push(
+        params?.startDate ? `${path}?${params.startDate}..${params.endDate}` : params?.limit ? `${path}?${params.start}+${params.limit}` : params?.date ? `${path}?${params.date}` : path,
+      );
       if (calls.length === opts.failOnCall) throw new GarminHttpError(504, path, "");
       const ok = (data: unknown, status = 200) => ({ status, contentType: "application/json", data: data as T });
       if (path.includes("activitylist-service")) {
@@ -70,6 +74,7 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
         return items.length ? ok({ hrvSummaries: items }) : ok(null, 204);
       }
       if (path.includes("bodyBattery")) return limit(path, s, e, 32), ok(days(s, e).map((d) => f.bodyBatteryItem(d)));
+      if (path.includes("dailyHeartRate")) return ok(days(s, e).length ? f.heartRateDayItem(s) : { calendarDate: s, heartRateValues: null });
       if (path.includes("maxmet")) return ok(days(s, e).filter((d) => daysBetween(firstDay, d) % 7 === 0).map((d) => f.vo2maxItem(d)));
       throw new Error(`unexpected call ${path}`);
     },
@@ -99,6 +104,7 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
   assert.equal(await rows(db, sleep), Math.ceil(totalDays / 3));
   assert.equal(await rows(db, hrv), Math.ceil(totalDays / 3));
   assert.equal(await rows(db, vo2max), Math.ceil(totalDays / 7));
+  assert.equal(await rows(db, heartRateDay), 60); // one day per call: 60 days per sync
   assert.equal((await getSetting(db, "heartRateProfile"))?.maxHr, 200);
 
   // Daily summaries: 2 years with data, then 2 empty years. Others stop at the first day.
@@ -113,8 +119,9 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
     assert.ok(!c.includes("2024-"), c);
 
   const states = await db.select().from(syncState);
-  assert.equal(states.length, 6); // 5 health datasets + activities
-  for (const s of states.filter((s) => s.dataset !== "activities")) {
+  assert.equal(states.length, 7); // 6 health datasets + activities
+  assert.equal(states.find((s) => s.dataset === "heart_rate")?.backfilledFrom, addDays(TODAY, -59));
+  for (const s of states.filter((s) => s.dataset !== "activities" && s.dataset !== "heart_rate")) {
     assert.equal(s.status, "idle");
     assert.equal(s.syncedThrough, TODAY);
     assert.ok(s.backfilledFrom! <= FIRST_DAY, `${s.dataset} backfilled from ${s.backfilledFrom}`);
@@ -154,11 +161,23 @@ test("next sync only fetches the last days again", async () => {
   await runSync({ db, client, today: TODAY });
   // One request per health dataset (zones are less than a week old), from 2026-12-08 to 2026-12-11,
   // and one short activity page: every activity is known, none is recent, no file to fetch.
-  const health = calls.filter((c) => !c.includes("activit"));
+  const health = calls.filter((c) => !c.includes("activit") && !c.includes("dailyHeartRate"));
   assert.equal(health.length, 5);
   assert.ok(health.every((c) => c.includes("2026-12-08") && c.includes(TODAY)), health.join("\n"));
   assert.deepEqual(calls.filter((c) => c.includes("activit")), ["/activitylist-service/activities/search/activities?0+20"]);
   assert.equal(await rows(db, dailySummary), daysBetween(FIRST_DAY, TODAY) + 1);
+});
+
+test("heart rate: the last days again, and 60 more days of history per sync", async () => {
+  const db = await freshDb();
+  await runSync({ db, client: fakeGarmin().client, today: "2026-12-10" });
+  const { client, calls } = fakeGarmin();
+  await runSync({ db, client, today: TODAY });
+  const hr = calls.filter((c) => c.includes("dailyHeartRate")).map((c) => c.split("?")[1]);
+  assert.deepEqual(hr.slice(0, 4), ["2026-12-08", "2026-12-09", "2026-12-10", TODAY]);
+  assert.equal(hr.length, 4 + 60);
+  assert.equal(hr.at(-1), addDays("2026-12-10", -119));
+  assert.equal(await rows(db, heartRateDay), 121);
 });
 
 test("a day Garmin no longer returns is removed on the next sync", async () => {
@@ -196,7 +215,7 @@ test("an account without any data does not loop", async () => {
   const { client, calls } = fakeGarmin({ firstDay: "2099-01-01", activities: [] });
   const r = await runSync({ db, client, today: TODAY });
   assert.equal(r.historyStart, TODAY);
-  assert.ok(calls.length <= 9, calls.join("\n"));
+  assert.ok(calls.length <= 10, calls.join("\n"));
 });
 
 test("a new activity is picked up: one list page and its file, nothing else", async () => {

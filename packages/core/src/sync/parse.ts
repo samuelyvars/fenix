@@ -3,12 +3,13 @@
 //
 // Garmin uses negative values (-1, -2) and null for "no reading": they all become null.
 
-import type { bodyBattery, dailySummary, hrv, sleep, vo2max } from "../db/schema.ts";
+import type { bodyBattery, dailySummary, heartRateDay, hrv, sleep, vo2max } from "../db/schema.ts";
 
 export type DailySummaryRow = typeof dailySummary.$inferInsert;
 export type SleepRow = typeof sleep.$inferInsert;
 export type HrvRow = typeof hrv.$inferInsert;
 export type BodyBatteryRow = typeof bodyBattery.$inferInsert;
+export type HeartRateDayRow = typeof heartRateDay.$inferInsert;
 export type Vo2maxRow = typeof vo2max.$inferInsert;
 
 // Garmin payloads are loosely typed: we read them defensively.
@@ -135,6 +136,18 @@ export function parseBodyBattery(b: Json): BodyBatteryRow | null {
     .map((v) => [v?.[ti], v?.[li]])
     .filter(([t, l]) => typeof t === "number" && num(l) !== null) as [number, number][];
   return samples.length ? { date, samples: JSON.stringify(samples) } : null;
+}
+
+export function parseHeartRateDay(b: Json): HeartRateDayRow | null {
+  const date = str(b?.calendarDate);
+  if (!date || !Array.isArray(b.heartRateValues)) return null;
+  const keys: Json[] = b.heartRateValueDescriptors ?? [];
+  const idx = (key: string, fallback: number) => keys.find((k) => k.key === key)?.index ?? fallback;
+  const [ti, hi] = [idx("timestamp", 0), idx("heartrate", 1)];
+  const samples = (b.heartRateValues as unknown[][])
+    .map((v) => [v?.[ti], v?.[hi]])
+    .filter(([t, hr]) => typeof t === "number" && (num(hr) ?? 0) > 0) as [number, number][];
+  return samples.length ? { date, minHr: num(b.minHeartRate), maxHr: num(b.maxHeartRate), samples: JSON.stringify(samples) } : null;
 }
 
 /** One item can hold a running ("generic") and a cycling estimate. */

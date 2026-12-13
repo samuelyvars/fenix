@@ -7,7 +7,7 @@
 
 import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
-import { bodyBattery, dailySummary, hrv, sleep } from "../db/schema.ts";
+import { bodyBattery, dailySummary, heartRateDay, hrv, sleep } from "../db/schema.ts";
 import { addDays } from "../sync/dates.ts";
 
 export type DailySummary = typeof dailySummary.$inferSelect;
@@ -83,6 +83,32 @@ export type BodyBatteryDay = { date: string; /** [epoch ms, level 0-100], oldest
 export async function listBodyBattery(db: Db, start: string, end: string): Promise<BodyBatteryDay[]> {
   const rows = await db.select().from(bodyBattery).where(and(gte(bodyBattery.date, start), lte(bodyBattery.date, end))).orderBy(asc(bodyBattery.date));
   return rows.map((r) => ({ date: r.date, samples: (JSON.parse(r.samples) as [number, number][]).sort((a, b) => a[0] - b[0]) }));
+}
+
+/** Two heart rate readings further apart than this: the watch was off in between. */
+export const HR_GAP_MS = 10 * 60_000;
+
+export type HeartRateDay = {
+  date: string;
+  minHr: number | null;
+  maxHr: number | null;
+  /** [epoch ms, bpm] every 2 minutes while the watch was worn, oldest first. */
+  samples: [number, number][];
+  /** Time worn, s: the gaps between readings, up to HR_GAP_MS. */
+  wornS: number;
+};
+
+/** Heart rate through one day, null if the watch was not worn. */
+export async function heartRateOn(db: Db, date: string): Promise<HeartRateDay | null> {
+  const r = (await db.select().from(heartRateDay).where(eq(heartRateDay.date, date)))[0];
+  if (!r) return null;
+  const samples = (JSON.parse(r.samples) as [number, number][]).sort((a, b) => a[0] - b[0]);
+  let wornMs = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const gap = samples[i]![0] - samples[i - 1]![0];
+    if (gap <= HR_GAP_MS) wornMs += gap;
+  }
+  return { date: r.date, minHr: r.minHr, maxHr: r.maxHr, samples, wornS: wornMs / 1000 };
 }
 
 /** First day with data (history start), or null if the database is empty. */

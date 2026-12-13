@@ -4,6 +4,7 @@ import * as f from "./fixtures.ts";
 import {
   parseBodyBattery,
   parseDailySummary,
+  parseHeartRateDay,
   parseHeartRateZones,
   parseHrv,
   parseSleep,
@@ -62,6 +63,15 @@ test("Body Battery: readings without a level are dropped", () => {
   const samples = JSON.parse(r.samples) as [number, number][];
   assert.deepEqual(samples.map((s) => s[1]), [40, 60]);
   assert.equal(parseBodyBattery(f.bodyBatteryItem("2026-03-02", [null, null])), null);
+});
+
+test("heart rate through the day: readings without a value removed", () => {
+  const r = parseHeartRateDay(f.heartRateDayItem("2026-03-02"))!;
+  assert.equal(r.date, "2026-03-02");
+  assert.deepEqual([r.minHr, r.maxHr], [72, 140]);
+  assert.deepEqual((JSON.parse(r.samples) as [number, number][]).map((s) => s[1]), [72, 95, 140, 88]);
+  assert.equal(parseHeartRateDay(f.heartRateDayItem("2026-03-02", [null, null])), null);
+  assert.equal(parseHeartRateDay({ calendarDate: "2026-03-02", heartRateValues: null }), null);
 });
 
 test("VO2 max: precise value, sport", () => {

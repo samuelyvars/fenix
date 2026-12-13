@@ -8,13 +8,14 @@ Notes on the Garmin API are in [step-0-api-exploration.md](step-0-api-exploratio
 
 ## Health sync
 
-`packages/core/src/sync/` imports daily summaries, sleep, HRV, Body Battery, VO2 max and the heart rate profile.
+`packages/core/src/sync/` imports daily summaries, sleep, HRV, Body Battery, VO2 max, heart rate through the day and the heart rate profile.
 
 - **First run:** imports the whole history, about 80 requests in under 2 minutes.
   - Daily summaries go back year by year until two empty years; that sets where the history starts.
   - The other datasets go back to that date, in chunks that respect Garmin's range limits.
   - The import saves its position after each chunk, so it resumes where it stopped.
-- **Then:** on launch and every 30 minutes (window closed or not), only the last 3 days, about 5 requests.
+  - Heart rate through the day comes one day per request: its history arrives 60 days per sync, over a few hours.
+- **Then:** on launch and every 30 minutes (window closed or not), only the last 3 days, about 9 requests.
   Sleep and HRV are finalised after waking up, and Garmin can correct a day afterwards.
 - One row per day (or night) that has data; a missing day has no row, never zeros.
   Each raw response is kept in `raw_payload`, one per endpoint and day.
@@ -66,6 +67,7 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
 
 - **Bands:** ready from 67, moderate from 34, low below.
 - **Without a recorded night** the score rests on training load (and stress): it is marked partial.
+- **Heart rate through the day:** every 2 minutes while the watch was worn, activities shaded behind, below the score. Shown only on days with readings.
 - **Advice:** the type of session for the day, a bedtime from the usual wake-up time (median of the last 30 recorded nights) and Garmin's sleep need (+30 min after a low score or heavy load), stress, and a reminder to wear the watch at night.
 
 ## Metrics
@@ -84,6 +86,16 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
 | Pace in zone 2 | Grade-adjusted pace while heart rate is in Garmin's zone 2, from 10 minutes there |
 
 Track metrics are stored in `activity_metrics` and computed again when `METRICS_VERSION` or the heart rate zones change.
+
+### Race estimates
+
+A finish time for each goal race at today's form, on Plan, Home and in the MCP server (`packages/core/src/plan/estimate.ts`).
+
+1. **Effort-km:** the race's km + climbing / 100 (ITRA's rule: 100 m up costs about 1 km).
+2. **Road form:** the fastest road best effort of 5 km or more in the last 6 months, carried to those effort-km with Riegel's formula (time ∝ distance^1.06), then adjusted by how VO2 max moved since that effort.
+3. **Trail:** road form × the runner's trail factor: how much slower their trail runs of 2 h or more were than their road form at the time, median of the last year (1.15 without such a run).
+
+Checked against real races: within about 5 %. No estimate without a road best effort in the last 6 months.
 
 ### Activity page
 

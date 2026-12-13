@@ -1,9 +1,9 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import {
-    addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate,
+    addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate, raceEstimates,
     DONE_RATIO, totals, weekStart,
-    type ActivityStats, type GoalRace, type PlannedSession, type Totals,
+    type ActivityStats, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -16,6 +16,7 @@
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { errorMessage, formatDuration, formatInt, formatKm, formatShortDay } from "$lib/format";
+  import { estimateBasis, estimateLabel } from "$lib/race";
 
   const native = isTauri();
   const today = localToday();
@@ -26,14 +27,18 @@
   let acts = $state<ActivityStats[]>([]);
   let planned = $state<PlannedSession[]>([]);
   let races = $state<GoalRace[]>([]);
+  let estimates = $state<Map<number, RaceEstimate>>(new Map());
   const loaded = $state({ activities: false, plan: false });
 
   $effect(() => {
     void syncStatus.version;
     if (!native) return;
     getDb()
-      .then(({ db }) => Promise.all([loadActivityStats(db), listGoalRaces(db, today)]))
-      .then(([a, r]) => ((acts = a), (races = r), (loaded.activities = true)))
+      .then(async ({ db }) => {
+        const [a, r] = await Promise.all([loadActivityStats(db), listGoalRaces(db, today)]);
+        return [a, r, await raceEstimates(db, r, today)] as const;
+      })
+      .then(([a, r, e]) => ((acts = a), (races = r), (estimates = e), (loaded.activities = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -194,12 +199,16 @@
           <Card title="Goal races">
             <ul class="flex flex-col gap-3">
               {#each races as r (r.id)}
-                <li class="flex items-baseline justify-between gap-3 text-sm">
+                {@const e = estimates.get(r.id)}
+                <li class="flex justify-between gap-3">
                   <span class="min-w-0">
-                    <span class="font-medium">{r.name}</span>
-                    <span class="ml-1.5 text-xs text-faint">{r.priority} · {formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
+                    <span class="block text-sm font-medium">{r.name}</span>
+                    <span class="block text-xs text-faint">{formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
                   </span>
-                  <span class="figures shrink-0 text-xs text-muted">{daysBetween(today, r.date)} d</span>
+                  <span class="shrink-0 text-right">
+                    {#if e}<span class="figures block text-sm" title={estimateBasis(e)}>≈ {estimateLabel(e)}</span>{/if}
+                    <span class="figures block text-xs text-muted">{daysBetween(today, r.date)} d</span>
+                  </span>
                 </li>
               {/each}
             </ul>

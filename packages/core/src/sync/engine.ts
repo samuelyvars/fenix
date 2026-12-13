@@ -5,6 +5,7 @@
 //    waking up and Garmin can correct a day afterwards, so the last 3 days are always fetched again.
 // 2. History: backwards from `backfilledFrom`, one chunk at a time (maximum range of the endpoint).
 //    `backfilledFrom` is saved after each chunk: an interrupted import resumes where it stopped.
+//    Heart rate comes one day per call: its history is spread over several syncs (60 days each).
 //    Daily summaries go first and find where the history starts (two empty years in a row);
 //    the other datasets then stop at that date (`historyStart` setting).
 //
@@ -96,7 +97,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
   const today = opts.today ?? localToday();
   const result: SyncResult = {
     requests: 0,
-    rows: { daily_summary: 0, sleep: 0, hrv: 0, body_battery: 0, vo2max: 0, activities: 0 },
+    rows: { daily_summary: 0, sleep: 0, hrv: 0, body_battery: 0, vo2max: 0, heart_rate: 0, activities: 0 },
     historyStart: await getSetting(db, "historyStart"),
   };
   const progress = (p: Omit<SyncProgress, "requests">) => opts.onProgress?.({ ...p, requests: result.requests });
@@ -148,7 +149,8 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
         backfilledFrom !== null && result.historyStart !== null && backfilledFrom <= result.historyStart;
       if (isDaily || floor) {
         let emptyInARow = 0;
-        while (!historyDone()) {
+        let calls = 0;
+        while (!historyDone() && calls++ < (ds.historyCallsPerSync ?? Infinity)) {
           const end = backfilledFrom ? addDays(backfilledFrom, -1) : today;
           if (floor && end < floor) break;
           const start = floor ? maxDate(addDays(end, -(ds.maxDays - 1)), floor) : addDays(end, -(ds.maxDays - 1));

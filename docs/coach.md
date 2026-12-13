@@ -18,7 +18,7 @@ planned sessions and goal races. Health and activity data only come from Garmin,
 | `get_health` | Day by day: readiness, sleep, HRV, resting HR, stress, Body Battery |
 | `list_activities`, `get_activity` | Activities; one in detail (zones, laps, best efforts, drift, climbing) |
 | `get_week` | Planned vs done for a week |
-| `list_goal_races` | Goal races and days left |
+| `list_goal_races` | Goal races, days left and an estimated finish at today's form |
 | `plan_sessions`, `update_session`, `delete_sessions` | Write planned sessions (shown on Home and Plan) |
 | `save_goal_race`, `delete_goal_race` | Write goal races |
 

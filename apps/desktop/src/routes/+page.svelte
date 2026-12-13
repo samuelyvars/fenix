@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { adaptation, bandOf, isRun, nextGoalRace, STRAIN_MAX, strain, type Activity, type GoalRace } from "@fenix/core";
+  import { adaptation, bandOf, isRun, localToday, nextGoalRace, raceEstimates, STRAIN_MAX, strain, type Activity, type GoalRace, type RaceEstimate } from "@fenix/core";
   import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
   import Card from "$lib/components/Card.svelte";
   import DoneToggle from "$lib/components/DoneToggle.svelte";
@@ -17,18 +17,22 @@
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { errorMessage, formatClock, formatDuration, formatInt, formatKm, formatShortDay } from "$lib/format";
+  import { estimateBasis, estimateLabel } from "$lib/race";
 
   const native = isTauri();
   const day = watchDay();
   const v = $derived(day.view);
 
-  let race = $state<(GoalRace & { daysLeft: number }) | null>(null);
+  let race = $state<(GoalRace & { daysLeft: number; estimate: RaceEstimate | undefined }) | null>(null);
   $effect(() => {
     void syncStatus.version;
     const date = viewedDate();
     if (!native) return;
     getDb()
-      .then(({ db }) => nextGoalRace(db, date))
+      .then(async ({ db }) => {
+        const r = await nextGoalRace(db, date);
+        return r && { ...r, estimate: (await raceEstimates(db, [r], localToday())).get(r.id) };
+      })
       .then((r) => (race = r))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
@@ -160,6 +164,9 @@
           <p class="mt-0.5 text-sm text-muted">
             {[race.distanceM && `${formatKm(race.distanceM, race.distanceM % 1000 ? 1 : 0)} km`, race.elevationGainM && `${formatInt(race.elevationGainM)} m up`, formatShortDay(race.date)].filter(Boolean).join(" · ")}
           </p>
+          {#if race.estimate}
+            <p class="mt-0.5 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures text-ink">{estimateLabel(race.estimate)}</span></p>
+          {/if}
           <p class="mt-auto pt-5"><span class="figures text-[54px] leading-none">{race.daysLeft}</span> <span class="text-sm text-muted">{race.daysLeft === 1 ? "day" : "days"} left</span></p>
         {:else}
           <p class="text-sm text-muted">No goal race yet. Ask the Coach in Claude Desktop to add one.</p>

@@ -33,12 +33,12 @@
 ## Features
 
 - 🌙 **Sleep**: hours against your need, stages, regularity and when to go to bed tonight
-- 💚 **Recovery**: a score from 0 to 100, from HRV, sleep, training load, resting heart rate and stress
+- 💚 **Recovery**: a score from 0 to 100, from HRV, sleep, training load, resting heart rate and stress, plus your heart rate through the day
 - ⚡ **Strain**: the day's effort from 0 to 21, with a target that follows your recovery
 - 🏃 **Activities**: map, satellite view, heart rate zones, charts, laps and best efforts
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
-- 📅 **Plan**: sessions planned against done, a tick for the gym, and a countdown to the next race
+- 📅 **Plan**: sessions planned against done, a tick for the gym, and an estimated finish time for each goal race
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
 - 🔒 **Private**: everything stays in a local database on your Mac

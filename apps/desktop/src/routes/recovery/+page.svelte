@@ -12,6 +12,7 @@
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import BodyBatteryDayChart from "$lib/charts/BodyBatteryDay.svelte";
+  import HeartRateDayChart from "$lib/charts/HeartRateDay.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS } from "$lib/charts/palette";
   import { bandColor, watchDay } from "$lib/day.svelte";
@@ -145,6 +146,13 @@
     </Card>
   </section>
   <Tip items={tips} />
+  {#if v.heartRate}
+    {@const hr = v.heartRate}
+    <Card title="Heart rate" aside="{hr.minHr ?? '–'} to {hr.maxHr ?? '–'} bpm · watch worn {formatDuration(hr.wornS)}" class="mt-4">
+      <HeartRateDayChart day={hr} activities={v.activities} restingHr={v.health.restingHr} />
+      <p class="mt-3 text-xs text-faint">Every 2 minutes while the watch was worn, nothing while it was off{v.activities.length ? ". Activities are shaded in blue" : ""}.</p>
+    </Card>
+  {/if}
 {/if}
 
 <!-- After the day, so the page does not jump while it loads. -->

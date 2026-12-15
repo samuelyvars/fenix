@@ -11,8 +11,7 @@ import { intensity } from "../metrics/summary.ts";
 import { matchPlan, type SessionResult } from "../plan/match.ts";
 import { listPlanned } from "../plan/queries.ts";
 import { messagesOn, type DayMessages } from "../insights/messages.ts";
-import type { Advice } from "../readiness/advice.ts";
-import { adviceOf, loadReadiness } from "../readiness/queries.ts";
+import { loadReadiness } from "../readiness/queries.ts";
 import { DEFAULT_NEED_MIN, type Readiness } from "../readiness/score.ts";
 import { addDays } from "../sync/dates.ts";
 
@@ -82,8 +81,6 @@ export type DayView = {
   /** Heart rate through the day, null if the watch was not worn. */
   heartRate: HeartRateDay | null;
   load: LoadDay | undefined;
-  /** Advice from the fixed rules, today only. */
-  advice: Advice[];
   /** Messages Claude wrote about the day, when it did (insights/). */
   messages: DayMessages;
   activities: Activity[];
@@ -138,7 +135,6 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
     recovery,
     heartRate,
     load,
-    advice: date === today ? await adviceOf(db, date, recovery, load) : [],
     messages,
     activities,
     plan: matchPlan(planned, activities, today).results,

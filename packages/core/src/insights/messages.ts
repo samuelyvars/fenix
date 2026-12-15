@@ -1,8 +1,8 @@
-// Messages Claude writes across the app, in place of the fixed rules: the day (training, tonight's
+// Messages Claude writes across the app, its only advice: the day (training, tonight's
 // sleep, the last nights, recovery, strain, training load), the week against its plan, advice on the
 // sessions ahead, a debrief of each new activity, and an alert when something needs attention.
-// The app runs Claude Code (`claude -p`) with the facts (facts.ts) and this prompt; the rules stay as
-// the fallback where no message is there.
+// The app runs Claude Code (`claude -p`) with the facts (facts.ts) and this prompt; where no message
+// was written, nothing shows.
 //
 // Stored in the table `insight` by date and place: the day's places on the day, "week" on its Monday,
 // "session:<id>" on the session's date, "activity:<id>" on the activity's date.
@@ -61,7 +61,7 @@ How to write:
 - Each text: one or two sentences, at most ${TEXT_MAX} characters, except debriefs. Each title: two to five words that already say the point (not "Training" or "Sleep").
 - Each message says something of its own: do not repeat across them.
 - Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists.
-- appRules is what the app's fixed rules say: agree, refine or contradict them when the facts call for it.
+- appRules is what simple fixed rules would say (the runner does not see them): agree, refine or contradict them when the facts call for it.
 - previousMessages are what you wrote the last days: follow on from them when it helps, never repeat them.
 - aboutRunner is what the runner wrote about themself: take it into account.
 - No medical diagnosis. If signs suggest illness, suggest easing off and watching how it evolves.`;

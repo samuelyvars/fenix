@@ -15,15 +15,3 @@ export function strainTarget(recovery: number | null): [low: number, high: numbe
   if (recovery == null) return null;
   return { high: [14, 18], medium: [8, 14], low: [0, 8] }[bandOf(recovery).key] as [number, number];
 }
-
-/** Where today's strain stands against its target, in plain words. */
-export function strainAdvice(value: number, recovery: number | null): { title: string; text: string } | null {
-  const target = strainTarget(recovery);
-  if (!target) return null;
-  const [lo, hi] = target;
-  const aim = lo === 0 ? `stay under ${hi}` : `aim for ${lo} to ${hi}`;
-  const text = `At ${recovery} % recovery, ${aim} today.`;
-  if (value > hi) return { title: "Above your target", text: `${text} You are past it: the rest of the day is for recovery.` };
-  if (value >= lo) return { title: lo === 0 ? "Within your limit" : "Target reached", text: `${text} Nothing more is needed.` };
-  return { title: `${(lo - value).toFixed(1)} below your target`, text };
-}

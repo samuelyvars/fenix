@@ -1,4 +1,4 @@
-<!-- Training load this morning: form and what it means (by Claude when it wrote it), fitness, fatigue, load ratio, and VO2 max. -->
+<!-- Training load this morning: form and what it means (by Claude, when it wrote about it), fitness, fatigue, load ratio, and VO2 max. -->
 <script lang="ts">
   import { formVerdict, ratioVerdict, type LoadDay, type Message } from "@fenix/core";
   import Card from "../Card.svelte";
@@ -22,8 +22,6 @@
       <p class="mt-2 text-xs leading-relaxed text-muted">
         <span class="mr-1 inline-block align-[-1px]" title="Written by Claude from your data"><ClaudeMark size={11} /></span>{message.text}
       </p>
-    {:else}
-      <p class="mt-2 text-xs leading-relaxed text-muted">Form this morning. {verdict.text}</p>
     {/if}
     <dl class="mt-auto grid grid-cols-2 gap-x-4 gap-y-3 pt-5 text-sm">
       <div><dt class="text-[11px] text-faint">Fitness</dt><dd class="figures text-lg">{Math.round(load.fitness)}</dd></div>

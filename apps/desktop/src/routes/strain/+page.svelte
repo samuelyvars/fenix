@@ -3,7 +3,7 @@
   import {
     addDays, BEST_EFFORT_DISTANCES, BEST_EFFORT_LABELS, bucketDays, bucketUnit, efficiency, formVerdict, intensity,
     isSteady, loadActivityStats, loadSeries, localToday, maxDate, mean, paceSecPerKm, ratioVerdict, records, totals,
-    vo2maxHistory, weeks, STRAIN_MAX, strain, strainAdvice, type ActivityStats, type Verdict,
+    vo2maxHistory, weeks, STRAIN_MAX, strain, type ActivityStats, type Verdict,
   } from "@fenix/core";
   import { Flame, Footprints, HeartPulse, Mountain, Zap } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -124,7 +124,6 @@
   const day = watchDay();
   const v = $derived(day.view);
   const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, "0")}`;
-  const tip = $derived(v?.messages.strain ? { ...v.messages.strain, ai: true } : v && v.date === today ? strainAdvice(v.effort.strain, v.recovery.score) : null);
 </script>
 
 <PageHeader title="Strain" daily />
@@ -152,7 +151,7 @@
       <TrendKey neutral />
     </Card>
   </section>
-  <Tip items={tip ? [tip] : []} />
+  <Tip items={[v?.messages.strain]} />
 {/if}
 
 <!-- After the day, so the page does not jump while it loads. -->

@@ -100,22 +100,6 @@
   const day = watchDay();
   const v = $derived(day.view);
   const factor = (key: FactorKey) => v!.recovery.factors.find((f) => f.key === key)!;
-  const bandText = {
-    high: "Recovered: your body can take a hard session.",
-    medium: "Partly recovered: train, but not at full intensity.",
-    low: "Not recovered: today is for rest or very easy effort.",
-  } as const;
-  const tips = $derived.by(() => {
-    if (!v) return [];
-    if (v.messages.recovery) return [{ ...v.messages.recovery, ai: true }];
-    const watch = v.advice.find((a) => a.key === "watch");
-    const stressTip = v.advice.find((a) => a.key === "stress");
-    const training = v.advice.find((a) => a.key === "training");
-    return [
-      v.recovery.band && training && { title: bandText[v.recovery.band.key], text: training.text },
-      watch ? { title: "Partial score: no night recorded", text: watch.text } : stressTip && { title: "Stress was high", text: stressTip.text },
-    ].filter((t) => !!t);
-  });
 
   const tableDays = $derived(
     [...days].reverse().filter((d) => d.hrv?.lastNightAvg != null || d.restingHr != null || d.fullDay),
@@ -146,7 +130,7 @@
       <TrendKey />
     </Card>
   </section>
-  <Tip items={tips} />
+  <Tip items={[v?.messages.recovery]} />
   {#if v.heartRate}
     {@const hr = v.heartRate}
     <Card title="Heart rate" aside="{hr.minHr ?? '–'} to {hr.maxHr ?? '–'} bpm · watch worn {formatDuration(hr.wornS)}" class="mt-4">

@@ -4,7 +4,7 @@ import { createDb } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
 import { activity, dailySummary, hrv, sleep } from "../db/schema.ts";
-import { strain, strainAdvice, strainTarget } from "../metrics/strain.ts";
+import { strain, strainTarget } from "../metrics/strain.ts";
 import { addDays } from "../sync/dates.ts";
 import { loadDay, trend } from "./view.ts";
 
@@ -21,10 +21,6 @@ test("strain target follows recovery", () => {
   assert.deepEqual(strainTarget(80), [14, 18]);
   assert.deepEqual(strainTarget(20), [0, 8]);
   assert.equal(strainTarget(null), null);
-  assert.equal(strainAdvice(10, 80)!.title, "4.0 below your target");
-  assert.equal(strainAdvice(15, 80)!.title, "Target reached");
-  assert.equal(strainAdvice(0, 20)!.title, "Within your limit");
-  assert.equal(strainAdvice(12, 20)!.title, "Above your target");
 });
 
 test("a trend needs enough readings and knows which way is better", () => {
@@ -63,15 +59,13 @@ test("a day gathers recovery, sleep, strain and comparisons", async () => {
   assert.equal(d.trends.load, null, "one earlier session is not enough to compare");
   assert.equal(d.week.length, 7);
   assert.deepEqual([d.week[4]!.strain, d.week[5]!.strain, d.week[6]!.strain], [strain(100), 0, 13.3]);
-  assert.ok(d.advice.length > 0);
 });
 
-test("a past day ignores what came later and gives no advice", async () => {
+test("a past day ignores what came later", async () => {
   const d = await loadDay(await fixture(), addDays(TODAY, -1), TODAY);
   assert.equal(d.activities.length, 0);
   assert.equal(d.effort.strain, 0);
   assert.equal(d.recovery.date, addDays(TODAY, -1));
-  assert.deepEqual(d.advice, []);
 });
 
 test("a day without a night keeps the last recorded one", async () => {

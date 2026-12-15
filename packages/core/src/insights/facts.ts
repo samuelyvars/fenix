@@ -10,6 +10,8 @@ import { strain } from "../metrics/strain.ts";
 import { raceEstimates } from "../plan/estimate.ts";
 import { KIND_INFO } from "../plan/kinds.ts";
 import { listPlanned, nextGoalRace } from "../plan/queries.ts";
+import type { Advice } from "../readiness/advice.ts";
+import { adviceOf } from "../readiness/queries.ts";
 import { addDays } from "../sync/dates.ts";
 import { loadDay, type DayView, type Trend } from "../day/view.ts";
 import { and, asc, desc, gte, lt, lte, notLike } from "drizzle-orm";
@@ -144,7 +146,8 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
     weekFacts(db, date),
     debriefFacts(db, date),
   ]);
-  const estimate = race && (await raceEstimates(db, [race], date)).get(race.id);
+  const [estimates, rules] = await Promise.all([race ? raceEstimates(db, [race], date) : null, adviceOf(db, date, v.recovery, v.load)]);
+  const estimate = race && estimates?.get(race.id);
   return describeDay(v, {
     aboutRunner,
     recent,
@@ -154,11 +157,14 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
     previous,
     week,
     toDebrief,
+    rules,
   });
 }
 
 type Extras = {
   aboutRunner: string;
+  /** What the fixed rules would say: a baseline Claude agrees with or refines. */
+  rules: Advice[];
   recent: Activity[];
   nights: Sleep[];
   ahead: { id: number; date: string; title: string; kind: keyof typeof KIND_INFO; distanceM: number | null; durationS: number | null; target: string | null }[];
@@ -258,7 +264,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
       ascentM: x.race.elevationGainM,
       estimatedFinish: x.race.estimatedFinish,
     },
-    appRules: v.advice.map((a) => ({ topic: a.key, text: a.text })),
+    appRules: x.rules.map((a) => ({ topic: a.key, text: a.text })),
     week: x.week,
     toDebrief: x.toDebrief,
     previousMessages: x.previous.map(({ date, place, title, text }) => ({ date, place, title, text })),

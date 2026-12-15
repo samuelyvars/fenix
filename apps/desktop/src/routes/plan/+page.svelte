@@ -127,7 +127,7 @@
       {/each}
     </div>
 
-    <Tip items={notes.week ? [{ ...notes.week, ai: true }] : []} />
+    <Tip items={[notes.week]} />
 
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
       <Card title="Day by day">
@@ -138,7 +138,7 @@
               <div class="flex flex-col gap-1.5">
                 {#each d.sessions as r (r.session.id)}
                   {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
-                  <SessionRow result={r} adaptation={advice} byClaude={!!advice} />
+                  <SessionRow result={r} {advice} />
                 {/each}
                 {#each d.acts as a (a.id)}
                   <a href="/activities/{a.id}" class="group grid grid-cols-[1fr_auto] items-baseline gap-4 text-sm">

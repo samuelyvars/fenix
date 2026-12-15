@@ -89,12 +89,6 @@
       : [],
   );
   const longest = $derived(Math.max(1, ...stages.map((x) => x.s ?? 0)));
-  const tips = $derived.by(() => {
-    if (!v) return [];
-    const { sleep, tonight } = v.messages;
-    if (sleep && tonight) return [{ ...sleep, ai: true }, { ...tonight, ai: true }];
-    return v.advice.filter((a) => a.key === "sleep" || a.key === "watch").map((a) => ({ title: a.key === "sleep" ? "Tonight" : "Wear the watch to bed", text: a.text }));
-  });
 
   const slotWord = $derived(s?.unit === "week" ? "Weekly average" : "Night");
 </script>
@@ -153,7 +147,7 @@
       </div>
     </Card>
   {/if}
-  <Tip items={tips} />
+  <Tip items={[v?.messages.sleep, v?.messages.tonight]} />
 {/if}
 
 <!-- After the day, so the page does not jump while it loads. -->

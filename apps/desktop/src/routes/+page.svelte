@@ -1,7 +1,7 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import {
-    adaptation, addDays, bandOf, isRun, KIND_INFO, listPlanned, loadActivityStats, localToday, matchPlan, nextGoalRace, raceEstimates, STRAIN_MAX, strain, totals,
+    addDays, bandOf, isRun, KIND_INFO, listPlanned, loadActivityStats, localToday, matchPlan, nextGoalRace, raceEstimates, STRAIN_MAX, strain, totals,
     vo2maxHistory, weekStart, type Activity, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
@@ -62,17 +62,6 @@
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
-  const HEADLINES = { high: "Well recovered", medium: "Partly recovered", low: "Not recovered yet" } as const;
-  const tips = $derived.by(() => {
-    if (!v) return [];
-    const get = (key: string) => v.advice.find((a) => a.key === key);
-    const [training, sleep] = [get("training"), get("sleep")];
-    const { today, tonight } = v.messages;
-    return [
-      today ? { ...today, ai: true } : training && v.recovery.band && { title: HEADLINES[v.recovery.band.key], text: training.text },
-      tonight ? { ...tonight, ai: true } : sleep && { title: "Tonight", text: sleep.text },
-    ].filter((t) => !!t);
-  });
 
   const n = (x: number | null | undefined) => (x == null ? "–" : String(Math.round(x)));
   const sessionOf = (a: Activity) => v?.plan.find((r) => r.activity?.id === a.id)?.session;
@@ -135,7 +124,7 @@
         </div>
       </section>
     {/if}
-    <Tip items={tips} />
+    <Tip items={[v.messages.today, v.messages.tonight]} />
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
       <Card title="My day">
@@ -154,7 +143,7 @@
             <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
               detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(" · ") || "Planned"}
               aside={done ? "Done" : r.status === "missed" ? "Missed" : "To do"}
-              note={r.status !== "today" ? null : (v.messages.sessions[r.session.id] ?? adaptation(r.session.kind, v.recovery))} noteByClaude={!!v.messages.sessions[r.session.id]}>
+              note={r.status === "today" ? v.messages.sessions[r.session.id] : null}>
               {#snippet action()}<DoneToggle result={r} />{/snippet}
             </DayRow>
           {/each}

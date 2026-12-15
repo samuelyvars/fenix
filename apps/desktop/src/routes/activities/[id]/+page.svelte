@@ -114,7 +114,7 @@
     <Segmented options={TABS} bind:value={tab} label="View" />
   </header>
 
-  {#if debrief}<div class="mb-4"><Tip items={[{ ...debrief, ai: true }]} /></div>{/if}
+  {#if debrief}<div class="mb-4"><Tip items={[debrief]} /></div>{/if}
 
   {#if tab === "stats" && data}
     <ActivityStats {data} {profile} />

@@ -85,7 +85,10 @@
       disabled={!native || syncStatus.running}
       title={syncFailed ? syncStatus.last?.message : "Sync now"}
     >
-      <RefreshCw size={17} class={syncStatus.running ? "animate-spin text-accent" : ""} />
+      <!-- Spun as an even-sized box, so that it turns on its exact centre. -->
+      <span class="grid size-[18px] origin-center place-items-center {syncStatus.running ? 'animate-spin text-accent will-change-transform' : ''}">
+        <RefreshCw size={18} strokeWidth={1.7} class="block" />
+      </span>
       {native ? syncLine : "In the app"}
     </button>
     {@render link(SETTINGS_NAV)}

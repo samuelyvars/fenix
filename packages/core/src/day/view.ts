@@ -10,6 +10,7 @@ import { strain, strainTarget } from "../metrics/strain.ts";
 import { intensity } from "../metrics/summary.ts";
 import { matchPlan, type SessionResult } from "../plan/match.ts";
 import { listPlanned } from "../plan/queries.ts";
+import { messagesOn, type Messages } from "../insights/messages.ts";
 import type { Advice } from "../readiness/advice.ts";
 import { adviceOf, loadReadiness } from "../readiness/queries.ts";
 import { DEFAULT_NEED_MIN, type Readiness } from "../readiness/score.ts";
@@ -81,8 +82,10 @@ export type DayView = {
   /** Heart rate through the day, null if the watch was not worn. */
   heartRate: HeartRateDay | null;
   load: LoadDay | undefined;
-  /** Advice, today only. */
+  /** Advice from the fixed rules, today only. */
   advice: Advice[];
+  /** Messages Claude wrote about the day, when it did (insights/). */
+  messages: Partial<Messages>;
   activities: Activity[];
   plan: SessionResult[];
   effort: Effort;
@@ -92,18 +95,19 @@ export type DayView = {
     Trend | null
   >;
   /** The 7 days up to this one. */
-  week: { date: string; recovery: number | null; partial: boolean; strain: number }[];
+  week: { date: string; recovery: number | null; partial: boolean; strain: number; /** Sleep against the need, 0-100. */ sleep: number | null }[];
 };
 
 export async function loadDay(db: Db, date: string, today: string): Promise<DayView> {
   const start = addDays(date, -COMPARE_DAYS);
-  const [health, ready, acts, night, planned, heartRate] = await Promise.all([
+  const [health, ready, acts, night, planned, heartRate, messages] = await Promise.all([
     loadHealthDays(db, start, date),
     loadReadiness(db, start, date),
     listActivities(db, start, date),
     lastNight(db, date),
     listPlanned(db, date, date),
     heartRateOn(db, date),
+    messagesOn(db, date),
   ]);
   const day = health.at(-1)!;
   const recovery = ready.days.at(-1)!;
@@ -112,6 +116,11 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
   const effort = effortOf(activities);
   const sleep = day.sleep ? sleepFigures(day.sleep) : null;
 
+  const nights = new Map(health.map((d) => [d.date, d.sleep]));
+  const sleepOn = (d: string) => {
+    const n = nights.get(d);
+    return n ? sleepFigures(n).performance : null;
+  };
   const before = health.slice(0, -1);
   const past = (pick: (d: HealthDay) => Maybe) => before.map(pick);
   const pastSleep = (pick: (s: Sleep) => Maybe) => before.map((d) => (d.sleep ? pick(d.sleep) : null));
@@ -130,6 +139,7 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
     heartRate,
     load,
     advice: date === today ? await adviceOf(db, date, recovery, load) : [],
+    messages,
     activities,
     plan: matchPlan(planned, activities, today).results,
     effort,
@@ -154,6 +164,7 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
       recovery: r.score,
       partial: !r.night,
       strain: strain(ready.load.slice(-7)[i]?.load ?? 0),
+      sleep: sleepOn(r.date),
     })),
   };
 }

@@ -24,6 +24,7 @@
   import { daysUntil, dmyToIso, errorMessage, formatAgo, formatDateTime, formatDay, isoToDmy } from "$lib/format";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
   import { backUp, backups, refreshBackups } from "$lib/backup.svelte";
+  import { insightStatus, loadInsightStatus, writeInsights } from "$lib/insights.svelte";
 
   const KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken";
   const native = isTauri();
@@ -64,6 +65,8 @@
     syncStates = await getSyncStates(db);
     historyStart = await getSetting(db, "historyStart");
     hrProfile = await getSetting(db, "heartRateProfile");
+    insights = (await getSetting(db, "insights")) ?? insights;
+    await loadInsightStatus();
   }
 
   // Reload after each sync, and after each request while a sync runs (row counts move).
@@ -150,6 +153,13 @@
     } catch (e) {
       loginError = errorMessage(e);
     }
+  }
+
+  // Messages of the day, by Claude: on unless turned off.
+  let insights = $state<Settings["insights"]>({ enabled: true, about: "" });
+  async function saveInsights(next: Settings["insights"]) {
+    insights = next;
+    await setSetting((await getDb()).db, "insights", next);
   }
 
   const backUpNow = async () => backUp((await getDb()).driver, appState.today).catch(() => {}); // error shown below
@@ -283,6 +293,52 @@
     </Card>
 
     <!-- Sync -->
+    <Card title="Messages of the day">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-sm" id="insights-on">Written by Claude</p>
+          <p class="mt-0.5 max-w-[60ch] text-xs leading-relaxed text-faint">
+            After a sync that brings something new (a night, an activity), Claude Code reads the day's figures and writes
+            the advice on Home and Recovery. They go to Claude through your account. Off, or until Claude has written, the app's own rules give the advice.
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={insights.enabled}
+          aria-labelledby="insights-on"
+          class="relative h-6 w-10 shrink-0 rounded-full disabled:opacity-40 {insights.enabled ? 'bg-accent' : 'bg-white/15'}"
+          onclick={() => saveInsights({ ...insights, enabled: !insights.enabled })}
+          disabled={!native}
+        >
+          <span class="absolute top-1 left-1 size-4 rounded-full bg-ink {insights.enabled ? 'translate-x-4' : ''}"></span>
+        </button>
+      </div>
+      <label for="about" class="mt-5 block text-[13px] text-muted">About you</label>
+      <textarea
+        id="about"
+        rows="3"
+        maxlength="600"
+        placeholder="What Claude should know: when you usually run, how you sleep before races, an old injury…"
+        value={insights.about}
+        onchange={(e) => saveInsights({ ...insights, about: e.currentTarget.value })}
+        class="mt-2 w-full resize-none rounded-2xl border border-line bg-black/30 px-4 py-3 text-sm leading-relaxed placeholder:text-faint focus:border-white/30 focus:outline-none"
+      ></textarea>
+      <div class="mt-3 flex items-center justify-between gap-4">
+        <p class="text-xs {insightStatus.last && !insightStatus.last.ok ? 'text-bad' : 'text-faint'} selectable">
+          {#if insightStatus.writing}
+            Claude is writing…
+          {:else if insightStatus.last}
+            {insightStatus.last.message} · {formatDateTime(insightStatus.last.at)}
+          {:else}
+            Nothing written yet.
+          {/if}
+        </p>
+        <button class="btn" onclick={() => writeInsights(true)} disabled={!native || insightStatus.writing || !insights.enabled}>
+          {insightStatus.writing ? "Writing…" : "Write now"}
+        </button>
+      </div>
+    </Card>
+
     <Card title="Sync">
       <div class="flex items-start justify-between gap-4">
         <p class="text-sm {syncStatus.last && !syncStatus.last.ok ? 'text-bad' : 'text-muted'} selectable">

@@ -1,7 +1,9 @@
 // Health datasets synced from the Personal API: endpoint, maximum date range per call
 // (verified in step 0) and how a response maps to table rows.
 
+import { isNotNull } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
+import type { Db } from "../db/driver.ts";
 import { bodyBattery, dailySummary, heartRateDay, hrv, sleep, vo2max } from "../db/schema.ts";
 import type { GarminClient } from "../garmin/client.ts";
 import { parseBodyBattery, parseDailySummary, parseHeartRateDay, parseHrv, parseSleep, parseVo2max } from "./parse.ts";
@@ -17,8 +19,15 @@ export type Dataset = {
   endpoint: string;
   /** Maximum number of days per call. */
   maxDays: number;
-  /** History calls per sync at most, for a dataset fetched day by day: the history comes over several syncs. */
-  historyCallsPerSync?: number;
+  /** Day-by-day datasets (maxDays 1) only. */
+  dayByDay?: {
+    /** Days worth a request: the others are skipped without one. */
+    wanted(db: Db): Promise<Set<string>>;
+    /** History requests per sync at most: a long history comes over several syncs. */
+    historyPerSync: number;
+    /** The history stops after this many requests in a row came back empty: Garmin only keeps the data for a while. */
+    stopAfterEmpty: number;
+  };
   table: SQLiteTable & { date: any };
   /** Calls Garmin for [start, end] and splits the response into one item per day. */
   fetch(client: Pick<GarminClient, "get">, start: string, end: string): Promise<Item[]>;
@@ -101,11 +110,20 @@ export const DATASETS: Dataset[] = [
     label: "Heart rate",
     endpoint: "/wellness-service/wellness/dailyHeartRate",
     maxDays: 1,
-    historyCallsPerSync: 60,
+    dayByDay: {
+      // Days the watch measured a heart rate, from the daily summaries (synced first).
+      async wanted(db) {
+        const rows = await db.select({ date: dailySummary.date }).from(dailySummary).where(isNotNull(dailySummary.hrMax));
+        return new Set(rows.map((r) => r.date));
+      },
+      historyPerSync: 60,
+      stopAfterEmpty: 10,
+    },
     table: heartRateDay,
     async fetch(client, date) {
       const r = await client.get(this.endpoint, { date });
-      return byDate([r.data], (x) => x?.calendarDate);
+      // A day without readings counts as empty, so the history knows when Garmin has none left.
+      return byDate([r.data], (x) => x?.calendarDate).filter((i) => parseHeartRateDay(i.raw as any));
     },
     parse: (raw) => one(parseHeartRateDay(raw as any)),
   },

@@ -5,7 +5,8 @@
 //    waking up and Garmin can correct a day afterwards, so the last 3 days are always fetched again.
 // 2. History: backwards from `backfilledFrom`, one chunk at a time (maximum range of the endpoint).
 //    `backfilledFrom` is saved after each chunk: an interrupted import resumes where it stopped.
-//    Heart rate comes one day per call: its history is spread over several syncs (60 days each).
+//    Heart rate comes one day per call, so only for days the watch measured one (from the daily
+//    summaries), 60 requests per sync at most, and its history stops once Garmin no longer has any.
 //    Daily summaries go first and find where the history starts (two empty years in a row);
 //    the other datasets then stop at that date (`historyStart` setting).
 //
@@ -130,10 +131,13 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
         return items.length;
       };
 
+      const wanted = ds.dayByDay ? await ds.dayByDay.wanted(db) : null;
+
       // 1. Recent days.
       let syncedThrough = state?.syncedThrough ?? null;
       if (syncedThrough) {
         for (let start = addDays(syncedThrough, -(RECENT_DAYS - 1)); start <= today; start = addDays(start, ds.maxDays)) {
+          if (wanted && !wanted.has(start)) continue;
           const end = addDays(start, ds.maxDays - 1);
           await fetchChunk("recent", start, end < today ? end : today);
         }
@@ -149,15 +153,25 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
         backfilledFrom !== null && result.historyStart !== null && backfilledFrom <= result.historyStart;
       if (isDaily || floor) {
         let emptyInARow = 0;
-        let calls = 0;
-        while (!historyDone() && calls++ < (ds.historyCallsPerSync ?? Infinity)) {
+        let requests = 0;
+        while (!historyDone()) {
           const end = backfilledFrom ? addDays(backfilledFrom, -1) : today;
           if (floor && end < floor) break;
           const start = floor ? maxDate(addDays(end, -(ds.maxDays - 1)), floor) : addDays(end, -(ds.maxDays - 1));
+          if (!syncedThrough) syncedThrough = today; // the first chunk ends today
+          if (wanted && !wanted.has(start)) {
+            backfilledFrom = start; // nothing to fetch that day: saved with the next request or at the end
+            continue;
+          }
+          if (ds.dayByDay && requests++ >= ds.dayByDay.historyPerSync) break;
           const count = await fetchChunk("history", start, end);
           backfilledFrom = start;
-          if (!syncedThrough) syncedThrough = today; // the first chunk ends today
           await saveState(db, ds.id, { backfilledFrom, syncedThrough });
+          if (ds.dayByDay) {
+            emptyInARow = count ? 0 : emptyInARow + 1;
+            if (emptyInARow >= ds.dayByDay.stopAfterEmpty && floor) backfilledFrom = floor; // Garmin has no older data
+            continue;
+          }
           if (isDaily) {
             emptyInARow = count ? 0 : emptyInARow + 1;
             if (emptyInARow >= EMPTY_CHUNKS_TO_STOP) {
@@ -169,7 +183,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
           }
         }
       }
-      await saveState(db, ds.id, { status: "idle", lastRunAt: new Date().toISOString() });
+      await saveState(db, ds.id, { status: "idle", backfilledFrom, syncedThrough, lastRunAt: new Date().toISOString() });
     }
 
     // Activities: list, then the FIT file of each one not stored yet.
@@ -200,11 +214,12 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
     // Metrics of each activity's track: no request, only what is missing or outdated.
     await computeActivityMetrics(db, await getSetting(db, "heartRateProfile"));
 
-    const total = Object.values(result.rows).reduce((a, b) => a + b, 0);
+    // Recent days are fetched again every time, so rows written say little: new activities do.
+    const fresh = result.rows.activities;
     await setSetting(db, "lastSync", {
       at: new Date().toISOString(),
       ok: true,
-      message: `${total} record${total === 1 ? "" : "s"} updated.`,
+      message: fresh ? `${fresh} new ${fresh === 1 ? "activity" : "activities"}.` : "Up to date.",
       requests: result.requests,
     });
     return result;

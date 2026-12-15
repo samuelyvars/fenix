@@ -303,3 +303,19 @@ export const goalRace = sqliteTable("goal_race", {
   createdAt: text("created_at").notNull().default(now),
   updatedAt: text("updated_at").notNull().default(now),
 });
+
+/** Messages Claude wrote about a day (see insights/), one per place in the app: the latest wins. */
+export const insight = sqliteTable(
+  "insight",
+  {
+    date: text("date").notNull(),
+    /** Where it shows: "today" and "tonight" on Home, "recovery" on Recovery. */
+    place: text("place").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    /** The facts it was written from: it is written again only when they change. */
+    basis: text("basis").notNull(),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [primaryKey({ columns: [t.date, t.place] })],
+);

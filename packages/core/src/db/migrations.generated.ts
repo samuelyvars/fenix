@@ -63,5 +63,11 @@ export const MIGRATIONS: Migration[] = [
     "statements": [
       "CREATE TABLE `heart_rate_day` (\n\t`date` text PRIMARY KEY NOT NULL,\n\t`min_hr` integer,\n\t`max_hr` integer,\n\t`samples` text NOT NULL,\n\t`updated_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL\n);"
     ]
+  },
+  {
+    "id": "0008_insights",
+    "statements": [
+      "CREATE TABLE `insight` (\n\t`date` text NOT NULL,\n\t`place` text NOT NULL,\n\t`title` text NOT NULL,\n\t`text` text NOT NULL,\n\t`basis` text NOT NULL,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tPRIMARY KEY(`date`, `place`)\n);"
+    ]
   }
 ];

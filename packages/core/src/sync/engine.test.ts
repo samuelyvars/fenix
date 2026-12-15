@@ -22,7 +22,17 @@ const FIRST_DAY = "2025-01-10";
  * every 3rd day, a VO2 max estimate every 7th day, heart rate one day per call.
  * Rejects ranges longer than Garmin's limits.
  */
-function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?: [number, string, string][] } = {}) {
+function fakeGarmin(
+  opts: {
+    failOnCall?: number;
+    firstDay?: string;
+    activities?: [number, string, string][];
+    /** Days the watch was not worn: no heart rate in the summary. */
+    unworn?: (date: string) => boolean;
+    /** First day Garmin still has heart rate through the day. */
+    hrSince?: string;
+  } = {},
+) {
   const firstDay = opts.firstDay ?? FIRST_DAY;
   // Newest first, like Garmin's list.
   const activities = opts.activities ?? [
@@ -64,7 +74,8 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
       }
       if (path.includes("heartRateZones")) return ok(f.heartRateZones);
       const [s, e] = range(path, params);
-      if (path.includes("dailysummaries")) return limit(path, s, e, 366), ok({ data: days(s, e).map((d) => f.dailySummaryItem(d)) });
+      if (path.includes("dailysummaries"))
+        return limit(path, s, e, 366), ok({ data: days(s, e).map((d) => (opts.unworn?.(d) ? { ...f.dailySummaryItem(d), heartRate: {} } : f.dailySummaryItem(d))) });
       if (path.includes("dailySleepSummariesByDate")) {
         limit(path, s, e, 32);
         return ok(days(s, e).map((d) => (night(d) ? f.sleepItem(d) : f.sleepEmptyItem())));
@@ -74,7 +85,8 @@ function fakeGarmin(opts: { failOnCall?: number; firstDay?: string; activities?:
         return items.length ? ok({ hrvSummaries: items }) : ok(null, 204);
       }
       if (path.includes("bodyBattery")) return limit(path, s, e, 32), ok(days(s, e).map((d) => f.bodyBatteryItem(d)));
-      if (path.includes("dailyHeartRate")) return ok(days(s, e).length ? f.heartRateDayItem(s) : { calendarDate: s, heartRateValues: null });
+      if (path.includes("dailyHeartRate"))
+        return ok(days(s, e).length && s >= (opts.hrSince ?? "") ? f.heartRateDayItem(s) : { calendarDate: s, heartRateValues: null });
       if (path.includes("maxmet")) return ok(days(s, e).filter((d) => daysBetween(firstDay, d) % 7 === 0).map((d) => f.vo2maxItem(d)));
       throw new Error(`unexpected call ${path}`);
     },
@@ -178,6 +190,29 @@ test("heart rate: the last days again, and 60 more days of history per sync", as
   assert.equal(hr.length, 4 + 60);
   assert.equal(hr.at(-1), addDays("2026-12-10", -119));
   assert.equal(await rows(db, heartRateDay), 121);
+});
+
+test("heart rate: only days the watch was worn, and no history before Garmin has some", async () => {
+  const db = await freshDb();
+  const unworn = (d: string) => daysBetween(FIRST_DAY, d) % 2 === 1;
+  const hrSince = addDays(TODAY, -40);
+  const first = fakeGarmin({ unworn, hrSince });
+  await runSync({ db, client: first.client, today: TODAY });
+  const hr = first.calls.filter((c) => c.includes("dailyHeartRate")).map((c) => c.split("?")[1]!);
+  assert.ok(hr.every((d) => !unworn(d)), hr.join(","));
+  // Worn days since hrSince, then 10 worn days without data, and it stops.
+  const withData = hr.filter((d) => d >= hrSince).length;
+  assert.equal(hr.length, withData + 10);
+  assert.equal(await rows(db, heartRateDay), withData);
+  const state = (await db.select().from(syncState)).find((s) => s.dataset === "heart_rate")!;
+  assert.ok(state.backfilledFrom! <= FIRST_DAY, state.backfilledFrom!);
+
+  // Next sync: the last worn days only, and nothing to report.
+  const next = fakeGarmin({ unworn, hrSince });
+  await runSync({ db, client: next.client, today: TODAY });
+  const again = next.calls.filter((c) => c.includes("dailyHeartRate")).map((c) => c.split("?")[1]!);
+  assert.deepEqual(again, ["2026-12-08", "2026-12-09", "2026-12-10", TODAY].filter((d) => !unworn(d)));
+  assert.equal((await getSetting(db, "lastSync"))?.message, "Up to date.");
 });
 
 test("a day Garmin no longer returns is removed on the next sync", async () => {

@@ -39,6 +39,7 @@
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
 - 📅 **Plan**: sessions planned against done, a tick for the gym, and an estimated finish time for each goal race
+- ✨ **Messages by Claude**: advice on your day, written from your own data after each new night or activity
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
 - 🔒 **Private**: everything stays in a local database on your Mac
@@ -66,6 +67,7 @@ The formulas are in [How Fenix works](docs/how-it-works.md).
 | Node.js   | **24**          | check with `node --version` |
 | Rust      | stable          | install via [rustup](https://rustup.rs) |
 | Xcode Command Line Tools | | `xcode-select --install` |
+| Claude Code | | optional, for the messages of the day: [install](https://claude.com/claude-code), then sign in once with `claude` |
 
 ## Install
 
@@ -95,8 +97,8 @@ See [the coach's tools](docs/coach.md).
 
 ## Your data
 
-Fenix has no server: your data goes from Garmin to your Mac and stays there. Only what you ask the coach is read by
-Claude, and maps are downloaded from OpenFreeMap and IGN.
+Fenix has no server: your data goes from Garmin to your Mac and stays there. Claude reads what you ask the coach and,
+unless you turn them off in Settings, the day's figures it writes the messages from. Maps are downloaded from OpenFreeMap and IGN.
 
 | What | Where |
 |---|---|
@@ -133,6 +135,7 @@ fenix/
 │       ├── readiness/         # recovery score and advice
 │       ├── metrics/           # strain, fitness, trail, records
 │       ├── plan/              # sessions, matched with activities
+│       ├── insights/          # messages of the day, written by Claude
 │       └── db/                # SQLite schema and migrations
 ├── packages/mcp/              # MCP server for Claude Desktop
 ├── scripts/                   # app and MCP install, terminal sync

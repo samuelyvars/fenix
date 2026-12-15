@@ -107,6 +107,7 @@
   } as const;
   const tips = $derived.by(() => {
     if (!v) return [];
+    if (v.messages.recovery) return [{ ...v.messages.recovery, ai: true }];
     const watch = v.advice.find((a) => a.key === "watch");
     const stressTip = v.advice.find((a) => a.key === "stress");
     const training = v.advice.find((a) => a.key === "training");

@@ -1,7 +1,12 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { adaptation, bandOf, isRun, localToday, nextGoalRace, raceEstimates, STRAIN_MAX, strain, type Activity, type GoalRace, type RaceEstimate } from "@fenix/core";
-  import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
+  import {
+    adaptation, addDays, bandOf, isRun, KIND_INFO, listPlanned, loadActivityStats, localToday, matchPlan, nextGoalRace, raceEstimates, STRAIN_MAX, strain, totals,
+    vo2maxHistory, weekStart, type Activity, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
+  } from "@fenix/core";
+  import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
+  import LoadCard from "$lib/components/home/LoadCard.svelte";
+  import WeekCard from "$lib/components/home/WeekCard.svelte";
   import Card from "$lib/components/Card.svelte";
   import DoneToggle from "$lib/components/DoneToggle.svelte";
   import DayRow from "$lib/components/DayRow.svelte";
@@ -23,17 +28,36 @@
   const day = watchDay();
   const v = $derived(day.view);
 
+  type Week = {
+    totals: Totals;
+    plannedKm: number;
+    sessions: { done: number; planned: number };
+    upcoming: PlannedSession[];
+    vo2max: { value: number; change: number | null } | null;
+  };
   let race = $state<(GoalRace & { daysLeft: number; estimate: RaceEstimate | undefined }) | null>(null);
+  let week = $state<Week | null>(null);
   $effect(() => {
     void syncStatus.version;
     const date = viewedDate();
     if (!native) return;
     getDb()
       .then(async ({ db }) => {
-        const r = await nextGoalRace(db, date);
-        return r && { ...r, estimate: (await raceEstimates(db, [r], localToday())).get(r.id) };
+        const today = localToday();
+        const [start, end] = [weekStart(date), addDays(weekStart(date), 6)];
+        const [r, acts, planned, vo2] = await Promise.all([nextGoalRace(db, date), loadActivityStats(db, start, end), listPlanned(db, start, addDays(date, 7)), vo2maxHistory(db)]);
+        const work = matchPlan(planned.filter((p) => p.date <= end), acts, today).results.filter((x) => x.status !== "rest");
+        const vo2On = (d: string) => vo2.findLast((x) => x.date <= d)?.value ?? null;
+        const [now, before] = [vo2On(date), vo2On(addDays(date, -30))];
+        race = r && { ...r, estimate: (await raceEstimates(db, [r], today)).get(r.id) };
+        week = {
+          totals: totals(acts),
+          plannedKm: work.reduce((a, x) => a + (x.session.distanceM ?? 0), 0) / 1000,
+          sessions: { done: work.filter((x) => x.status === "done").length, planned: work.length },
+          upcoming: planned.filter((p) => p.date > date && KIND_INFO[p.kind].demand !== "rest").slice(0, 3),
+          vo2max: now == null ? null : { value: now, change: before == null ? null : now - before },
+        };
       })
-      .then((r) => (race = r))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -42,9 +66,10 @@
     if (!v) return [];
     const get = (key: string) => v.advice.find((a) => a.key === key);
     const [training, sleep] = [get("training"), get("sleep")];
+    const { today, tonight } = v.messages;
     return [
-      training && v.recovery.band && { title: HEADLINES[v.recovery.band.key], text: training.text },
-      sleep && { title: "Tonight", text: sleep.text },
+      today ? { ...today, ai: true } : training && v.recovery.band && { title: HEADLINES[v.recovery.band.key], text: training.text },
+      tonight ? { ...tonight, ai: true } : sleep && { title: "Tonight", text: sleep.text },
     ].filter((t) => !!t);
   });
 
@@ -135,43 +160,55 @@
           <MetricRow icon={Wind} label="Breathing" value={v.health.sleep?.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} />
           <MetricRow icon={Gauge} label="Stress" value={v.health.fullDay ? n(bb?.stressAvg) : "–"} trend={v.trends.stress} />
           <MetricRow icon={BatteryMedium} label="Body Battery" value={bb?.bodyBatteryMin == null ? "–" : `${bb.bodyBatteryMin}–${bb.bodyBatteryMax}`} />
+          <MetricRow icon={Heart} label="Heart rate" value={v.heartRate?.minHr == null ? "–" : `${v.heartRate.minHr}–${v.heartRate.maxHr}`} unit="bpm" />
+          <MetricRow icon={Footprints} label="Steps" value={bb?.steps == null ? "–" : formatInt(bb.steps)} trend={v.trends.steps} />
         </div>
       </Card>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[8fr_4fr]">
-      <Card title="Last 7 days">
-        <div class="grid grid-cols-2 gap-10">
-          <div>
-            <p class="mb-3 text-xs text-faint">Recovery, %</p>
-            <MiniBars max={100} ariaLabel="Recovery over 7 days" bars={v.week.map((d) => ({
-              key: d.date, label: weekday(d.date), value: d.recovery, text: n(d.recovery), dim: d.partial,
-              color: d.recovery == null ? COLORS.faint : { high: COLORS.high, medium: COLORS.medium, low: COLORS.low }[bandOf(d.recovery).key],
-            }))} />
-          </div>
-          <div>
-            <p class="mb-3 text-xs text-faint">Strain, 0 to {STRAIN_MAX}</p>
-            <MiniBars max={STRAIN_MAX} ariaLabel="Strain over 7 days" bars={v.week.map((d) => ({
-              key: d.date, label: weekday(d.date), value: d.strain || null, text: d.strain ? d.strain.toFixed(1) : "–", color: COLORS.strain,
-            }))} />
-          </div>
-        </div>
-      </Card>
-
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {#if week}
+        <WeekCard totals={week.totals} plannedKm={week.plannedKm} sessions={week.sessions} upcoming={week.upcoming} />
+        <LoadCard load={v.load} vo2max={week.vo2max} />
+      {/if}
       <Card title="Next race" class="flex flex-col">
         {#if race}
           <p class="text-[17px] font-semibold">{race.name}</p>
           <p class="mt-0.5 text-sm text-muted">
             {[race.distanceM && `${formatKm(race.distanceM, race.distanceM % 1000 ? 1 : 0)} km`, race.elevationGainM && `${formatInt(race.elevationGainM)} m up`, formatShortDay(race.date)].filter(Boolean).join(" · ")}
           </p>
+          <p class="mt-auto pt-6"><span class="figures text-[54px] leading-none">{race.daysLeft}</span> <span class="text-sm text-muted">{race.daysLeft === 1 ? "day" : "days"} left</span></p>
           {#if race.estimate}
-            <p class="mt-0.5 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures text-ink">{estimateLabel(race.estimate)}</span></p>
+            <p class="mt-3 border-t border-line pt-3 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures ml-1 text-lg text-ink">{estimateLabel(race.estimate)}</span></p>
           {/if}
-          <p class="mt-auto pt-5"><span class="figures text-[54px] leading-none">{race.daysLeft}</span> <span class="text-sm text-muted">{race.daysLeft === 1 ? "day" : "days"} left</span></p>
         {:else}
           <p class="text-sm text-muted">No goal race yet. Ask the Coach in Claude Desktop to add one.</p>
         {/if}
       </Card>
     </div>
+
+    <Card title="Last 7 days">
+      <div class="grid grid-cols-1 gap-10 md:grid-cols-3">
+        <div>
+          <p class="mb-3 text-xs text-faint">Sleep, % of your need</p>
+          <MiniBars max={100} ariaLabel="Sleep over 7 days" bars={v.week.map((d) => ({
+            key: d.date, label: weekday(d.date), value: d.sleep, text: n(d.sleep), color: COLORS.sleep,
+          }))} />
+        </div>
+        <div>
+          <p class="mb-3 text-xs text-faint">Recovery, %</p>
+          <MiniBars max={100} ariaLabel="Recovery over 7 days" bars={v.week.map((d) => ({
+            key: d.date, label: weekday(d.date), value: d.recovery, text: n(d.recovery), dim: d.partial,
+            color: d.recovery == null ? COLORS.faint : { high: COLORS.high, medium: COLORS.medium, low: COLORS.low }[bandOf(d.recovery).key],
+          }))} />
+        </div>
+        <div>
+          <p class="mb-3 text-xs text-faint">Strain, 0 to {STRAIN_MAX}</p>
+          <MiniBars max={STRAIN_MAX} ariaLabel="Strain over 7 days" bars={v.week.map((d) => ({
+            key: d.date, label: weekday(d.date), value: d.strain || null, text: d.strain ? d.strain.toFixed(1) : "–", color: COLORS.strain,
+          }))} />
+        </div>
+      </div>
+    </Card>
   </div>
 {/if}

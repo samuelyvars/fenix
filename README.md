@@ -39,7 +39,7 @@
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
 - 📅 **Plan**: sessions planned against done, a tick for the gym, and an estimated finish time for each goal race
-- ✨ **Messages by Claude**: advice on your day, written from your own data after each new night or activity
+- ✨ **Messages by Claude**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
 - 🔒 **Private**: everything stays in a local database on your Mac

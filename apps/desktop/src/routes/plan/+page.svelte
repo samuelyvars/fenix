@@ -2,14 +2,15 @@
   import { isTauri } from "@tauri-apps/api/core";
   import {
     addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate, raceEstimates,
-    DONE_RATIO, totals, weekStart,
-    type ActivityStats, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
+    DONE_RATIO, totals, weekMessages, weekStart,
+    type ActivityStats, type GoalRace, type Message, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import IntensityBar from "$lib/components/IntensityBar.svelte";
   import SessionRow from "$lib/components/SessionRow.svelte";
+  import Tip from "$lib/components/Tip.svelte";
   import { SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
   import { speedText } from "$lib/activity";
   import { getDb } from "$lib/db";
@@ -26,6 +27,8 @@
   let week = $state(thisWeek);
   let acts = $state<ActivityStats[]>([]);
   let planned = $state<PlannedSession[]>([]);
+  /** Claude's word on the week, and its advice on sessions to adapt. */
+  let notes = $state<{ week: Message | null; sessions: Record<number, string> }>({ week: null, sessions: {} });
   let races = $state<GoalRace[]>([]);
   let estimates = $state<Map<number, RaceEstimate>>(new Map());
   const loaded = $state({ activities: false, plan: false });
@@ -47,8 +50,8 @@
     const [from, to] = [week, addDays(week, 6)];
     if (!native) return;
     getDb()
-      .then(({ db }) => listPlanned(db, from, to))
-      .then((p) => ((planned = p), (loaded.plan = true)))
+      .then(({ db }) => Promise.all([listPlanned(db, from, to), weekMessages(db, from)]))
+      .then(([p, n]) => ((planned = p), (notes = n), (loaded.plan = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -124,6 +127,8 @@
       {/each}
     </div>
 
+    <Tip items={notes.week ? [{ ...notes.week, ai: true }] : []} />
+
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
       <Card title="Day by day">
         <div class="flex flex-col">
@@ -132,7 +137,8 @@
               <p class="text-sm {d.date === today ? 'font-semibold text-accent' : 'text-muted'}">{formatShortDay(d.date)}</p>
               <div class="flex flex-col gap-1.5">
                 {#each d.sessions as r (r.session.id)}
-                  <SessionRow result={r} />
+                  {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
+                  <SessionRow result={r} adaptation={advice} byClaude={!!advice} />
                 {/each}
                 {#each d.acts as a (a.id)}
                   <a href="/activities/{a.id}" class="group grid grid-cols-[1fr_auto] items-baseline gap-4 text-sm">

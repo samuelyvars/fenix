@@ -1,10 +1,11 @@
-<!-- Training load this morning: form and what it means, fitness, fatigue, load ratio, and VO2 max. -->
+<!-- Training load this morning: form and what it means (by Claude when it wrote it), fitness, fatigue, load ratio, and VO2 max. -->
 <script lang="ts">
-  import { formVerdict, ratioVerdict, type LoadDay } from "@fenix/core";
+  import { formVerdict, ratioVerdict, type LoadDay, type Message } from "@fenix/core";
   import Card from "../Card.svelte";
+  import ClaudeMark from "../ClaudeMark.svelte";
 
-  type Props = { load: LoadDay | undefined; vo2max: { value: number; change: number | null } | null };
-  let { load, vo2max }: Props = $props();
+  type Props = { load: LoadDay | undefined; vo2max: { value: number; change: number | null } | null; message?: Message | null };
+  let { load, vo2max, message = null }: Props = $props();
   const verdict = $derived(load ? formVerdict(load.form) : null);
   const ratio = $derived(load ? ratioVerdict(load.ratio) : null);
   const TONES = { good: "text-good", neutral: "text-muted", warn: "text-warn", bad: "text-bad" } as const;
@@ -17,7 +18,13 @@
       <p class="figures text-[34px] leading-none">{signed(load.form)}</p>
       <p class="text-sm font-medium {TONES[verdict.tone]}">{verdict.label}</p>
     </div>
-    <p class="mt-2 text-xs leading-relaxed text-muted">Form this morning. {verdict.text}</p>
+    {#if message}
+      <p class="mt-2 text-xs leading-relaxed text-muted">
+        <span class="mr-1 inline-block align-[-1px]" title="Written by Claude from your data"><ClaudeMark size={11} /></span>{message.text}
+      </p>
+    {:else}
+      <p class="mt-2 text-xs leading-relaxed text-muted">Form this morning. {verdict.text}</p>
+    {/if}
     <dl class="mt-auto grid grid-cols-2 gap-x-4 gap-y-3 pt-5 text-sm">
       <div><dt class="text-[11px] text-faint">Fitness</dt><dd class="figures text-lg">{Math.round(load.fitness)}</dd></div>
       <div><dt class="text-[11px] text-faint">Fatigue</dt><dd class="figures text-lg">{Math.round(load.fatigue)}</dd></div>

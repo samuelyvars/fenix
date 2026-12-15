@@ -89,7 +89,12 @@
       : [],
   );
   const longest = $derived(Math.max(1, ...stages.map((x) => x.s ?? 0)));
-  const tips = $derived(v ? v.advice.filter((a) => a.key === "sleep" || a.key === "watch").map((a) => ({ title: a.key === "sleep" ? "Tonight" : "Wear the watch to bed", text: a.text })) : []);
+  const tips = $derived.by(() => {
+    if (!v) return [];
+    const { sleep, tonight } = v.messages;
+    if (sleep && tonight) return [{ ...sleep, ai: true }, { ...tonight, ai: true }];
+    return v.advice.filter((a) => a.key === "sleep" || a.key === "watch").map((a) => ({ title: a.key === "sleep" ? "Tonight" : "Wear the watch to bed", text: a.text }));
+  });
 
   const slotWord = $derived(s?.unit === "week" ? "Weekly average" : "Night");
 </script>

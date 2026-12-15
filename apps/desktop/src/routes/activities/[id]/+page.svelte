@@ -1,23 +1,27 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { isTauri } from "@tauri-apps/api/core";
-  import { getActivity, getSetting, heatmap, paceSecPerKm, rollingMean, sportKind, usesPace, type HeartRateProfile } from "@fenix/core";
+  import { activityMessage, getActivity, getSetting, heatmap, paceSecPerKm, rollingMean, sportKind, usesPace, type HeartRateProfile, type Message } from "@fenix/core";
   import { ArrowLeft } from "@lucide/svelte";
   import ActivityStats from "$lib/components/ActivityStats.svelte";
   import Card from "$lib/components/Card.svelte";
   import RouteMap from "$lib/components/RouteMap.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
+  import Tip from "$lib/components/Tip.svelte";
   import TimeBars from "$lib/components/TimeBars.svelte";
   import TraceChart from "$lib/charts/TraceChart.svelte";
   import { COLORS, SPORT_COLORS, SPORT_LABELS } from "$lib/charts/palette";
   import { hrZones, overviewTiles } from "$lib/activity";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
+  import { syncStatus } from "$lib/sync.svelte";
   import { errorMessage, formatClock, formatHms, formatPace, formatShortDay } from "$lib/format";
 
   const native = isTauri();
   let data = $state<Awaited<ReturnType<typeof getActivity>>>(null);
   let profile = $state<HeartRateProfile | null>(null);
+  /** Claude's debrief, when it wrote one. */
+  let debrief = $state<Message | null>(null);
   let loaded = $state(false);
   let hover = $state<number | null>(null);
 
@@ -29,6 +33,17 @@
       [data, profile] = await Promise.all([getActivity(db, id), getSetting(db, "heartRateProfile")]);
       loaded = true;
     })().catch((e) => (appState.dbError = errorMessage(e)));
+  });
+
+  // Again after each sync: the debrief comes a little after the activity.
+  $effect(() => {
+    const id = Number(page.params.id);
+    void syncStatus.version;
+    if (!native || !Number.isFinite(id)) return;
+    getDb()
+      .then(({ db }) => activityMessage(db, id))
+      .then((m) => (debrief = m))
+      .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
   const a = $derived(data?.activity ?? null);
@@ -98,6 +113,8 @@
     </div>
     <Segmented options={TABS} bind:value={tab} label="View" />
   </header>
+
+  {#if debrief}<div class="mb-4"><Tip items={[{ ...debrief, ai: true }]} /></div>{/if}
 
   {#if tab === "stats" && data}
     <ActivityStats {data} {profile} />

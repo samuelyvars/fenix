@@ -10,7 +10,7 @@ import { strain, strainTarget } from "../metrics/strain.ts";
 import { intensity } from "../metrics/summary.ts";
 import { matchPlan, type SessionResult } from "../plan/match.ts";
 import { listPlanned } from "../plan/queries.ts";
-import { messagesOn, type Messages } from "../insights/messages.ts";
+import { messagesOn, type DayMessages } from "../insights/messages.ts";
 import type { Advice } from "../readiness/advice.ts";
 import { adviceOf, loadReadiness } from "../readiness/queries.ts";
 import { DEFAULT_NEED_MIN, type Readiness } from "../readiness/score.ts";
@@ -85,7 +85,7 @@ export type DayView = {
   /** Advice from the fixed rules, today only. */
   advice: Advice[];
   /** Messages Claude wrote about the day, when it did (insights/). */
-  messages: Partial<Messages>;
+  messages: DayMessages;
   activities: Activity[];
   plan: SessionResult[];
   effort: Effort;

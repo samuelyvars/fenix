@@ -71,11 +71,20 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
 - **Without a recorded night** the score rests on training load (and stress): it is marked partial.
 - **Heart rate through the day:** every 2 minutes while the watch was worn, activities shaded behind, below the score. Shown only on days with readings.
 - **Advice by rules:** the type of session for the day, a bedtime from the usual wake-up time (median of the last 30 recorded nights) and Garmin's sleep need (+30 min after a low score or heavy load), stress, and a reminder to wear the watch at night.
-- **Messages by Claude** (`packages/core/src/insights`): the advice on Home (today, tonight) and Recovery, written from the day's facts instead of fixed rules. Marked with the Claude logo.
-  - **When:** after a sync, only if the facts changed: a new night or score, an activity, the plan of the day, what the runner wrote in Settings. A failure waits an hour before the same facts are tried again.
-  - **How:** the app runs Claude Code (`claude -p`, `src-tauri/src/claude.rs`) with no tools, no MCP servers and no settings. It sends the facts as JSON (`dayFacts`: today against the runner's usual values, last night, load, the last 7 days, the plan, the next race, the rules' advice and the messages of the last 3 days) with a system prompt and a JSON schema for the answer.
-  - **Needs:** Claude Code installed and signed in once (`claude` in Terminal). Each message counts in the account's usage, a few times a day.
-  - **Fallback:** turned off in Settings, or until Claude has written, the rules give the advice. Messages are kept by day and place (table `insight`).
+- **Messages by Claude** (`packages/core/src/insights`): the advice across the app, written from the facts instead of fixed rules, and marked with the Claude logo.
+
+  | Where | Message |
+  |---|---|
+  | Home | Today's training, tonight's bedtime, the training load card, the day's sessions to adapt, and an alert when something needs attention (rare) |
+  | Sleep | The last nights against the week, tonight's bedtime |
+  | Recovery, Strain | What drives the score; the day's effort against its target |
+  | Plan | The week against its plan (a review from Saturday), the sessions of the next days to adapt |
+  | Activity | A debrief: against the session planned and the runner's similar runs, laps included |
+
+  - **When:** after a sync, only if the facts changed: a new night or score, an activity, the plan of the next days, what the runner wrote in Settings. A failure waits an hour before the same facts are tried again.
+  - **How:** one call for all of them. The app runs Claude Code (`claude -p`, `src-tauri/src/claude.rs`) with no tools, no MCP servers and no settings. It sends the facts as JSON (`dayFacts`: today against the runner's usual values, the nights of the last week, strain and load, the plan and the week so far, the activities of today and yesterday in detail with their similar runs, the next race, the rules' advice and the messages of the last 3 days) with a system prompt and a JSON schema for the answer.
+  - **Needs:** Claude Code installed and signed in once (`claude` in Terminal). Each update counts in the account's usage, a few times a day.
+  - **Fallback:** turned off in Settings, or until Claude has written, the rules give the advice. Messages are kept in the table `insight` by date and place: the day's on the day, the week's on its Monday, a session's or an activity's on its date. Session advice and alerts are written again each time, so what Claude no longer says goes.
 
 ## Metrics
 

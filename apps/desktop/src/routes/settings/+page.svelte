@@ -298,8 +298,9 @@
         <div>
           <p class="text-sm" id="insights-on">Written by Claude</p>
           <p class="mt-0.5 max-w-[60ch] text-xs leading-relaxed text-faint">
-            After a sync that brings something new (a night, an activity), Claude Code reads the day's figures and writes
-            the advice on Home and Recovery. They go to Claude through your account. Off, or until Claude has written, the app's own rules give the advice.
+            After a sync that brings something new (a night, an activity), Claude Code reads your figures and writes the advice
+            across the app: your day, your week and sessions on Plan, a debrief of each activity, and an alert when something needs attention.
+            They go to Claude through your account. Off, or until Claude has written, the app's own rules give the advice.
           </p>
         </div>
         <button

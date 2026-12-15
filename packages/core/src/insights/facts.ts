@@ -2,17 +2,20 @@
 // next to today's, and what changed since the last messages (the basis).
 
 import type { Db } from "../db/driver.ts";
-import { insight } from "../db/schema.ts";
+import { insight, sleep } from "../db/schema.ts";
+import type { Sleep } from "../health/days.ts";
 import { listActivities, type Activity } from "../activities/queries.ts";
 import { formVerdict, ratioVerdict } from "../metrics/load.ts";
+import { strain } from "../metrics/strain.ts";
 import { raceEstimates } from "../plan/estimate.ts";
 import { KIND_INFO } from "../plan/kinds.ts";
 import { listPlanned, nextGoalRace } from "../plan/queries.ts";
 import { addDays } from "../sync/dates.ts";
 import { loadDay, type DayView, type Trend } from "../day/view.ts";
-import { and, desc, gte, lt } from "drizzle-orm";
+import { and, asc, desc, gte, lt, lte, notLike } from "drizzle-orm";
+import { debriefFacts, weekFacts, type DebriefFacts, type WeekFacts } from "./training.ts";
 
-/** Days of activities, of earlier messages and of the plan ahead Claude sees. */
+/** Days of activities and nights, of earlier messages and of the plan ahead Claude sees. */
 const ACTIVITY_DAYS = 7;
 const PREVIOUS_DAYS = 3;
 const AHEAD_DAYS = 3;
@@ -42,15 +45,32 @@ export type DayFacts = {
     remMin: number | null;
     awakeMin: number | null;
   } | null;
+  /** The nights of the last week, oldest first: duration against the need, bed and wake times, stages. */
+  recentNights: NightFacts[];
   /** Today's measures against the 30 days before. Steps and Body Battery are partial until the day ends. */
   measures: Record<string, Measure>;
+  /** Strain of the day (0-21, from training load) and the range recovery calls for. */
+  strain: {
+    today: number;
+    target: [low: number, high: number] | null;
+    load: number;
+    /** Minutes in heart rate zones 1-3 and 4-5 today. */
+    easyMin: number;
+    hardMin: number;
+    /** Today's load against the usual training day. */
+    loadVsUsual: string | null;
+  };
   load: { form: number; formReading: string; fitness: number; fatigue: number; ratio: number | null; ratioReading: string | null } | null;
   last7Days: { date: string; recovery: number | null; sleepShareOfNeed: number | null; strain: number }[];
-  recentActivities: { date: string; name: string | null; sport: string; km: number | null; minutes: number; ascentM: number | null; avgHr: number | null; load: number | null }[];
+  recentActivities: ReturnType<typeof activityFacts>[];
   plan: {
-    today: { title: string; kind: string; km: number | null; minutes: number | null; target: string | null; status: string }[];
-    nextDays: { date: string; title: string; kind: string; km: number | null; minutes: number | null; target: string | null }[];
+    today: { id: number; title: string; kind: string; km: number | null; minutes: number | null; target: string | null; status: string }[];
+    nextDays: { id: number; date: string; title: string; kind: string; km: number | null; minutes: number | null; target: string | null }[];
   };
+  /** This week, Monday to Sunday: sessions planned and how they went, against the 4 weeks before. */
+  week: WeekFacts;
+  /** The activities of today and yesterday in detail, to debrief. */
+  toDebrief: DebriefFacts[];
   nextRace: { name: string; date: string; daysLeft: number; km: number | null; ascentM: number | null; estimatedFinish: string | null } | null;
   /** What the app's fixed rules say today: a starting point, not a script. */
   appRules: { topic: string; text: string }[];
@@ -72,6 +92,20 @@ function measure(value: number | null | undefined, t: Trend | null, digits = 0):
   };
 }
 
+type NightFacts = ReturnType<typeof nightFacts>;
+const nightFacts = (n: Sleep) => ({
+  date: n.date,
+  asleepMin: minutes(n.sleepS)!,
+  needMin: n.needMin,
+  bed: clock(n.startLocal),
+  wake: clock(n.endLocal),
+  deepMin: minutes(n.deepS),
+  remMin: minutes(n.remS),
+  awakeMin: minutes(n.awakeS),
+  timesAwake: n.awakeCount,
+  garminScore: n.score,
+});
+
 const activityFacts = (a: Activity) => ({
   date: a.date,
   name: a.name,
@@ -81,33 +115,57 @@ const activityFacts = (a: Activity) => ({
   ascentM: round(a.elevationGainM),
   avgHr: a.avgHr,
   load: round(a.trainingLoad),
+  strain: a.trainingLoad == null ? null : round(strain(a.trainingLoad), 1),
+  /** Minutes in heart rate zones 1 to 5. */
+  zonesMin: zones(a.hrZonesS),
 });
+
+function zones(json: string | null): number[] | null {
+  try {
+    const z = json ? (JSON.parse(json) as number[]) : null;
+    return Array.isArray(z) ? z.map((s) => Math.round(s / 60)) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Everything about `date` (today) Claude needs, from the database. */
 export async function dayFacts(db: Db, date: string, aboutRunner: string): Promise<DayFacts> {
-  const [v, recent, ahead, race, previous] = await Promise.all([
+  const [v, recent, nights, ahead, race, previous, week, toDebrief] = await Promise.all([
     loadDay(db, date, date),
     listActivities(db, addDays(date, -(ACTIVITY_DAYS - 1)), date),
+    db.select().from(sleep).where(and(gte(sleep.date, addDays(date, -(ACTIVITY_DAYS - 1))), lte(sleep.date, date))).orderBy(asc(sleep.date)),
     listPlanned(db, addDays(date, 1), addDays(date, AHEAD_DAYS)),
     nextGoalRace(db, date),
-    db.select().from(insight).where(and(gte(insight.date, addDays(date, -PREVIOUS_DAYS)), lt(insight.date, date))).orderBy(desc(insight.date)),
+    // The day's own messages: debriefs and session advice are about one activity or session.
+    db.select().from(insight)
+      .where(and(gte(insight.date, addDays(date, -PREVIOUS_DAYS)), lt(insight.date, date), notLike(insight.place, "%:%")))
+      .orderBy(desc(insight.date)),
+    weekFacts(db, date),
+    debriefFacts(db, date),
   ]);
   const estimate = race && (await raceEstimates(db, [race], date)).get(race.id);
   return describeDay(v, {
     aboutRunner,
     recent,
+    nights,
     ahead: ahead.filter((p) => KIND_INFO[p.kind].demand !== "rest"),
     race: race && { ...race, estimatedFinish: estimate ? hm(estimate.timeS) : null },
     previous,
+    week,
+    toDebrief,
   });
 }
 
 type Extras = {
   aboutRunner: string;
   recent: Activity[];
-  ahead: { date: string; title: string; kind: keyof typeof KIND_INFO; distanceM: number | null; durationS: number | null; target: string | null }[];
+  nights: Sleep[];
+  ahead: { id: number; date: string; title: string; kind: keyof typeof KIND_INFO; distanceM: number | null; durationS: number | null; target: string | null }[];
   race: { name: string; date: string; daysLeft: number; distanceM: number | null; elevationGainM: number | null; estimatedFinish: string | null } | null;
   previous: { date: string; place: string; title: string; text: string }[];
+  week: WeekFacts;
+  toDebrief: DebriefFacts[];
 };
 
 /** The facts of a loaded day (pure, for tests). */
@@ -151,6 +209,14 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
       awakeMin: minutes(last.awakeS),
     },
     measures,
+    strain: {
+      today: round(v.effort.strain, 1)!,
+      target: v.strainTarget,
+      load: Math.round(v.effort.load),
+      easyMin: Math.round(v.effort.lowZonesS / 60),
+      hardMin: Math.round(v.effort.highZonesS / 60),
+      loadVsUsual: t.load ? `${({ up: "above", down: "below", same: "at" } as const)[t.load.direction]} the usual training day (${Math.round(t.load.usual)})` : null,
+    },
     load: v.load
       ? {
           form: Math.round(v.load.form),
@@ -162,9 +228,11 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
         }
       : null,
     last7Days: v.week.map((d) => ({ date: d.date, recovery: d.recovery, sleepShareOfNeed: d.sleep, strain: round(d.strain, 1)! })),
+    recentNights: x.nights.map(nightFacts),
     recentActivities: x.recent.map(activityFacts),
     plan: {
       today: v.plan.map((r) => ({
+        id: r.session.id,
         title: r.session.title,
         kind: KIND_INFO[r.session.kind].label,
         km: round(r.session.distanceM && r.session.distanceM / 1000, 1),
@@ -173,6 +241,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
         status: r.status,
       })),
       nextDays: x.ahead.map((p) => ({
+        id: p.id,
         date: p.date,
         title: p.title,
         kind: KIND_INFO[p.kind].label,
@@ -190,21 +259,28 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
       estimatedFinish: x.race.estimatedFinish,
     },
     appRules: v.advice.map((a) => ({ topic: a.key, text: a.text })),
+    week: x.week,
+    toDebrief: x.toDebrief,
     previousMessages: x.previous.map(({ date, place, title, text }) => ({ date, place, title, text })),
   };
 }
 
+/** Changes when the prompt asks for other messages, so that they are all written again. */
+export const PROMPT_VERSION = 2;
+
 /**
  * The facts whose change calls for new messages: a new night, a new score, an activity, the plan of the
- * day, what the runner wrote about themself. Stress or steps creeping up through the day do not.
+ * next days, what the runner wrote about themself. Stress or steps creeping up through the day do not.
  */
 export function basisOf(f: DayFacts): string {
   return JSON.stringify([
+    PROMPT_VERSION,
     f.date,
     f.recovery.score,
     f.lastNight && [f.lastNight.date, f.lastNight.asleepMin],
-    f.recentActivities.filter((a) => a.date === f.date).map((a) => [a.name, a.km, a.minutes]),
-    f.plan.today.map((s) => [s.title, s.status]),
+    f.toDebrief.map((a) => [a.id, a.km, a.movingMin]),
+    f.plan.today.map((s) => [s.id, s.title, s.status]),
+    f.plan.nextDays.map((s) => [s.id, s.title, s.km, s.minutes]),
     f.aboutRunner,
   ]);
 }

@@ -1,11 +1,12 @@
 <script lang="ts">
   // A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and an adaptation to the day.
   import { KIND_INFO, paceSecPerKm, type SessionResult } from "@fenix/core";
+  import ClaudeMark from "./ClaudeMark.svelte";
   import DoneToggle from "./DoneToggle.svelte";
   import { SPORT_COLORS } from "$lib/charts/palette";
   import { formatDuration, formatInt, formatKm, formatPace } from "$lib/format";
 
-  let { result, adaptation = null, large = false }: { result: SessionResult; adaptation?: string | null; large?: boolean } = $props();
+  let { result, adaptation = null, byClaude = false, large = false }: { result: SessionResult; adaptation?: string | null; byClaude?: boolean; large?: boolean } = $props();
   const s = $derived(result.session);
   const a = $derived(result.activity);
 
@@ -45,7 +46,11 @@
   </div>
   {#if planned}<p class="text-xs text-muted">{planned}</p>{/if}
   {#if s.description}<p class="text-xs leading-relaxed whitespace-pre-line text-faint {large ? '' : 'line-clamp-2'}">{s.description}</p>{/if}
-  {#if adaptation}<p class="mt-1 rounded-lg bg-warn/10 px-3 py-2 text-xs leading-relaxed text-warn">{adaptation}</p>{/if}
+  {#if adaptation}
+    <p class="mt-1 flex gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs leading-relaxed text-warn">
+      {#if byClaude}<span class="mt-0.5 shrink-0" title="Written by Claude from your data"><ClaudeMark size={12} /></span>{/if}{adaptation}
+    </p>
+  {/if}
   {#if a}
     <a href="/activities/{a.id}" class="mt-0.5 text-xs text-muted hover:text-accent">
       ↳ {a.name ?? "Activity"}: {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)}{a.sport !== "other" ? ` · ${formatPace(paceSecPerKm(a.avgSpeed))} /km` : ""}

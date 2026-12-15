@@ -1,4 +1,4 @@
-// Messages of the day written by Claude (see packages/core/src/insights): asked after each sync, only when
+// Messages written by Claude across the app (see packages/core/src/insights): asked after each sync, only when
 // the facts changed (a new night, an activity, the plan of the day), never blocking the sync itself.
 
 import { getSetting, insightRequest, localToday, settleInsights, type Settings } from "@fenix/core";
@@ -20,17 +20,17 @@ export function writeInsights(force = false): Promise<void> {
   current ??= (async () => {
     try {
       const { db } = await getDb();
-      const date = localToday();
-      const req = await insightRequest(db, date, force);
+      const req = await insightRequest(db, localToday(), force);
       if (!req) return;
       insightStatus.writing = true;
       let answer: { stdout: string } | { error: string };
       try {
-        answer = { stdout: await invoke<string>("run_claude", req) };
+        const { system, prompt, schema, model } = req;
+        answer = { stdout: await invoke<string>("run_claude", { system, prompt, schema, model }) };
       } catch (e) {
         answer = { error: errorMessage(e) };
       }
-      insightStatus.last = await settleInsights(db, date, req, answer);
+      insightStatus.last = await settleInsights(db, req, answer);
       if (insightStatus.last.ok) syncStatus.version++;
     } catch (e) {
       console.error("Messages of the day:", errorMessage(e));

@@ -124,7 +124,7 @@
   const day = watchDay();
   const v = $derived(day.view);
   const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, "0")}`;
-  const tip = $derived(v && v.date === today ? strainAdvice(v.effort.strain, v.recovery.score) : null);
+  const tip = $derived(v?.messages.strain ? { ...v.messages.strain, ai: true } : v && v.date === today ? strainAdvice(v.effort.strain, v.recovery.score) : null);
 </script>
 
 <PageHeader title="Strain" daily />

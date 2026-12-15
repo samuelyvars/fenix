@@ -2,8 +2,13 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { LucideIcon } from "@lucide/svelte";
-  type Props = { href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string; note?: string | null; action?: Snippet };
-  let { href, icon: RowIcon, value, color, title, detail, aside, note = null, action }: Props = $props();
+  import ClaudeMark from "./ClaudeMark.svelte";
+  type Props = {
+    href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string;
+    /** Advice under the row; `noteByClaude` when Claude wrote it. */
+    note?: string | null; noteByClaude?: boolean; action?: Snippet;
+  };
+  let { href, icon: RowIcon, value, color, title, detail, aside, note = null, noteByClaude = false, action }: Props = $props();
 </script>
 
 <div class="border-t border-line py-3.5 first:border-0">
@@ -22,5 +27,9 @@
     </a>
     {@render action?.()}
   </div>
-  {#if note}<p class="mt-2.5 ml-14 text-xs leading-relaxed text-warn">{note}</p>{/if}
+  {#if note}
+    <p class="mt-2.5 ml-14 flex gap-2 text-xs leading-relaxed text-warn">
+      {#if noteByClaude}<span class="mt-0.5 shrink-0" title="Written by Claude from your data"><ClaudeMark size={12} /></span>{/if}{note}
+    </p>
+  {/if}
 </div>

@@ -27,7 +27,7 @@
   <img src="docs/screenshots/strain.png" alt="Strain: the day's effort from 0 to 21 and its trend" width="49%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/plan.png" alt="Plan: the week so far against a usual week, sessions planned and done, intensity" width="49%" />
+  <img src="docs/screenshots/plan.png" alt="Plan: the week so far against a usual week, each session ticked by the watch or by hand, intensity" width="49%" />
   <img src="docs/screenshots/activity.png" alt="Activity: a trail run with its map, pace on flat ground and heart rate zones" width="49%" />
 </p>
 <p align="center"><sub>Screenshots use made-up data.</sub></p>
@@ -43,7 +43,7 @@
 - 🏃 **Activities**: search, map, satellite view, heart rate zones, charts, laps and best efforts
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
-- 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick for the gym, and an estimated finish time for each goal race
+- 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick on every session (by the watch when it recorded the run, else by hand), and an estimated finish time for each goal race
 - ✨ **Messages by Claude**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar

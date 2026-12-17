@@ -149,7 +149,7 @@
             {@const done = r.status === "done"}
             <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
               detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(" · ") || "Planned"}
-              aside={done ? "Done" : r.status === "missed" ? "Missed" : "To do"}
+              aside={r.status === "missed" ? "Missed" : undefined}
               note={r.status === "today" ? v.messages.sessions[r.session.id] : null}>
               {#snippet action()}<DoneToggle result={r} />{/snippet}
             </DayRow>

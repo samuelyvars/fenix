@@ -11,14 +11,13 @@
   const s = $derived(result.session);
   const a = $derived(result.activity);
 
-  const STATUS = {
-    done: { label: "Done", cls: "text-good" },
+  /** Only what the tick does not say; done or planned is the tick itself. */
+  const STATUS: Partial<Record<SessionResult["status"], { label: string; cls: string }>> = {
     partial: { label: "Partial", cls: "text-warn" },
     missed: { label: "Missed", cls: "text-bad" },
     today: { label: "Today", cls: "text-ink" },
-    upcoming: { label: "Planned", cls: "text-muted" },
     rest: { label: "Rest", cls: "text-muted" },
-  } as const;
+  };
   const st = $derived(STATUS[result.status]);
 
   const planned = $derived(
@@ -39,9 +38,11 @@
       <span class="shrink-0 text-xs text-faint">{KIND_INFO[s.kind].label}</span>
     </p>
     <span class="flex shrink-0 items-center gap-2">
-      <span class="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] {st.cls}">
-        {st.label}{#if result.completion != null && result.status !== "done"} · {Math.round(result.completion * 100)} %{/if}
-      </span>
+      {#if st}
+        <span class="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] {st.cls}">
+          {st.label}{#if result.completion != null} · {Math.round(result.completion * 100)} %{/if}
+        </span>
+      {/if}
       <DoneToggle {result} />
     </span>
   </div>

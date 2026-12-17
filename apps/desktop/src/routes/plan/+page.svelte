@@ -76,7 +76,8 @@
   );
   // Planned vs done: sessions with a target (rest days aside), and distance.
   const work = $derived(plan.results.filter((r) => r.status !== "rest"));
-  const due = $derived(work.filter((r) => r.session.date <= today));
+  /** Sessions up to today, and later ones already ticked (done ahead). */
+  const due = $derived(work.filter((r) => r.session.date <= today || r.status === "done"));
   const doneCount = $derived(due.filter((r) => r.status === "done").length);
   const plannedKm = $derived(work.reduce((a, r) => a + (r.session.distanceM ?? 0), 0) / 1000);
   const zones = $derived(intensity(inWeek));
@@ -178,7 +179,7 @@
                 <p class="text-xs text-muted">done / planned</p>
               </div>
             </div>
-            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, or anything your watch did not record.</p>
+            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, a run the watch did not record, a session done another day.</p>
           {:else}
             <p class="text-sm text-muted">Nothing planned this week.</p>
             <p class="mt-2 text-xs text-faint">Ask the Coach in Claude Desktop to plan it: sessions show here, next to what you did.</p>

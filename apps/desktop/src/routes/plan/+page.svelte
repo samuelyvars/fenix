@@ -125,7 +125,7 @@
           <p class="text-[13px] text-muted">{s.label}</p>
           <p class="figures mt-2 text-[28px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
           <p class="mt-2 text-xs text-muted">
-            {#if s.avg > 0}{change(s.now, s.avg)} vs {partial ? `your usual by ${DAY_NAMES[lastDay]}` : "4-week average"} ({s.fmt(s.avg)}){:else}No activity the 4 weeks before{/if}
+            {#if s.avg > 0}<span class="text-ink">{change(s.now, s.avg)}</span> vs {s.fmt(s.avg)}, {partial ? `your usual by ${DAY_NAMES[lastDay]}` : "your 4-week average"}{:else}No activity the 4 weeks before{/if}
           </p>
           {#if s.extra}<p class="mt-0.5 text-xs text-faint">{s.extra}</p>{/if}
         </div>

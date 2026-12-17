@@ -78,7 +78,7 @@
                 <div style:width="{(o.stress[s.key] / stressTotal) * 100}%" style:background={s.color}></div>
               {/each}
             </div>
-            <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-faint">
+            <p class="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-faint">
               {#each STRESS as s (s.key)}
                 <span class="inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full" style:background={s.color}></span>{s.label} {Math.round((o.stress[s.key] / stressTotal) * 100)} %</span>
               {/each}

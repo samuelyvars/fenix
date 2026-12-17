@@ -16,15 +16,19 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, the day's advice, activities and health figures" width="100%" />
+  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, messages by Claude, the day on a timeline and the health markers against their usual range" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/sleep.png" alt="Sleep: hours slept out of the need, stages and bedtime advice" width="49%" />
-  <img src="docs/screenshots/recovery.png" alt="Recovery: the score, what it is made of and its history" width="49%" />
+  <img src="docs/screenshots/health.png" alt="Health: HRV, resting heart rate, breathing, sleep, stress and steps over the last 7 days against their normal range" width="49%" />
+  <img src="docs/screenshots/sleep.png" alt="Sleep: hours slept out of the need, sleep debt, bedtime and stages" width="49%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/strain.png" alt="Strain: the day's effort from 0 to 21 and its target" width="49%" />
-  <img src="docs/screenshots/plan.png" alt="Plan: the week's sessions, planned and done" width="49%" />
+  <img src="docs/screenshots/recovery.png" alt="Recovery: the score and what it is made of, each measure against its usual range" width="49%" />
+  <img src="docs/screenshots/strain.png" alt="Strain: the day's effort from 0 to 21 and its trend" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/plan.png" alt="Plan: the week so far against a usual week, sessions planned and done, intensity" width="49%" />
+  <img src="docs/screenshots/activity.png" alt="Activity: a trail run with its map, pace on flat ground and heart rate zones" width="49%" />
 </p>
 <p align="center"><sub>Screenshots use made-up data.</sub></p>
 
@@ -36,10 +40,10 @@
 - 🩺 **Health**: HRV, resting heart rate, breathing, sleep, stress and steps against your own normal range, sleep debt, and what moves your HRV
 - 💚 **Recovery**: a score from 0 to 100, from HRV, sleep, training load, resting heart rate and stress, plus your heart rate through the day
 - ⚡ **Strain**: the day's effort from 0 to 21, with a target that follows your recovery
-- 🏃 **Activities**: map, satellite view, heart rate zones, charts, laps and best efforts
+- 🏃 **Activities**: search, map, satellite view, heart rate zones, charts, laps and best efforts
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
-- 📅 **Plan**: sessions planned against done, a tick for the gym, and an estimated finish time for each goal race
+- 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick for the gym, and an estimated finish time for each goal race
 - ✨ **Messages by Claude**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
 - 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
@@ -53,7 +57,7 @@
 | 🟢 **Recovery** | 0 to 100 % | Am I ready today? | HRV, sleep, training load, resting heart rate, stress |
 | 🔵 **Strain** | 0 to 21 | How hard was my day? | Training load of the day's activities |
 
-Every figure is compared with **your own normal**, not with an average person.
+Every figure is compared with **your own normal range**, where 8 of your last readings out of 10 fall, not with an average person.
 
 > [!NOTE]
 > No night recorded? Recovery still works from your training load, and says it is partial.
@@ -139,6 +143,8 @@ fenix/
 │       ├── garmin/            # Garmin Connect client
 │       ├── sync/              # health import, history then recent days
 │       ├── activities/        # activities and FIT files
+│       ├── day/               # everything about one day, for the screens
+│       ├── health/            # normal ranges, sleep habits, what moves the HRV
 │       ├── readiness/         # recovery score and advice
 │       ├── metrics/           # strain, fitness, trail, records
 │       ├── plan/              # sessions, matched with activities

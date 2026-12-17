@@ -8,7 +8,7 @@
   import { MARKER_FORMAT, STATUS_WORD, toneClass } from "./markers";
 
   import type { Snippet } from "svelte";
-  /** `children`: more about the marker, under its range (the stress levels). */
+  /** `children`: more about the marker, under its chart (the stress levels), so the charts of a row line up. */
   let { marker: m, dates, children }: { marker: HealthMarker; dates: string[]; children?: Snippet } = $props();
   const info = $derived(MARKERS[m.id]);
   const fmt = $derived(MARKER_FORMAT[m.id]);
@@ -37,8 +37,7 @@
   <p class="mt-2 text-xs text-faint">
     {#if m.range}Usual {fmt(m.range.low)} – {fmt(m.range.high)}, from your last {m.range.count} readings{:else}Not enough readings yet for a usual range{/if}
   </p>
-  {@render children?.()}
-  <div class="mt-auto pt-4">
+  <div class="pt-4">
     {#if readings}
       <TimeChart
         {dates}
@@ -62,4 +61,5 @@
       <p class="py-8 text-center text-xs text-faint">No reading in this period.</p>
     {/if}
   </div>
+  {@render children?.()}
 </section>

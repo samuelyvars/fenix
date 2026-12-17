@@ -13,6 +13,12 @@ const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
 const clock = (min: number) => `${pad(min / 60)}:${pad(min % 60)}:00`;
 const wk = (d: string) => (new Date(`${d}T12:00Z`).getUTCDay() + 6) % 7; // Monday 0
 const ins = async (t: any, rows: any[]) => { for (let i = 0; i < rows.length; i += 40) await db.insert(t).values(rows.slice(i, i + 40)); };
+/** A day worn about 22 h: minutes at each stress level, more of them high when the average is. */
+const stressMinutes = (avg: number) => {
+  const high = r(20 + (avg - 20) * 3), medium = r(90 + (avg - 20) * 4), activity = 70, unmeasured = 120;
+  const low = r(420 - (avg - 20) * 4), rest = 1440 - high - medium - low - activity - unmeasured;
+  return { stressRestMin: rest, stressLowMin: low, stressMediumMin: medium, stressHighMin: high, stressActivityMin: activity, stressUnmeasuredMin: unmeasured };
+};
 const daily: any[] = [], sleep: any[] = [], hrv: any[] = [], bb: any[] = [], vo2: any[] = [], acts: any[] = [], metrics: any[] = [];
 // weekday → name, type, sport, km, pace s/km, climb m/km, load, zones share
 const PLAN: Record<number, [string, string, string, number, number, number, number, number[]]> = {
@@ -39,7 +45,7 @@ for (let i = N; i >= 0; i--) {
     metrics.push({ activityId: a, version: 99, gapSpeed: (d / t) * 1.02, bestEfforts: sport === "road" ? JSON.stringify({ 1000: r(238 + rnd() * 14), 5000: r(1300 + rnd() * 60), ...(d >= 10000 ? { 10000: r(2720 + rnd() * 90) } : {}) }) : "{}", climbVam: sport === "trail" ? r(g(760, 40)) : null, climbS: sport === "trail" ? 1500 : null, z2Speed: 2.95, z2S: 1200, z2Zone: "[124,141]" });
   }
   const st = r(Math.max(17, g(28 + 5 * tired, 4))), hi = r(Math.min(100, 70 + g(18, 6))), lo = r(Math.max(8, g(26 - load / 18, 5)));
-  daily.push({ date, steps: r(g(load ? 12800 : 7600, 1500)), stepGoal: 9000, hrMin: 44, hrMax: load ? 178 : 118, hrResting: r(g(47 + 2.5 * tired, 1)), stressAvg: st, stressMax: 88, bodyBatteryMin: lo, bodyBatteryMax: hi, respirationAvg: 14 });
+  daily.push({ date, steps: r(g(load ? 12800 : 7600, 1500)), stepGoal: 9000, hrMin: 44, hrMax: load ? 178 : 118, hrResting: r(g(47 + 2.5 * tired, 1)), stressAvg: st, stressMax: 88, ...stressMinutes(st), bodyBatteryMin: lo, bodyBatteryMax: hi, respirationAvg: 14 });
   const t0 = Date.parse(`${date}T00:00:00`), H = 3600e3;
   bb.push({ date, samples: JSON.stringify([[t0, r(hi - 40)], [t0 + 7 * H, hi], [t0 + 13 * H, r((hi + lo) / 2) + 6], [t0 + 19 * H, lo + 5], [t0 + 23 * H, lo]]) });
   if (w === 3) vo2.push({ date, sport: "running", value: +(51 + 3 * ((N - i) / N)).toFixed(1) });
@@ -88,7 +94,7 @@ await setSetting(db, "lastSync", { at: new Date().toISOString(), ok: true, messa
 await setSetting(db, "heartRateProfile", { maxHr: 190, thresholdHr: 172, restingHr: 47, method: null, zoneFloors: [95, 114, 133, 152, 171], fetchedAt: new Date().toISOString() } as any);
 { // A made-up loop in the mountains, for every activity.
   const n = 900, c = (f: (i: number, a: number) => number) => Array.from({ length: n }, (_, i) => f(i, (i / (n - 1)) * 2 * Math.PI));
-  const track = { t: c((i) => i * 4), dist: c((i) => i * 11.3), lat: c((_, a) => 44.905 + 0.0125 * Math.sin(a)), lon: c((_, a) => 6.615 + 0.018 * Math.cos(a)), alt: c((_, a) => 1380 + 130 * (1 - Math.cos(a))), hr: c((_, a) => r(140 + 15 * Math.sin(a))), speed: c(() => 2.9), cadence: c(() => 172), power: c(() => null) };
+  const track = { t: c((i) => i * 4), dist: c((i) => i * 11.3), lat: c((_, a) => 44.905 + 0.0125 * Math.sin(a) + 0.0035 * Math.sin(2 * a + 0.6)), lon: c((_, a) => 6.615 + 0.018 * Math.cos(a) + 0.0025 * Math.cos(3 * a)), alt: c((_, a) => 1380 + 130 * (1 - Math.cos(a)) + 25 * Math.sin(4 * a)), hr: c((_, a) => r(140 + 15 * Math.sin(a))), speed: c(() => 2.9), cadence: c(() => 172), power: c(() => null) };
   const packed = packTrack(track);
   await ins(schema.activityTrack, acts.map((a) => ({ activityId: a.id, fit: null, track: packed, laps: "[]", packed: true })));
 }

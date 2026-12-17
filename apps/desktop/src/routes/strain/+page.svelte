@@ -255,7 +255,7 @@
       <Card title="Time in heart rate zones">
         <IntensityBar {...zones} />
         <p class="mt-4 text-xs text-faint">
-          {formatDuration(zones.easy + zones.moderate + zones.hard)} with heart rate in this period. Endurance plans usually keep about 80 % easy.
+          {formatDuration(zones.easy + zones.moderate + zones.hard)} with heart rate in this period.
         </p>
       </Card>
 

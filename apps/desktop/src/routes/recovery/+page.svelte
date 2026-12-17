@@ -1,4 +1,6 @@
 <script lang="ts">
+  import MoreRows from "$lib/components/MoreRows.svelte";
+  import { Rows } from "$lib/rows.svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { bandOf, listBodyBattery, loadReadiness, mean, normalRange, rollingMean, type BodyBatteryDay, type FactorKey, type HealthDay, type Readiness } from "@fenix/core";
   import { Activity, Dumbbell, Gauge, HeartPulse, Moon } from "@lucide/svelte";
@@ -104,6 +106,7 @@
   const tableDays = $derived(
     [...days].reverse().filter((d) => d.hrv?.lastNightAvg != null || d.restingHr != null || d.fullDay),
   );
+  const dayRows = new Rows(() => tableDays);
 </script>
 
 <PageHeader title="Recovery" daily />
@@ -278,9 +281,9 @@
 
     <Card title="Days" aside="{count(fullDays.length, 'day')} worn 12 h or more, of {days.length}">
       {#if tableDays.length}
-        <div class="max-h-[420px] overflow-y-auto">
+        <div>
           <table class="w-full text-sm">
-            <thead class="sticky top-0 bg-surface text-left text-[11px] text-muted">
+            <thead class="text-left text-[11px] text-muted">
               <tr>
                 <th class="py-2 font-medium">Day</th>
                 <th class="py-2 text-right font-medium">HRV (ms)</th>
@@ -292,7 +295,7 @@
               </tr>
             </thead>
             <tbody class="tabular-nums">
-              {#each tableDays as d (d.date)}
+              {#each dayRows.shown as d (d.date)}
                 <tr class="border-t border-line">
                   <td class="py-1.5 text-muted">{formatShortDay(d.date)}</td>
                   <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "–"}</td>
@@ -305,6 +308,7 @@
               {/each}
             </tbody>
           </table>
+          <MoreRows rows={dayRows} />
         </div>
       {:else}
         <p class="text-sm text-muted">No reliable reading in this period.</p>

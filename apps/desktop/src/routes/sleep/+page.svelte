@@ -1,4 +1,6 @@
 <script lang="ts">
+  import MoreRows from "$lib/components/MoreRows.svelte";
+  import { Rows } from "$lib/rows.svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { addDays, clockLabel, clockMinutes, loadHealthDays, mean, rollingMean, sleepHabits, type HealthDay, type SleepHabits } from "@fenix/core";
   import { AlarmClock, Clock, Hourglass, Moon, Percent, Star, Wind } from "@lucide/svelte";
@@ -103,6 +105,7 @@
   const longest = $derived(Math.max(1, ...stages.map((x) => x.s ?? 0)));
 
   const slotWord = $derived(s?.unit === "week" ? "Weekly average" : "Night");
+  const nightRows = new Rows(() => [...nights].reverse());
 </script>
 
 <PageHeader title="Sleep" daily />
@@ -251,9 +254,9 @@
 
     <Card title="Nights">
       {#if nights.length}
-        <div class="max-h-[420px] overflow-y-auto">
+        <div>
           <table class="w-full text-sm">
-            <thead class="sticky top-0 bg-surface text-left text-[11px] text-muted">
+            <thead class="text-left text-[11px] text-muted">
               <tr>
                 <th class="py-2 font-medium">Night ending</th>
                 <th class="py-2 font-medium">Bedtime</th>
@@ -269,7 +272,7 @@
               </tr>
             </thead>
             <tbody class="tabular-nums">
-              {#each [...nights].reverse() as n (n.date)}
+              {#each nightRows.shown as n (n.date)}
                 <tr class="border-t border-line">
                   <td class="py-1.5 text-muted">{formatShortDay(n.date)}</td>
                   <td class="py-1.5">{formatClock(n.startLocal)}</td>
@@ -285,6 +288,7 @@
               {/each}
             </tbody>
           </table>
+          <MoreRows rows={nightRows} />
         </div>
       {:else}
         <p class="text-sm text-muted">No night in this period.</p>

@@ -26,11 +26,11 @@ export const SPORT_LABELS = { road: "Road", trail: "Trail", other: "Other" } as 
 
 export const LOAD_COLORS = { fitness: COLORS.strain, fatigue: COLORS.vital } as const;
 
-/** Heart rate intensity (zones 1-2 / 3 / 4-5), from deep to light blue. Always labelled with text. */
+/** Heart rate intensity: zones 1-2 / 3 / 4-5. */
 export const INTENSITY = [
-  { key: "easy", label: "Easy", zones: "zones 1-2", color: "#2a5f96" },
-  { key: "moderate", label: "Moderate", zones: "zone 3", color: "#4a9df0" },
-  { key: "hard", label: "Hard", zones: "zones 4-5", color: "#b9dbff" },
+  { key: "easy", label: "Easy", zones: "zones 1-2" },
+  { key: "moderate", label: "Moderate", zones: "zone 3" },
+  { key: "hard", label: "Hard", zones: "zones 4-5" },
 ] as const;
 
 /** Sleep stages, from deep to light violet; awake is not sleep, so it is gray. */

@@ -1,10 +1,11 @@
 // One calendar day with everything the screens show about it: recovery, sleep, strain, plan,
-// and how each measure compares with the 30 days before.
+// and how each measure compares with the runner's normal range (health/range.ts).
 
 import type { Db } from "../db/driver.ts";
 import { listActivities, type Activity } from "../activities/queries.ts";
 import { heartRateOn, lastNight, loadHealthDays, type HealthDay, type HeartRateDay, type Sleep } from "../health/days.ts";
-import { mean, type Maybe } from "../health/stats.ts";
+import { RANGE_DAYS, normalRange, statusOf } from "../health/range.ts";
+import type { Maybe } from "../health/stats.ts";
 import type { LoadDay } from "../metrics/load.ts";
 import { strain, strainTarget } from "../metrics/strain.ts";
 import { intensity } from "../metrics/summary.ts";
@@ -15,27 +16,29 @@ import { loadReadiness } from "../readiness/queries.ts";
 import { DEFAULT_NEED_MIN, type Readiness } from "../readiness/score.ts";
 import { addDays } from "../sync/dates.ts";
 
-/** Days each measure is compared with. */
-export const COMPARE_DAYS = 30;
-/** Readings needed in those days to compare. */
-export const MIN_COMPARE = 5;
+/** Days of training compared with: training volume changes with the block, a year back would say little. */
+export const TRAINING_COMPARE_DAYS = 30;
 
 export type Trend = {
+  value: number;
+  /** The runner's usual value (median) and normal range: 8 readings out of 10 fall in it. */
   usual: number;
+  low: number;
+  high: number;
+  /** Outside the range, up or down; "same" inside it. */
   direction: "up" | "down" | "same";
-  /** "neutral" when neither way is better (training volume). */
+  /** "neutral" when neither way is better (training volume) or inside the range. */
   tone: "good" | "bad" | "neutral";
 };
 
-/** A value against the usual one; null with fewer than MIN_COMPARE earlier readings. `margin`: share of the usual value that still counts as usual. */
+/** A value against the normal range of the earlier readings (oldest first); null without enough of them. `margin`: see normalRange. */
 export function trend(value: Maybe, earlier: Maybe[], better: "up" | "down" | null, margin = 0.05): Trend | null {
-  const base = earlier.filter((v): v is number => v != null);
-  if (value == null || base.length < MIN_COMPARE) return null;
-  const usual = mean(base)!;
-  const diff = value - usual;
-  if (Math.abs(diff) <= Math.abs(usual) * margin) return { usual, direction: "same", tone: "neutral" };
-  const direction = diff > 0 ? "up" : "down";
-  return { usual, direction, tone: better == null ? "neutral" : direction === better ? "good" : "bad" };
+  const r = value == null ? null : normalRange(earlier, margin);
+  if (value == null || !r) return null;
+  const s = statusOf(value, r);
+  const direction = s === "high" ? "up" : s === "low" ? "down" : "same";
+  const tone = direction === "same" || better == null ? "neutral" : direction === better ? "good" : "bad";
+  return { value, usual: r.usual, low: r.low, high: r.high, direction, tone };
 }
 
 export type SleepFigures = {
@@ -96,9 +99,9 @@ export type DayView = {
 };
 
 export async function loadDay(db: Db, date: string, today: string): Promise<DayView> {
-  const start = addDays(date, -COMPARE_DAYS);
+  const start = addDays(date, -TRAINING_COMPARE_DAYS);
   const [health, ready, acts, night, planned, heartRate, messages] = await Promise.all([
-    loadHealthDays(db, start, date),
+    loadHealthDays(db, addDays(date, -RANGE_DAYS), date),
     loadReadiness(db, start, date),
     listActivities(db, start, date),
     lastNight(db, date),
@@ -143,7 +146,8 @@ export async function loadDay(db: Db, date: string, today: string): Promise<DayV
     trends: {
       hrv: trend(day.hrv?.lastNightAvg, past((d) => d.hrv?.lastNightAvg), "up"),
       restingHr: trend(day.restingHr, past((d) => d.restingHr), "down", 0.02),
-      respiration: trend(day.sleep?.respirationAvg, pastSleep((s) => s.respirationAvg), null),
+      // Breathing up at night is one of the first signs of an illness.
+      respiration: trend(day.sleep?.respirationAvg, pastSleep((s) => s.respirationAvg), "down", 0.02),
       stress: trend(day.fullDay ? day.daily?.stressAvg : null, past((d) => (d.fullDay ? d.daily?.stressAvg : null)), "down"),
       asleep: trend(day.sleep?.sleepS, pastSleep((s) => s.sleepS), "up"),
       sleepPerformance: trend(sleep?.performance, pastSleep((s) => sleepFigures(s).performance), "up"),

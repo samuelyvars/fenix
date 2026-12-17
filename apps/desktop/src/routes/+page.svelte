@@ -1,10 +1,10 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import {
-    addDays, bandOf, isRun, KIND_INFO, listPlanned, loadActivityStats, localToday, matchPlan, nextGoalRace, raceEstimates, STRAIN_MAX, strain, totals,
+    addDays, bandOf, isRun, KIND_INFO, listBodyBattery, listPlanned, loadActivityStats, localToday, matchPlan, nextGoalRace, raceEstimates, STRAIN_MAX, strain, totals,
     vo2maxHistory, weekStart, type Activity, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
-  import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Moon, Activity as Pulse, Wind } from "@lucide/svelte";
+  import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Activity as Pulse, Wind } from "@lucide/svelte";
   import ClaudeMark from "$lib/components/ClaudeMark.svelte";
   import LoadCard from "$lib/components/home/LoadCard.svelte";
   import WeekCard from "$lib/components/home/WeekCard.svelte";
@@ -17,8 +17,10 @@
   import Ring from "$lib/components/Ring.svelte";
   import Tip from "$lib/components/Tip.svelte";
   import MiniBars from "$lib/charts/MiniBars.svelte";
+  import DayTimeline from "$lib/charts/DayTimeline.svelte";
+  import TrendKey from "$lib/components/TrendKey.svelte";
   import { COLORS } from "$lib/charts/palette";
-  import { bandColor, viewedDate, watchDay } from "$lib/day.svelte";
+  import { bandColor, partialNote, viewedDate, watchDay } from "$lib/day.svelte";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
@@ -38,6 +40,7 @@
   };
   let race = $state<(GoalRace & { daysLeft: number; estimate: RaceEstimate | undefined }) | null>(null);
   let week = $state<Week | null>(null);
+  let battery = $state.raw<[number, number][]>([]);
   $effect(() => {
     void syncStatus.version;
     const date = viewedDate();
@@ -46,7 +49,10 @@
       .then(async ({ db }) => {
         const today = localToday();
         const [start, end] = [weekStart(date), addDays(weekStart(date), 6)];
-        const [r, acts, planned, vo2] = await Promise.all([nextGoalRace(db, date), loadActivityStats(db, start, end), listPlanned(db, start, addDays(date, 7)), vo2maxHistory(db)]);
+        const [r, acts, planned, vo2, levels] = await Promise.all([
+          nextGoalRace(db, date), loadActivityStats(db, start, end), listPlanned(db, start, addDays(date, 7)), vo2maxHistory(db), listBodyBattery(db, date, date),
+        ]);
+        battery = levels[0]?.samples ?? [];
         const work = matchPlan(planned.filter((p) => p.date <= end), acts, today).results.filter((x) => x.status !== "rest");
         const vo2On = (d: string) => vo2.findLast((x) => x.date <= d)?.value ?? null;
         const [now, before] = [vo2On(date), vo2On(addDays(date, -30))];
@@ -103,7 +109,7 @@
       fill: v.sleep ? v.sleep.performance / 100 : null, color: COLORS.sleep, value: n(v.sleep?.performance), unit: v.sleep ? "%" : undefined,
       ariaLabel: v.sleep ? `Sleep ${v.sleep.performance} % of the need` : "No night recorded",
     })}
-    {@render dial("/recovery", "Recovery", score != null && v.recovery.coverage < 1 ? "partial" : "", {
+    {@render dial("/recovery", "Recovery", partialNote(v.recovery), {
       fill: score == null ? null : score / 100, color, value: n(score), unit: score == null ? undefined : "%", partial: !v.recovery.night,
       ariaLabel: score == null ? "No recovery score" : `Recovery ${score} %`,
     })}
@@ -127,13 +133,14 @@
     <Tip items={[v.messages.today, v.messages.tonight]} />
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
-      <Card title="My day">
+      <Card title="Your day" aside={v.sleep ? `slept ${formatDuration(v.health.sleep!.sleepS)}, ${v.sleep.performance} % of your need` : undefined}>
+        <DayTimeline date={v.date} sleep={v.health.sleep} activities={v.activities} {battery} now={v.date === appState.today ? new Date() : null} />
+        <p class="mt-2 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint">
+          <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-sleep/60"></span>sleep</span>
+          <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full bg-accent"></span>Body Battery{battery.length ? ` ${battery[0]![1]} → ${battery.at(-1)![1]}` : ", not worn"}</span>
+          {#if v.activities.length}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-strain"></span>activities</span>{/if}
+        </p>
         <div class="flex flex-col gap-2">
-          {#if v.health.sleep}
-            {@const s = v.health.sleep}
-            <DayRow href="/sleep" icon={Moon} color={COLORS.sleep} value="{Math.floor(s.sleepS / 3600)}:{String(Math.floor((s.sleepS % 3600) / 60)).padStart(2, '0')}"
-              title="Sleep" detail="{v.sleep!.performance} % of your need" aside="{formatClock(s.startLocal)}&#10;{formatClock(s.endLocal)}" />
-          {/if}
           {#each v.activities as a (a.id)}
             <DayRow href="/activities/{a.id}" icon={isRun(a) ? Footprints : Dumbbell} color={COLORS.strain} value={strain(a.trainingLoad ?? 0).toFixed(1)}
               title={a.name ?? "Activity"} detail={activityDetail(a)} aside="{formatClock(a.startLocal)}&#10;{endClock(a)}" />
@@ -147,21 +154,25 @@
               {#snippet action()}<DoneToggle result={r} />{/snippet}
             </DayRow>
           {/each}
-          {#if !v.health.sleep && !v.activities.length && !open.length}
-            <p class="py-6 text-center text-sm text-muted">{rest ? `Rest day: ${rest.session.title}` : "Nothing recorded or planned."}</p>
+          {#if !v.activities.length && !open.length}
+            <p class="py-3 text-sm text-muted">{rest ? `Rest day: ${rest.session.title}` : "No training recorded or planned."}</p>
           {/if}
         </div>
       </Card>
 
-      <Card title="Health monitor" aside={v.recovery.night ? undefined : "No night recorded"}>
+      <Card title="Health markers" aside={v.recovery.night ? undefined : "No night recorded"}>
         <div class="-mt-2 -mb-3">
           <MetricRow icon={Pulse} label="HRV" value={n(v.health.hrv?.lastNightAvg)} unit="ms" trend={v.trends.hrv} />
           <MetricRow icon={HeartPulse} label="Resting HR" value={n(v.health.restingHr)} unit="bpm" trend={v.trends.restingHr} />
-          <MetricRow icon={Wind} label="Breathing" value={v.health.sleep?.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} />
+          <MetricRow icon={Wind} label="Breathing" value={v.health.sleep?.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
           <MetricRow icon={Gauge} label="Stress" value={v.health.fullDay ? n(bb?.stressAvg) : "–"} trend={v.trends.stress} />
           <MetricRow icon={BatteryMedium} label="Body Battery" value={bb?.bodyBatteryMin == null ? "–" : `${bb.bodyBatteryMin}–${bb.bodyBatteryMax}`} />
           <MetricRow icon={Heart} label="Heart rate" value={v.heartRate?.minHr == null ? "–" : `${v.heartRate.minHr}–${v.heartRate.maxHr}`} unit="bpm" />
           <MetricRow icon={Footprints} label="Steps" value={bb?.steps == null ? "–" : formatInt(bb.steps)} trend={v.trends.steps} />
+        </div>
+        <div class="flex items-end justify-between gap-4">
+          <TrendKey />
+          <a href="/health" class="shrink-0 text-xs text-muted hover:text-ink">Trends on Health →</a>
         </div>
       </Card>
     </div>

@@ -2,7 +2,7 @@
 // fenix.db is created in the app's config folder
 // (~/Library/Application Support/fr.fenix.desktop/ on macOS).
 
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { appConfigDir, join } from "@tauri-apps/api/path";
 import Database from "@tauri-apps/plugin-sql";
 import { createDb, migrate, pendingMigrations, type Db, type SqlDriver } from "@fenix/core";
@@ -22,6 +22,8 @@ async function open(): Promise<AppDb> {
       return { rowsAffected: r.rowsAffected };
     },
     select: (sql, params = []) => sqlite.select(sql, params),
+    // One transaction, opened on the native side (src-tauri/src/db.rs).
+    batch: (statements) => invoke("db_batch", { db: sqlite.path, statements }),
   };
   // WAL: lets the MCP server read the database while the app writes.
   await driver.select("PRAGMA journal_mode = WAL");

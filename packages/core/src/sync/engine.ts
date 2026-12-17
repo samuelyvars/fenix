@@ -14,7 +14,7 @@
 // Requests go through the client: 1 per second, retries on 429 / 5xx.
 
 import { and, eq, gte, lte, min, sql } from "drizzle-orm";
-import type { Db } from "../db/driver.ts";
+import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { rawPayload, syncState } from "../db/schema.ts";
 import { getSetting, setSetting } from "../db/settings.ts";
 import { describeGarminError, type GarminClient } from "../garmin/client.ts";
@@ -23,6 +23,7 @@ import { DATASETS, type Dataset, type DatasetId } from "./datasets.ts";
 import { parseHeartRateZones } from "./parse.ts";
 import { activitiesToFetch, fetchActivityFile, syncActivityList } from "../activities/sync.ts";
 import { computeActivityMetrics } from "../metrics/store.ts";
+import { packTracks } from "../activities/pack.ts";
 
 export const RECENT_DAYS = 3;
 const HR_ZONES_PATH = "/biometric-service/heartRateZones/v2";
@@ -71,25 +72,30 @@ async function saveState(db: Db, dataset: DatasetId | "activities", patch: Parti
     .onConflictDoUpdate({ target: syncState.dataset, set: patch });
 }
 
-/** Replaces the rows (and raw responses) of [start, end] with what Garmin just returned. */
+/**
+ * Replaces the rows (and raw responses) of [start, end] with what Garmin just returned, in one
+ * transaction: the range is never seen empty, nor left half written.
+ */
 async function store(db: Db, ds: Dataset, start: string, end: string, items: { date: string; raw: unknown }[]) {
   const table = ds.table as any;
   const rows = items.flatMap((i) => ds.parse(i.raw));
-  await db.delete(table).where(and(gte(table.date, start), lte(table.date, end)));
-  for (let i = 0; i < rows.length; i += INSERT_BATCH) await db.insert(table).values(rows.slice(i, i + INSERT_BATCH));
-
-  await db
-    .delete(rawPayload)
-    .where(and(eq(rawPayload.endpoint, ds.endpoint), gte(rawPayload.itemKey, start), lte(rawPayload.itemKey, end)));
   const raws = items.map((i) => ({ endpoint: ds.endpoint, itemKey: i.date, status: 200, body: JSON.stringify(i.raw) }));
+  const writes: Write[] = [
+    db.delete(table).where(and(gte(table.date, start), lte(table.date, end))),
+    db.delete(rawPayload).where(and(eq(rawPayload.endpoint, ds.endpoint), gte(rawPayload.itemKey, start), lte(rawPayload.itemKey, end))),
+  ];
+  for (let i = 0; i < rows.length; i += INSERT_BATCH) writes.push(db.insert(table).values(rows.slice(i, i + INSERT_BATCH)));
   for (let i = 0; i < raws.length; i += INSERT_BATCH)
-    await db
-      .insert(rawPayload)
-      .values(raws.slice(i, i + INSERT_BATCH))
-      .onConflictDoUpdate({
-        target: [rawPayload.endpoint, rawPayload.itemKey],
-        set: { body: sql`excluded.body`, fetchedAt: sql`excluded.fetched_at` },
-      });
+    writes.push(
+      db
+        .insert(rawPayload)
+        .values(raws.slice(i, i + INSERT_BATCH))
+        .onConflictDoUpdate({
+          target: [rawPayload.endpoint, rawPayload.itemKey],
+          set: { body: sql`excluded.body`, fetchedAt: sql`excluded.fetched_at` },
+        }),
+    );
+  await writeAll(db, writes);
   return rows.length;
 }
 
@@ -211,7 +217,8 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
     });
     current = null;
 
-    // Metrics of each activity's track: no request, only what is missing or outdated.
+    // Local work, no request: tracks stored before packing existed, then the metrics missing or outdated.
+    await packTracks(db);
     await computeActivityMetrics(db, await getSetting(db, "heartRateProfile"));
 
     // Recent days are fetched again every time, so rows written say little: new activities do.

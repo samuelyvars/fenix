@@ -6,6 +6,8 @@ import { getDb } from "./db";
 import { apiKey, getGarminClient } from "./garmin";
 import { errorMessage } from "./format";
 import { writeInsights } from "./insights.svelte";
+import { DEMO } from "./state.svelte";
+import { log } from "./log";
 
 export const syncStatus = $state({
   running: false,
@@ -28,6 +30,7 @@ export function syncNow(): Promise<void> {
     syncStatus.running = true;
     syncStatus.progress = null;
     try {
+      if (DEMO) return;
       const { db } = await getDb();
       syncStatus.noKey = !(await apiKey.status()).exists;
       if (syncStatus.noKey) return;
@@ -35,10 +38,12 @@ export function syncNow(): Promise<void> {
       void writeInsights();
     } catch (e) {
       // runSync has already saved the error in lastSync; this covers failures before it starts.
-      console.error("Sync failed:", errorMessage(e));
+      log.error(`Sync failed: ${errorMessage(e)}`);
     } finally {
       try {
         syncStatus.last = await getSetting((await getDb()).db, "lastSync");
+        const last = syncStatus.last;
+        if (last && !DEMO && !syncStatus.noKey) (last.ok ? log.info : log.error)(`Sync: ${last.message} (${last.requests} requests)`);
       } catch {
         /* database unavailable: shown elsewhere */
       }

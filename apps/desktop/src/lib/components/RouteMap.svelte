@@ -4,6 +4,7 @@
   ⌘ + scroll to zoom, so the page keeps scrolling normally.
 -->
 <script lang="ts">
+  import { log } from "$lib/log";
   import { onDestroy, onMount } from "svelte";
   import * as maplibregl from "maplibre-gl";
   import "maplibre-gl/dist/maplibre-gl.css";
@@ -82,7 +83,7 @@
     // A missing tile is not worth a message; a style that cannot load is.
     map.on("error", (e) => {
       if (!ready) failed = e.error?.message ?? "unknown error";
-      console.error("Map error", e.error);
+      log.warn(`Map: ${e.error?.message ?? e.error}`);
     });
     map.on("load", () => {
       const m = map!;

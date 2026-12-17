@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { addDays, createDb, migrate, parseActivityListItem, parseDailySummary, parseHrv, parseSleep, schema, setSetting } from "@fenix/core";
+import { addDays, createDb, migrate, newerSchema, parseActivityListItem, parseDailySummary, parseHrv, parseSleep, schema, setSetting } from "@fenix/core";
 import { nodeSqliteDriver } from "@fenix/core/db/node";
 import { activityListItem } from "../../core/src/activities/fixtures.ts";
 import { dailySummaryItem, hrvItem, sleepItem } from "../../core/src/sync/fixtures.ts";
@@ -14,7 +14,7 @@ import { registerTools } from "./tools.ts";
 
 const TODAY = "2026-12-12"; // a Saturday
 
-async function setup() {
+async function setup(check?: () => Promise<void>) {
   const driver = nodeSqliteDriver(":memory:");
   await migrate(driver);
   const db = createDb(driver);
@@ -34,7 +34,7 @@ async function setup() {
   await setSetting(db, "heartRateProfile", { method: "HR_MAX", maxHr: 190, thresholdHr: 172, restingHr: 50, zoneFloors: [100, 120, 140, 160, 175], fetchedAt: TODAY });
 
   const server = new McpServer({ name: "test", version: "0" }, { instructions: INSTRUCTIONS });
-  registerTools(server, db, { today: () => TODAY });
+  registerTools(server, db, { today: () => TODAY, check });
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -84,6 +84,12 @@ test("read tools answer with plain units", async () => {
   const load = await call("get_training_load", { days: 14 });
   assert.equal(load.data.days.length, 14);
   assert.equal(load.data.days.at(-1).date, TODAY);
+  // A long range: days of the last 6 weeks, every week with its figures on its last day.
+  const long = await call("get_training_load", { days: 70 });
+  assert.equal(long.data.days.length, 42);
+  assert.equal(long.data.weeks.length, 11);
+  assert.ok(long.data.weeks.every((w: { fitness?: number }) => typeof w.fitness === "number"));
+  assert.equal(long.data.weeks.at(-1).fitness, long.data.days.at(-1).fitness);
 
   const health = await call("get_health", { days: 3 });
   assert.equal(health.data.length, 3);
@@ -174,4 +180,19 @@ test("activity detail: laps from 1, speed for team sports", async () => {
   assert.equal(data.speed.sprintsAbove20Kmh, 1);
   assert.equal(data.pace, undefined);
   assert.equal(data.laps[0].avgSpeedKmh, 10.8);
+});
+
+test("a database migrated by a newer app is refused, with what to do", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  await migrate(driver);
+  assert.equal(await newerSchema(driver), false);
+  await driver.execute("INSERT INTO __migrations (id, applied_at) VALUES ('9999_from_the_future', 0)", []);
+  assert.equal(await newerSchema(driver), true);
+
+  const { call } = await setup(async () => {
+    if (await newerSchema(driver)) throw new Error("Fenix was updated: restart Claude Desktop.");
+  });
+  const r = await call("get_today");
+  assert.equal(r.error, true);
+  assert.match(r.text, /restart Claude Desktop/);
 });

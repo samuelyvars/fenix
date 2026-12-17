@@ -7,6 +7,7 @@ import { getSetting, listPlanned, loadTodayReadiness, localToday, syncDue } from
 import { backUp, hasBackup, refreshBackups } from "./backup.svelte";
 import { getDb } from "./db";
 import { errorMessage, formatClock } from "./format";
+import { log } from "./log";
 import { appState } from "./state.svelte";
 import { lastAttempt, syncNow, syncStatus } from "./sync.svelte";
 
@@ -31,7 +32,7 @@ function localIso(iso: string) {
 }
 
 /** Runs a job without letting its failure stop the others. */
-const attempt = (name: string, job: Promise<unknown>) => job.catch((e) => console.error(`${name} failed:`, errorMessage(e)));
+const attempt = (name: string, job: Promise<unknown>) => job.catch((e) => log.error(`${name} failed: ${errorMessage(e)}`));
 
 let retryBackupAt = 0;
 

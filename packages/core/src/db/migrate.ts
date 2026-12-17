@@ -29,6 +29,13 @@ export async function pendingMigrations(driver: SqlDriver, migrations: Migration
   return migrations.filter((m) => !done.has(m.id)).map((m) => m.id);
 }
 
+/** Whether the database has migrations this code does not know: a newer version of the app migrated it. */
+export async function newerSchema(driver: SqlDriver, migrations: Migration[] = MIGRATIONS): Promise<boolean> {
+  const known = new Set(migrations.map((m) => m.id));
+  const rows = await driver.select<{ id: string }>("SELECT id FROM __migrations").catch(() => []);
+  return rows.some((r) => !known.has(r.id));
+}
+
 /** Id of the last applied migration (null if the database is empty). */
 export async function schemaVersion(driver: SqlDriver): Promise<string | null> {
   const rows = await driver.select<{ id: string }>(

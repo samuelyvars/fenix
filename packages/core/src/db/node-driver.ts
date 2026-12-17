@@ -19,6 +19,16 @@ export function nodeSqliteDriver(path: string): SqlDriver & { close(): void } {
     async select<T>(sql: string, params?: SqlParam[]) {
       return db.prepare(sql).all(...norm(params)) as T[];
     },
+    async batch(statements) {
+      db.exec("BEGIN");
+      try {
+        for (const s of statements) db.prepare(s.sql).run(...norm(s.params));
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
     close: () => db.close(),
   };
 }

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createDb } from "./driver.ts";
+import { createDb, writeAll } from "./driver.ts";
+import { plannedSession } from "./schema.ts";
 import { migrate, pendingMigrations, schemaVersion, tableCounts } from "./migrate.ts";
 import { nodeSqliteDriver } from "./node-driver.ts";
 import { getSetting, setSetting, deleteSetting } from "./settings.ts";
@@ -40,4 +41,15 @@ test("reading / writing settings", async () => {
   await deleteSetting(db, "apiKeyExpiresOn");
   assert.equal(await getSetting(db, "apiKeyExpiresOn"), null);
   driver.close();
+});
+
+test("writes in a batch go in together, or not at all", async () => {
+  const driver = nodeSqliteDriver(":memory:");
+  await migrate(driver);
+  const db = createDb(driver);
+  const session = (id: number) => ({ id, date: "2026-06-30", kind: "easy" as const, sport: "road" as const, title: `Run ${id}` });
+  await writeAll(db, [db.insert(plannedSession).values(session(1)), db.insert(plannedSession).values(session(2))]);
+  await assert.rejects(writeAll(db, [db.delete(plannedSession), db.insert(plannedSession).values(session(3)), db.insert(plannedSession).values(session(3))]));
+  assert.deepEqual((await db.select().from(plannedSession)).map((s) => s.id), [1, 2], "the failed batch left nothing behind");
+  await writeAll(db, []);
 });

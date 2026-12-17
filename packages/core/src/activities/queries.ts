@@ -3,6 +3,7 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, activityMetrics, activityTrack, rawPayload } from "../db/schema.ts";
+import { unpackTrack } from "./pack.ts";
 import { parseActivityDetails, type ActivityDetails } from "./details.ts";
 import type { Lap, Track } from "./fit.ts";
 import type { Sport } from "./parse.ts";
@@ -30,7 +31,7 @@ export async function getActivity(
 } | null> {
   const a = (await db.select().from(activity).where(eq(activity.id, id)))[0];
   if (!a) return null;
-  const t = (await db.select({ track: activityTrack.track, laps: activityTrack.laps, error: activityTrack.error })
+  const t = (await db.select({ track: activityTrack.track, packed: activityTrack.packed, laps: activityTrack.laps, error: activityTrack.error })
     .from(activityTrack)
     .where(eq(activityTrack.activityId, id)))[0];
   const metrics = (await db.select().from(activityMetrics).where(eq(activityMetrics.activityId, id)))[0] ?? null;
@@ -40,7 +41,7 @@ export async function getActivity(
     activity: a,
     details: parseActivityDetails(raw?.body ? JSON.parse(raw.body) : {}),
     metrics,
-    track: t?.track ? (JSON.parse(t.track) as Track) : null,
+    track: t ? unpackTrack(t) : null,
     laps: t?.laps ? (JSON.parse(t.laps) as Lap[]) : [],
     error: t?.error ?? null,
   };

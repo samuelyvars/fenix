@@ -5,6 +5,7 @@
 
 mod backup;
 mod claude;
+mod db;
 mod tray;
 
 use std::fs;
@@ -86,6 +87,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_http::init())
+        // ~/Library/Logs/fr.fenix.desktop/Fenix.log (src/lib/log.ts), and the terminal in development.
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(tauri_plugin_log::log::LevelFilter::Info)
+                .max_file_size(1_000_000)
+                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(3))
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN])))
         .invoke_handler(tauri::generate_handler![
             api_key_status,
@@ -98,6 +107,7 @@ pub fn run() {
             backup::backup_finish,
             backup::backup_list,
             claude::run_claude,
+            db::db_batch,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

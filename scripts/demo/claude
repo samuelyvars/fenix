@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+// Stand-in for Claude Code in the demo app (run.sh links it where the app looks, in the demo home):
+// answers like `claude -p --output-format json --json-schema …`, with fixed fictional messages
+// that use the ids of the sessions and activities it was given. Never calls any model.
+
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const prompt = readFileSync(0, "utf8");
+const facts = JSON.parse(prompt.slice(prompt.indexOf("\n") + 1));
+// What the app sent, to look at while working on the prompt.
+writeFileSync(join(process.env.HOME, "last-facts.json"), JSON.stringify(facts, null, 1));
+
+const m = (title, text) => ({ title, text });
+const next = facts.plan.nextDays[0];
+const answer = {
+  today: m("Intervals are on", "Recovery at 77 % and your HRV back to its usual: the 8 × 400 m fits today."),
+  tonight: m("Lights out by 22:45", "8 h tonight keeps Friday's tempo fresh. In bed by 22:45 for your usual 07:00 wake-up."),
+  sleep: m("Regular, a little short", "Six nights out of seven within 20 minutes of 23:00, but two under 7 h: the late wake-ups are what you lose."),
+  recovery: m("Rested, legs still loaded", "A good night and a steady HRV carry the score; Sunday's long trail run still weighs on the load part."),
+  strain: m("Target reached", "The intervals put you at 12.4, inside today's 8 to 14: nothing more today, an easy jog tomorrow at most."),
+  load: m("Building, as planned", "Fatigue a little above fitness after a 52 km week: normal in a build block, 90 days from the half. Next week's lighter days will bring form back."),
+  health: m("Steady, one thing to watch", "HRV and resting HR sit inside your range. Breathing at night has crept up over two weeks: if a cold comes, it was the first sign."),
+  week: m("One session in, four to go", "Intervals done at 95 %. The tempo on Friday is the key session; keep Wednesday's easy run truly easy."),
+  alert: [m("Resting HR up three mornings", "48, 51 then 53 bpm with HRV slipping: keep today easy and see if it settles.")],
+  sessions: next ? [{ id: next.id, text: "Make it 35 minutes rather than 45: yesterday's intervals were faster than planned." }] : [],
+  activities: facts.toDebrief.map((a) => ({
+    id: a.id,
+    ...m("Even reps, steady heart", "Your 400s stayed within 3 seconds of each other and your heart rate settled back to 120 between reps, faster than in your last three track sessions. The cool-down was short: give it 10 minutes next time."),
+  })),
+};
+process.stdout.write(JSON.stringify({ type: "result", is_error: false, result: "", structured_output: answer }));

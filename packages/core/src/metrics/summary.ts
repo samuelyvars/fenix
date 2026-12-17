@@ -1,9 +1,10 @@
 // Aggregates over activities for the Strain and Plan screens: totals, weeks, intensity, records.
 
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, activityMetrics, vo2max } from "../db/schema.ts";
-import { addDays } from "../sync/dates.ts";
+import { addDays, minDate } from "../sync/dates.ts";
+import { loadSeries, type LoadDay } from "./load.ts";
 import { BEST_EFFORT_DISTANCES } from "./track.ts";
 
 export type ActivityMetrics = typeof activityMetrics.$inferSelect;
@@ -12,13 +13,24 @@ export type ActivityStats = typeof activity.$inferSelect & { metrics: ActivityMe
 /** Activities with their computed metrics, oldest first (all of them without dates). */
 export async function loadActivityStats(db: Db, start?: string, end?: string): Promise<ActivityStats[]> {
   const where = [start ? gte(activity.date, start) : undefined, end ? lte(activity.date, end) : undefined].filter((w) => w !== undefined);
+  const inRange = where.length ? and(...where) : undefined;
   // Two queries, not a join: both tables have a gap_speed column (see db/driver.ts).
   const [acts, metrics] = await Promise.all([
-    db.select().from(activity).where(where.length ? and(...where) : undefined).orderBy(asc(activity.startAt)),
-    db.select().from(activityMetrics),
+    db.select().from(activity).where(inRange).orderBy(asc(activity.startAt)),
+    db.select().from(activityMetrics).where(inRange && inArray(activityMetrics.activityId, db.select({ id: activity.id }).from(activity).where(inRange))),
   ]);
   const byId = new Map(metrics.map((m) => [m.activityId, m]));
   return acts.map((a) => ({ ...a, metrics: byId.get(a.id) ?? null }));
+}
+
+/**
+ * Training load of each day from `start` to `end`. Fitness and fatigue build up from the first activity,
+ * so every activity is read, but only its date and load: light, however long the history.
+ */
+export async function loadDays(db: Db, start: string, end: string): Promise<LoadDay[]> {
+  const acts = await db.select({ date: activity.date, load: activity.trainingLoad }).from(activity).where(lte(activity.date, end));
+  const first = acts.reduce((m, a) => minDate(m, a.date), start);
+  return loadSeries(acts, first, end).filter((d) => d.date >= start);
 }
 
 export const isRun = (a: { sport: string }) => a.sport !== "other";

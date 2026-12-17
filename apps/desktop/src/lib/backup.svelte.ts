@@ -1,6 +1,7 @@
 // Database backups: one a day, and one before each schema change. The file is written by SQLite itself
 // (VACUUM INTO): a consistent, compact copy, even while the Coach writes. See src-tauri/src/backup.rs for the files.
 
+import { log } from "./log";
 import { invoke } from "@tauri-apps/api/core";
 import type { SqlDriver } from "@fenix/core";
 
@@ -17,6 +18,7 @@ export async function backUp(driver: SqlDriver, label: string): Promise<void> {
     await driver.execute("VACUUM INTO ?", [temp]);
     backups.list = await invoke<Backup[]>("backup_finish", { label });
     backups.error = null;
+    log.info(`Backup made: ${label}`);
   } catch (e) {
     backups.error = e instanceof Error ? e.message : String(e);
     throw e;

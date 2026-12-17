@@ -45,6 +45,7 @@ const ANSWER: Answer = {
   recovery: m("Short night, low HRV"),
   strain: m("Room for the easy run"),
   load: m("Fitness holding"),
+  health: m("Markers steady"),
   week: m("One session in"),
   alert: [],
   sessions: [{ id: 2, text: "Move the intervals to Thursday: two short nights in a row." }],
@@ -57,9 +58,9 @@ test("the facts put today next to the runner's usual values", async () => {
   const f = await dayFacts(db, TODAY, "I run in the evening.");
   assert.equal(f.weekday, "Tuesday");
   assert.equal(f.aboutRunner, "I run in the evening.");
-  assert.deepEqual(f.measures.hrvMs, { value: 62, usual: 80, vs: "below usual" });
-  assert.deepEqual(f.measures.restingHrBpm, { value: 56, usual: 50, vs: "above usual" });
-  assert.deepEqual(f.measures.asleepMin, { value: 330, usual: 450, vs: "below usual" });
+  assert.deepEqual(f.measures.hrvMs, { value: 62, usual: 80, usualRange: [76, 84], vs: "below usual range" });
+  assert.deepEqual(f.measures.restingHrBpm, { value: 56, usual: 50, usualRange: [49, 51], vs: "above usual range" });
+  assert.deepEqual(f.measures.asleepMin, { value: 330, usual: 450, usualRange: [428, 473], vs: "below usual range" });
   assert.equal(f.lastNight!.wake, "07:00");
   assert.equal(f.recentNights.length, 7);
   assert.deepEqual([f.recentNights.at(-1)!.date, f.recentNights.at(-1)!.asleepMin, f.recentNights.at(-1)!.bed], [TODAY, 330, "23:10"]);
@@ -144,5 +145,5 @@ test("turned off: nothing is asked; yesterday's day messages follow along", asyn
   await setSetting(db, "insights", { enabled: true, about: "" });
   await settleInsights(db, (await insightRequest(db, addDays(TODAY, -1)))!, { stdout: claudeSays(ANSWER) });
   const f = await dayFacts(db, TODAY, "");
-  assert.deepEqual(f.previousMessages.map((x) => x.place).sort(), ["load", "recovery", "sleep", "strain", "today", "tonight", "week"].sort());
+  assert.deepEqual(f.previousMessages.map((x) => x.place).sort(), ["health", "load", "recovery", "sleep", "strain", "today", "tonight", "week"].sort());
 });

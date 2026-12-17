@@ -8,14 +8,14 @@
 // "session:<id>" on the session's date, "activity:<id>" on the activity's date.
 
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
-import type { Db } from "../db/driver.ts";
+import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { insight } from "../db/schema.ts";
 import { getSetting, setSetting, type Settings } from "../db/settings.ts";
 import { addDays } from "../sync/dates.ts";
 import { basisOf, dayFacts, type DayFacts } from "./facts.ts";
 
 /** The day's messages, one per place in the app. */
-export const PLACES = ["today", "tonight", "sleep", "recovery", "strain", "load"] as const;
+export const PLACES = ["today", "tonight", "sleep", "recovery", "strain", "load", "health"] as const;
 export type Place = (typeof PLACES)[number];
 export type Message = { title: string; text: string };
 
@@ -49,6 +49,7 @@ You receive the facts of the runner's day as JSON and return:
 - recovery (Recovery screen): why recovery is where it is today: the one or two things that drive it.
 - strain (Strain screen): today's effort against the target recovery calls for. Before training: where the day stands and what the planned session will add. After: read the effort (how hard, which zones, against their usual days and the week).
 - load (Home, training load): what form, fitness, fatigue and the load ratio mean for them now, with the next race and the plan in view. Explain a surprising figure (a high ratio after a break is not an overload).
+- health (Health screen): the health markers over the last weeks (health): which sit in the runner's usual range, which moved and which way, sleep debt and regularity, stress, VO2 max, what their own nights say moves their HRV (hrvLevers). One thing to keep or to watch. If few nights were recorded, say what wearing the watch at night would add.
 - week (Plan screen): the week so far against its plan (week): sessions done, partial or missed, distance and climbing against the plan and the usual week, what is left. From Saturday, a review and what to carry into next week.
 - alert: empty, unless something needs attention today: resting HR well up together with HRV well down for days (possible illness), a load spike with poor recovery, nights much shorter for days. Then one message. Rare: most days have none.
 - sessions: for the sessions of plan.today not done yet and plan.nextDays, advice only for those the facts call to adapt (ease, shorten, move, swap), with the session's id: one or two sentences on what to change and why. Leave out the sessions that are fine; often none.
@@ -61,7 +62,7 @@ How to write:
 - Each text: one or two sentences, at most ${TEXT_MAX} characters, except debriefs. Each title: two to five words that already say the point (not "Training" or "Sleep").
 - Each message says something of its own: do not repeat across them.
 - Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists.
-- appRules is what simple fixed rules would say (the runner does not see them): agree, refine or contradict them when the facts call for it.
+- appRules is what simple fixed rules would say: a baseline to agree with, refine or contradict. The runner never sees them: never mention them, nor "the app's" advice or session type.
 - previousMessages are what you wrote the last days: follow on from them when it helps, never repeat them.
 - aboutRunner is what the runner wrote about themself: take it into account.
 - No medical diagnosis. If signs suggest illness, suggest easing off and watching how it evolves.`;
@@ -165,27 +166,31 @@ export function targetsOf(f: DayFacts): Targets {
   };
 }
 
+/** Saves an answer in one transaction: the screens never show half of it. */
 export async function saveAnswer(db: Db, t: Targets, answer: Answer, basis: string): Promise<void> {
   const createdAt = new Date().toISOString();
   const put = (date: string, place: string, m: Message) => {
     const row = { ...m, basis, createdAt };
     return db.insert(insight).values({ date, place, ...row }).onConflictDoUpdate({ target: [insight.date, insight.place], set: row });
   };
-  for (const place of PLACES) await put(t.date, place, answer[place]);
-  await put(t.weekStart, "week", answer.week);
-  // Alert and session advice are written again each time: what is not said any more goes.
-  await db.delete(insight).where(and(eq(insight.date, t.date), eq(insight.place, "alert")));
-  if (answer.alert[0]) await put(t.date, "alert", answer.alert[0]);
   const sessionPlaces = t.sessions.map((s) => `session:${s.id}`);
-  if (sessionPlaces.length) await db.delete(insight).where(inArray(insight.place, sessionPlaces));
+  const writes: Write[] = [
+    ...PLACES.map((place) => put(t.date, place, answer[place])),
+    put(t.weekStart, "week", answer.week),
+    // Alert and session advice are written again each time: what is not said any more goes.
+    db.delete(insight).where(and(eq(insight.date, t.date), eq(insight.place, "alert"))),
+  ];
+  if (answer.alert[0]) writes.push(put(t.date, "alert", answer.alert[0]));
+  if (sessionPlaces.length) writes.push(db.delete(insight).where(inArray(insight.place, sessionPlaces)));
   for (const s of answer.sessions) {
     const target = t.sessions.find((x) => x.id === s.id);
-    if (target) await put(target.date, `session:${s.id}`, { title: "", text: s.text });
+    if (target) writes.push(put(target.date, `session:${s.id}`, { title: "", text: s.text }));
   }
   for (const a of answer.activities) {
     const target = t.activities.find((x) => x.id === a.id);
-    if (target) await put(target.date, `activity:${a.id}`, { title: a.title, text: a.text });
+    if (target) writes.push(put(target.date, `activity:${a.id}`, { title: a.title, text: a.text }));
   }
+  await writeAll(db, writes);
 }
 
 /** The messages of a day: its places, its alert, and advice for its sessions. */

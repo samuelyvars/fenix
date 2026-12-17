@@ -1,6 +1,6 @@
 // The day shown on Home, Sleep, Recovery and Strain: shared, so moving between them keeps it.
 
-import { addDays, loadDay, type DayView } from "@fenix/core";
+import { addDays, loadDay, type DayView, type Readiness } from "@fenix/core";
 import { isTauri } from "@tauri-apps/api/core";
 import { getDb } from "./db";
 import { errorMessage } from "./format";
@@ -32,6 +32,15 @@ export function watchDay(): { readonly view: DayView | null } {
     return () => (stale = true);
   });
   return { get view() { return view; } };
+}
+
+/** Why a recovery score is partial, in a few words ("" when it is not). */
+export function partialNote(r: Readiness): string {
+  if (r.score == null || r.coverage >= 1) return "";
+  if (!r.night) return "no night recorded";
+  const word = (l: string) => (l === l.toUpperCase() ? l : l[0]!.toLowerCase() + l.slice(1));
+  const missing = r.factors.filter((f) => f.score == null).map((f) => word(f.label));
+  return missing.length ? `without ${missing.join(", ")}` : "partial";
 }
 
 const TONES = { good: "var(--color-good)", warn: "var(--color-warn)", bad: "var(--color-bad)" } as const;

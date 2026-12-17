@@ -1,14 +1,21 @@
-<!-- One measure of the day: icon, name, value, and an arrow against the last 30 days. -->
+<!-- One measure of the day: icon, name, where it sits in the runner's normal range, and value. -->
 <script lang="ts">
   import type { Trend } from "@fenix/core";
   import type { LucideIcon } from "@lucide/svelte";
+  import RangeBar from "./RangeBar.svelte";
 
-  type Props = { icon: LucideIcon; label: string; value: string; unit?: string; detail?: string; trend?: Trend | null };
-  let { icon: RowIcon, label, value, unit, detail, trend = null }: Props = $props();
+  type Props = {
+    icon: LucideIcon;
+    label: string;
+    value: string;
+    unit?: string;
+    detail?: string;
+    trend?: Trend | null;
+    /** Formats the range in the trend's own unit (seconds, %…). */
+    format?: (v: number) => string;
+  };
+  let { icon: RowIcon, label, value, unit, detail, trend = null, format }: Props = $props();
   const missing = $derived(value === "–");
-  const tone = $derived(!trend || trend.direction === "same" ? "text-faint" : { good: "text-good", bad: "text-warn", neutral: "text-muted" }[trend.tone]);
-  const mark = $derived(trend ? { up: "▲", down: "▼", same: "●" }[trend.direction] : "");
-  const said = $derived(trend ? { up: "above", down: "below", same: "at" }[trend.direction] + " your usual" : undefined);
 </script>
 
 <div class="flex items-center gap-3.5 border-t border-line py-3.5 first:border-0">
@@ -17,6 +24,8 @@
     <p class="text-sm {missing ? 'text-muted' : ''}">{label}</p>
     {#if detail}<p class="mt-0.5 truncate text-xs text-faint" title={detail}>{detail}</p>{/if}
   </div>
-  <p class="figures text-[21px] leading-none {missing ? 'text-faint' : ''}">{value}{#if unit && !missing}<span class="ml-1 font-sans text-xs font-medium text-faint">{unit}</span>{/if}</p>
-  <span class="w-3 text-center text-[8px] leading-none {tone}" title={said} aria-label={said}>{mark}</span>
+  <div class="w-20 shrink-0">
+    {#if trend}<RangeBar value={trend.value} low={trend.low} high={trend.high} tone={trend.tone} {format} />{/if}
+  </div>
+  <p class="figures min-w-[5.5rem] shrink-0 text-right whitespace-nowrap text-[21px] leading-none {missing ? 'text-faint' : ''}">{value}{#if unit && !missing}<span class="ml-1 font-sans text-xs font-medium text-faint">{unit}</span>{/if}</p>
 </div>

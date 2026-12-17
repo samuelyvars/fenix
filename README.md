@@ -33,6 +33,7 @@
 ## Features
 
 - 🌙 **Sleep**: hours against your need, stages, regularity and when to go to bed tonight
+- 🩺 **Health**: HRV, resting heart rate, breathing, sleep, stress and steps against your own normal range, sleep debt, and what moves your HRV
 - 💚 **Recovery**: a score from 0 to 100, from HRV, sleep, training load, resting heart rate and stress, plus your heart rate through the day
 - ⚡ **Strain**: the day's effort from 0 to 21, with a target that follows your recovery
 - 🏃 **Activities**: map, satellite view, heart rate zones, charts, laps and best efforts
@@ -105,6 +106,7 @@ unless you turn them off in Settings, the day's figures it writes the messages f
 | Personal API key | `~/.config/garmin/connect-personal-api-key` (mode 600). Editable in Settings |
 | SQLite database | `~/Library/Application Support/fr.fenix.desktop/fenix.db` (WAL mode) |
 | Database backups | `~/Library/Application Support/fr.fenix.desktop/backups/` (mode 600) |
+| Log file | `~/Library/Logs/fr.fenix.desktop/Fenix.log`: what happened and when, no health data |
 | Raw exploration responses | `exploration/samples/` (not in Git) |
 
 The key expires after 30 days to 1 year. To restore a backup, see [Background work](docs/how-it-works.md#background-work).
@@ -117,7 +119,12 @@ npm run check         # type-check everything
 npm test              # core and MCP tests
 npm run db:generate   # after changing the database schema
 npm run sync          # sync from the terminal
+npm run demo          # a separate "Fenix Demo" app with a fictional runner (scripts/demo)
 ```
+
+The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Claude Code:
+use it to check a change on screen or take screenshots. GitHub Actions runs the tests, the type checks and
+`cargo clippy` on every push.
 
 ## Project structure
 

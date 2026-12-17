@@ -1,7 +1,7 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { clockLabel, clockMinutes, mean, type HealthDay } from "@fenix/core";
-  import { AlarmClock, Moon, Percent, Star, Wind } from "@lucide/svelte";
+  import { addDays, clockLabel, clockMinutes, loadHealthDays, mean, rollingMean, sleepHabits, type HealthDay, type SleepHabits } from "@fenix/core";
+  import { AlarmClock, Clock, Hourglass, Moon, Percent, Star, Wind } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import Glow from "$lib/components/Glow.svelte";
@@ -12,7 +12,8 @@
   import RangeTabs from "$lib/components/RangeTabs.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS, STAGES } from "$lib/charts/palette";
-  import { showDay, watchDay } from "$lib/day.svelte";
+  import { showDay, viewedDate, watchDay } from "$lib/day.svelte";
+  import { getDb } from "$lib/db";
   import { loadRange, period } from "$lib/health.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
@@ -55,6 +56,7 @@
   const bed = $derived(s ? per(s.buckets, (d) => clockMinutes(d.sleep?.startLocal, PIVOT)) : []);
   const wake = $derived(s ? per(s.buckets, (d) => clockMinutes(d.sleep?.endLocal, PIVOT)) : []);
   const score = $derived(s ? per(s.buckets, (d) => d.sleep?.score) : []);
+  const scoreAvg = $derived(rollingMean(score, 7, 3));
   const nightsIn = (i: number) => s!.buckets[i]!.items.filter((d) => d.sleep).length;
 
   const clockDomain = $derived.by((): [number, number] => {
@@ -74,6 +76,16 @@
   const avgScore = $derived(mean(nights.map((n) => n.score)));
 
   // ---- the day shown ----
+  let habits = $state.raw<SleepHabits | null>(null);
+  $effect(() => {
+    const date = viewedDate();
+    void syncStatus.version;
+    if (!native) return;
+    getDb()
+      .then(({ db }) => loadHealthDays(db, addDays(date, -60), date))
+      .then((days) => (habits = sleepHabits(days, date)))
+      .catch((e) => (appState.dbError = errorMessage(e)));
+  });
   const day = watchDay();
   const v = $derived(day.view);
   const night = $derived(v?.health.sleep ?? null);
@@ -108,11 +120,17 @@
     {#if night && v.sleep}
       <Card>
         <div class="-mt-3">
-          <MetricRow icon={Moon} label="Asleep" value={hm(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} />
+          <MetricRow icon={Moon} label="Asleep" value={hm(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} format={hm} />
           <MetricRow icon={AlarmClock} label="Needed" value={hm(v.sleep.needMin * 60)} detail={night.needMin ? "Garmin's estimate for that night" : "8 h by default"} />
           <MetricRow icon={Star} label="Garmin score" value={night.score == null ? "–" : String(night.score)} trend={v.trends.sleepScore} />
           <MetricRow icon={Percent} label="Efficiency" value={v.sleep.efficiency == null ? "–" : String(v.sleep.efficiency)} unit="%" detail="Time asleep out of time in bed" trend={v.trends.efficiency} />
-          <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} />
+          <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
+          {#if habits}
+            <MetricRow icon={Hourglass} label="Sleep debt" detail="Your need minus your sleep, {habits.nights === 7 ? 'over the last 7 nights' : `${count(habits.nights, 'night')} recorded in the last 7`}"
+              value={habits.debtMin == null ? "–" : habits.debtMin <= 0 ? "none" : hm(habits.debtMin * 60)} />
+            <MetricRow icon={Clock} label="Bedtime" value={habits.bed?.usual ?? "–"}
+              detail={habits.bed ? `± ${habits.bed.spreadMin} min over your last nights${habits.wake ? `, up at ${habits.wake.usual} ± ${habits.wake.spreadMin}` : ""}` : "Needs 4 nights in the last 60 days"} />
+          {/if}
         </div>
         <TrendKey />
       </Card>
@@ -219,8 +237,14 @@
           yDomain={[0, 100]}
           yTicks={[0, 25, 50, 75, 100]}
           ariaLabel="Garmin sleep score per night"
-          layers={[{ kind: "line", label: "Score", color: COLORS.sleep, values: score }]}
-          tooltip={(i) => (score[i] == null ? [] : [{ label: slotWord === "Night" ? "score" : "average score", value: String(Math.round(score[i]!)) }])}
+          layers={s.unit === "day"
+            ? [{ kind: "line", label: "Night", color: COLORS.vital, values: score, dots: true }, { kind: "line", label: "7-night average", color: COLORS.sleep, values: scoreAvg, bridge: 3 }]
+            : [{ kind: "line", label: "Weekly average", color: COLORS.sleep, values: score }]}
+          tooltip={(i) =>
+            [
+              score[i] != null && { label: slotWord === "Night" ? "score" : "average score", value: String(Math.round(score[i]!)) },
+              s.unit === "day" && scoreAvg[i] != null && { label: "7-night average", value: String(Math.round(scoreAvg[i]!)), color: COLORS.sleep },
+            ].filter((x) => !!x)}
         />
       </Card>
     </div>

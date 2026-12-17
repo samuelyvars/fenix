@@ -1,9 +1,9 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import {
-    addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadSeries, localToday, matchPlan, minDate, raceEstimates,
+    addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadDays, localToday, matchPlan, minDate, raceEstimates,
     DONE_RATIO, totals, weekMessages, weekStart,
-    type ActivityStats, type GoalRace, type Message, type PlannedSession, type RaceEstimate, type Totals,
+    type ActivityStats, type GoalRace, type LoadDay, type Message, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -26,22 +26,23 @@
   const lastWeek = addDays(thisWeek, 7 * 12);
   let week = $state(thisWeek);
   let acts = $state<ActivityStats[]>([]);
+  let series = $state<LoadDay[]>([]);
   let planned = $state<PlannedSession[]>([]);
   /** Claude's word on the week, and its advice on sessions to adapt. */
   let notes = $state<{ week: Message | null; sessions: Record<number, string> }>({ week: null, sessions: {} });
   let races = $state<GoalRace[]>([]);
   let estimates = $state<Map<number, RaceEstimate>>(new Map());
-  const loaded = $state({ activities: false, plan: false });
+  const loaded = $state({ races: false, plan: false });
 
   $effect(() => {
     void syncStatus.version;
     if (!native) return;
     getDb()
       .then(async ({ db }) => {
-        const [a, r] = await Promise.all([loadActivityStats(db), listGoalRaces(db, today)]);
-        return [a, r, await raceEstimates(db, r, today)] as const;
+        const r = await listGoalRaces(db, today);
+        return [r, await raceEstimates(db, r, today)] as const;
       })
-      .then(([a, r, e]) => ((acts = a), (races = r), (estimates = e), (loaded.activities = true)))
+      .then(([r, e]) => ((races = r), (estimates = e), (loaded.races = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
@@ -50,16 +51,21 @@
     const [from, to] = [week, addDays(week, 6)];
     if (!native) return;
     getDb()
-      .then(({ db }) => Promise.all([listPlanned(db, from, to), weekMessages(db, from)]))
-      .then(([p, n]) => ((planned = p), (notes = n), (loaded.plan = true)))
+      // The week, and the 4 weeks before it to compare with.
+      .then(({ db }) => Promise.all([listPlanned(db, from, to), weekMessages(db, from), loadActivityStats(db, addDays(from, -28), to), loadDays(db, from, to)]))
+      .then(([p, n, a, l]) => ((planned = p), (notes = n), (acts = a), (series = l), (loaded.plan = true)))
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
   const end = $derived(addDays(week, 6));
   const inWeek = $derived(acts.filter((a) => a.date >= week && a.date <= end));
   const t = $derived(totals(inWeek));
-  // Average of the 4 weeks before, to compare with.
-  const before = $derived(totals(acts.filter((a) => a.date >= addDays(week, -28) && a.date < week)));
+  // Average of the 4 weeks before, to compare with. Mid-week, only their same days count: Wednesday is
+  // compared with the Monday-to-Wednesday of those weeks, not with whole weeks.
+  const lastDay = $derived(today >= week && today < end ? daysBetween(week, today) : 6);
+  const partial = $derived(lastDay < 6);
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const before = $derived(totals(acts.filter((a) => a.date >= addDays(week, -28) && a.date < week && daysBetween(weekStart(a.date), a.date) <= lastDay)));
   const avg = (pick: (x: Totals) => number) => pick(before) / 4;
   const plan = $derived(matchPlan(planned, inWeek, today));
   const days = $derived(
@@ -75,7 +81,6 @@
   const plannedKm = $derived(work.reduce((a, r) => a + (r.session.distanceM ?? 0), 0) / 1000);
   const zones = $derived(intensity(inWeek));
 
-  const series = $derived(acts.length ? loadSeries(acts.map((a) => ({ date: a.date, load: a.trainingLoad })), acts[0]!.date, today) : []);
   const at = (date: string) => series.find((d) => d.date === date) ?? null;
   const startForm = $derived(at(week));
   const endForm = $derived(at(minDate(end, today)));
@@ -112,7 +117,7 @@
 
 {#if !native}
   <p class="text-sm text-muted">The week is available in the app.</p>
-{:else if loaded.activities && loaded.plan}
+{:else if loaded.races && loaded.plan}
   <div class="flex flex-col gap-4">
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {#each tiles as s (s.label)}
@@ -120,7 +125,7 @@
           <p class="text-[13px] text-muted">{s.label}</p>
           <p class="figures mt-2 text-[28px] leading-none">{s.value}{#if s.unit}<span class="ml-1 text-sm font-normal text-faint">{s.unit}</span>{/if}</p>
           <p class="mt-2 text-xs text-muted">
-            {#if s.avg > 0}{change(s.now, s.avg)} vs 4-week average ({s.fmt(s.avg)}){:else}No activity the 4 weeks before{/if}
+            {#if s.avg > 0}{change(s.now, s.avg)} vs {partial ? `your usual by ${DAY_NAMES[lastDay]}` : "4-week average"} ({s.fmt(s.avg)}){:else}No activity the 4 weeks before{/if}
           </p>
           {#if s.extra}<p class="mt-0.5 text-xs text-faint">{s.extra}</p>{/if}
         </div>

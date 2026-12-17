@@ -5,8 +5,9 @@ import type { Db } from "../db/driver.ts";
 import { activity, sleep } from "../db/schema.ts";
 import { loadHealthDays } from "../health/days.ts";
 import { clockMinutes } from "../health/stats.ts";
-import { loadSeries, type LoadDay } from "../metrics/load.ts";
-import { addDays, daysBetween, minDate } from "../sync/dates.ts";
+import type { LoadDay } from "../metrics/load.ts";
+import { loadDays } from "../metrics/summary.ts";
+import { addDays, daysBetween } from "../sync/dates.ts";
 import { dailyAdvice, WAKE_PIVOT, type Advice } from "./advice.ts";
 import { BASELINE_DAYS, DEFAULT_NEED_MIN, readiness, type Readiness } from "./score.ts";
 
@@ -20,12 +21,7 @@ const median = (v: number[]) => {
 
 /** Readiness of each day from `start` to `end`, with the load days of the same dates. */
 export async function loadReadiness(db: Db, start: string, end: string): Promise<{ days: Readiness[]; load: LoadDay[] }> {
-  const [health, acts] = await Promise.all([
-    loadHealthDays(db, addDays(start, -BASELINE_DAYS), end),
-    db.select({ date: activity.date, load: activity.trainingLoad }).from(activity),
-  ]);
-  const first = acts.reduce((m, a) => minDate(m, a.date), start);
-  const load = loadSeries(acts, first, end).filter((l) => l.date >= start);
+  const [health, load] = await Promise.all([loadHealthDays(db, addDays(start, -BASELINE_DAYS), end), loadDays(db, start, end)]);
   const byDate = new Map(load.map((l) => [l.date, l]));
   const days: Readiness[] = [];
   // health holds one entry per day from start − BASELINE_DAYS: each day only needs its own window.

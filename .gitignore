@@ -4,6 +4,8 @@ node_modules/
 .cache/
 /data/
 exploration/samples/
+# Demo app home (scripts/demo)
+/.demo/
 *.env
 .env*
 # Build

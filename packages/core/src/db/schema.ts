@@ -221,10 +221,12 @@ export const activityTrack = sqliteTable("activity_track", {
   activityId: integer("activity_id")
     .primaryKey()
     .references(() => activity.id, { onDelete: "cascade" }),
-  /** Raw .fit file, base64. */
+  /** Raw .fit file, base64 (deflated first when `packed`). */
   fit: text("fit"),
-  /** Columnar JSON track (see activities/fit.ts). Null if decoding failed. */
+  /** Columnar JSON track (see activities/fit.ts), deflated and base64 when `packed`. Null if decoding failed. */
   track: text("track"),
+  /** fit and track are compressed (activities/pack.ts). Rows from before are packed at the next sync. */
+  packed: integer("packed", { mode: "boolean" }).notNull().default(false),
   /** JSON array of laps. */
   laps: text("laps"),
   error: text("error"),

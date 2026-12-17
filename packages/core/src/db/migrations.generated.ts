@@ -69,5 +69,11 @@ export const MIGRATIONS: Migration[] = [
     "statements": [
       "CREATE TABLE `insight` (\n\t`date` text NOT NULL,\n\t`place` text NOT NULL,\n\t`title` text NOT NULL,\n\t`text` text NOT NULL,\n\t`basis` text NOT NULL,\n\t`created_at` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,\n\tPRIMARY KEY(`date`, `place`)\n);"
     ]
+  },
+  {
+    "id": "0009_packed_tracks",
+    "statements": [
+      "ALTER TABLE `activity_track` ADD `packed` integer DEFAULT false NOT NULL;"
+    ]
   }
 ];

@@ -2,6 +2,9 @@
 
 import { localToday } from "@fenix/core";
 
+/** Demo build (scripts/demo): fictional data, never synced with Garmin. */
+export const DEMO = import.meta.env.VITE_DEMO === "1";
+
 export const appState = $state({
   /** Current local date: changes at midnight while the app stays open. */
   today: localToday(),

@@ -8,10 +8,11 @@
 // Progress is saved after each activity: an interrupted import resumes where it stopped.
 
 import { desc, eq, isNull, sql } from "drizzle-orm";
-import type { Db } from "../db/driver.ts";
+import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { activity, activityTrack, rawPayload } from "../db/schema.ts";
 import type { GarminClient } from "../garmin/client.ts";
-import { decodeFit, extractFit, toBase64 } from "./fit.ts";
+import { decodeFit, extractFit } from "./fit.ts";
+import { packBytes, packTrack } from "./pack.ts";
 import { parseActivityListItem } from "./parse.ts";
 
 export const ACTIVITY_LIST_PATH = "/activitylist-service/activities/search/activities";
@@ -23,9 +24,9 @@ export type ActivityProgress = { done: number; total: number; date: string };
 
 type Client = Pick<GarminClient, "get" | "download">;
 
-async function saveRaw(db: Db, endpoint: string, itemKey: string, body: unknown) {
+function saveRaw(db: Db, endpoint: string, itemKey: string, body: unknown) {
   const json = JSON.stringify(body);
-  await db
+  return db
     .insert(rawPayload)
     .values({ endpoint, itemKey, status: 200, body: json })
     .onConflictDoUpdate({ target: [rawPayload.endpoint, rawPayload.itemKey], set: { body: json, fetchedAt: sql`excluded.fetched_at` } });
@@ -42,16 +43,18 @@ export async function syncActivityList(db: Db, client: Client, onRequest: () => 
     requests++;
     const page = (await client.get<unknown[]>(ACTIVITY_LIST_PATH, { start, limit })).data;
     const items = Array.isArray(page) ? page : [];
+    // One page, one transaction.
+    const writes: Write[] = [];
     for (const item of items) {
       const row = parseActivityListItem(item as Record<string, unknown>);
       if (!row) continue;
       const { id, ...fields } = row;
-      await db
-        .insert(activity)
-        .values(row)
-        .onConflictDoUpdate({ target: activity.id, set: { ...fields, updatedAt: new Date().toISOString() } });
-      await saveRaw(db, ACTIVITY_LIST_PATH, String(id), item);
+      writes.push(
+        db.insert(activity).values(row).onConflictDoUpdate({ target: activity.id, set: { ...fields, updatedAt: new Date().toISOString() } }),
+        saveRaw(db, ACTIVITY_LIST_PATH, String(id), item),
+      );
     }
+    await writeAll(db, writes);
     const allKnown = items.every((i: any) => known.has(i?.activityId));
     if (items.length < limit || (!firstImport && allKnown)) return requests;
   }
@@ -82,8 +85,9 @@ export async function fetchActivityFile(db: Db, client: Client, id: number): Pro
   }
   const values = {
     activityId: id,
-    fit: toBase64(fit ?? bytes),
-    track: decoded ? JSON.stringify(decoded.track) : null,
+    fit: packBytes(fit ?? bytes),
+    track: decoded ? packTrack(decoded.track) : null,
+    packed: true,
     laps: decoded ? JSON.stringify(decoded.laps) : null,
     error,
     fetchedAt: new Date().toISOString(),

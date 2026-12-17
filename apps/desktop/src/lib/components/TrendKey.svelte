@@ -1,14 +1,12 @@
-<!-- What the arrows of MetricRow mean. `neutral`: more or less, neither being better (training volume). -->
+<!-- What the range bars of MetricRow mean. `neutral`: training volume, where neither way is better. -->
 <script lang="ts">
   let { neutral = false }: { neutral?: boolean } = $props();
 </script>
 
 <p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-faint">
-  {#if neutral}
-    <span><span class="text-[8px] text-muted">▲▼</span> more or less than your usual training day</span>
-  {:else}
-    <span><span class="text-[8px] text-good">▲▼</span> better</span>
-    <span><span class="text-[8px] text-warn">▲▼</span> worse</span>
-    <span><span class="text-[8px] text-faint">●</span> usual, over 30 days</span>
+  <span class="inline-flex items-center gap-1.5" title="Where 8 readings out of 10 fall"><span class="inline-block h-1.5 w-5 rounded-full bg-white/25"></span>{neutral ? "your usual training day" : "your usual"}</span>
+  {#if !neutral}
+    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-good"></span>better</span>
+    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-warn"></span>worse</span>
   {/if}
 </p>

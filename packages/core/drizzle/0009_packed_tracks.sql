@@ -1,0 +1,1 @@
+ALTER TABLE `activity_track` ADD `packed` integer DEFAULT false NOT NULL;

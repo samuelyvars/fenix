@@ -6,6 +6,7 @@ import { nodeSqliteDriver } from "../db/node-driver.ts";
 import { activity, dailySummary, hrv, sleep } from "../db/schema.ts";
 import { strain, strainTarget } from "../metrics/strain.ts";
 import { addDays } from "../sync/dates.ts";
+import { RANGE_READINGS, normalRange } from "../health/range.ts";
 import { loadDay, trend } from "./view.ts";
 
 const TODAY = "2026-06-30";
@@ -26,8 +27,22 @@ test("strain target follows recovery", () => {
 test("a trend needs enough readings and knows which way is better", () => {
   assert.equal(trend(50, [50, 50, null, 50], "down"), null);
   assert.equal(trend(51, [50, 50, 50, 50, 50], "down")!.direction, "same");
-  assert.deepEqual(trend(60, [50, 50, 50, 50, 50], "down"), { usual: 50, direction: "up", tone: "bad" });
+  // A flat history still gets a range: ±5 % of the usual value.
+  assert.deepEqual(trend(60, [50, 50, 50, 50, 50], "down"), { value: 60, usual: 50, low: 47.5, high: 52.5, direction: "up", tone: "bad" });
   assert.equal(trend(60, [50, 50, 50, 50, 50], null)!.tone, "neutral");
+});
+
+test("the normal range holds 8 readings out of 10, from the most recent ones", () => {
+  const r = normalRange([40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50])!;
+  assert.equal(r.usual, 45);
+  assert.equal(r.low, 41);
+  assert.equal(r.high, 49);
+  // Only the last RANGE_READINGS count: an old period of other values is forgotten.
+  const old = Array(100).fill(30);
+  assert.equal(normalRange([...old, ...Array(RANGE_READINGS).fill(60)])!.usual, 60);
+  assert.equal(normalRange([1, 2, null, 3]), null);
+  // Inside the range, neither better nor worse.
+  assert.deepEqual(trend(47, [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50], "up")!.tone, "neutral");
 });
 
 async function fixture() {

@@ -4,6 +4,7 @@
 import type { Db } from "../db/driver.ts";
 import { insight, sleep } from "../db/schema.ts";
 import type { Sleep } from "../health/days.ts";
+import { MARKERS, loadHealthOverview, type HealthOverview } from "../health/overview.ts";
 import { listActivities, type Activity } from "../activities/queries.ts";
 import { formVerdict, ratioVerdict } from "../metrics/load.ts";
 import { strain } from "../metrics/strain.ts";
@@ -22,7 +23,8 @@ const ACTIVITY_DAYS = 7;
 const PREVIOUS_DAYS = 3;
 const AHEAD_DAYS = 3;
 
-type Measure = { value: number; usual: number | null; vs: "above usual" | "below usual" | "usual" | null };
+/** A measure against the runner's usual value and range (8 readings out of 10 fall in it). */
+type Measure = { value: number; usual: number | null; usualRange: [number, number] | null; vs: "above usual range" | "below usual range" | "in usual range" | null };
 
 export type DayFacts = {
   date: string;
@@ -74,6 +76,8 @@ export type DayFacts = {
   /** The activities of today and yesterday in detail, to debrief. */
   toDebrief: DebriefFacts[];
   nextRace: { name: string; date: string; daysLeft: number; km: number | null; ascentM: number | null; estimatedFinish: string | null } | null;
+  /** The health markers: the last 7 days against the runner's normal range, sleep habits, stress, VO2 max, what moves their HRV. */
+  health: HealthFacts;
   /** What the app's fixed rules say today: a starting point, not a script. */
   appRules: { topic: string; text: string }[];
   /** Messages of the last days, to follow on from them rather than repeat them. */
@@ -90,7 +94,8 @@ function measure(value: number | null | undefined, t: Trend | null, digits = 0):
   return {
     value: round(value, digits)!,
     usual: round(t?.usual, digits),
-    vs: t ? ({ up: "above usual", down: "below usual", same: "usual" } as const)[t.direction] : null,
+    usualRange: t ? [round(t.low, digits)!, round(t.high, digits)!] : null,
+    vs: t ? ({ up: "above usual range", down: "below usual range", same: "in usual range" } as const)[t.direction] : null,
   };
 }
 
@@ -133,7 +138,7 @@ function zones(json: string | null): number[] | null {
 
 /** Everything about `date` (today) Claude needs, from the database. */
 export async function dayFacts(db: Db, date: string, aboutRunner: string): Promise<DayFacts> {
-  const [v, recent, nights, ahead, race, previous, week, toDebrief] = await Promise.all([
+  const [v, recent, nights, ahead, race, previous, week, toDebrief, health] = await Promise.all([
     loadDay(db, date, date),
     listActivities(db, addDays(date, -(ACTIVITY_DAYS - 1)), date),
     db.select().from(sleep).where(and(gte(sleep.date, addDays(date, -(ACTIVITY_DAYS - 1))), lte(sleep.date, date))).orderBy(asc(sleep.date)),
@@ -145,6 +150,7 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
       .orderBy(desc(insight.date)),
     weekFacts(db, date),
     debriefFacts(db, date),
+    loadHealthOverview(db, date, HEALTH_DAYS),
   ]);
   const [estimates, rules] = await Promise.all([race ? raceEstimates(db, [race], date) : null, adviceOf(db, date, v.recovery, v.load)]);
   const estimate = race && estimates?.get(race.id);
@@ -158,7 +164,41 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
     week,
     toDebrief,
     rules,
+    health,
   });
+}
+
+/** Period the health facts count nights over. */
+const HEALTH_DAYS = 90;
+
+type HealthFacts = ReturnType<typeof healthFacts>;
+function healthFacts(o: HealthOverview) {
+  const s = o.stress;
+  const total = s ? s.restMin + s.lowMin + s.mediumMin + s.highMin : 0;
+  const pct = (m: number) => (total ? Math.round((m / total) * 100) : null);
+  return {
+    nightsRecordedLast90Days: o.nights,
+    markersLast7Days: Object.fromEntries(
+      o.markers.filter((m) => m.recent != null).map((m) => {
+        const d = MARKERS[m.id].digits;
+        return [m.id, {
+          average: round(m.recent, d),
+          readings: m.recentCount,
+          usual: round(m.range?.usual, d),
+          usualRange: m.range ? [round(m.range.low, d), round(m.range.high, d)] : null,
+          vs: m.status && ({ low: "below usual range", usual: "in usual range", high: "above usual range" } as const)[m.status],
+        }];
+      }),
+    ),
+    sleepDebtLast7NightsMin: o.sleep.debtMin,
+    usualBedtime: o.sleep.bed && `${o.sleep.bed.usual} ± ${o.sleep.bed.spreadMin} min`,
+    usualWakeUp: o.sleep.wake && `${o.sleep.wake.usual} ± ${o.sleep.wake.spreadMin} min`,
+    stressLast7DaysPct: s && { rest: pct(s.restMin), low: pct(s.lowMin), medium: pct(s.mediumMin), high: pct(s.highMin), days: s.days },
+    vo2max: o.vo2max && { value: o.vo2max.value, changeOver12Weeks: round(o.vo2max.change12w, 1) },
+    /** Next-morning HRV after each condition against the other nights, in % of the usual HRV. */
+    hrvLevers: o.levers.map((l) => ({ condition: l.label, hrvChangePct: l.effectPct, nights: l.nights })),
+    nightsWithHrvLastYear: o.hrvNights,
+  };
 }
 
 type Extras = {
@@ -172,6 +212,7 @@ type Extras = {
   previous: { date: string; place: string; title: string; text: string }[];
   week: WeekFacts;
   toDebrief: DebriefFacts[];
+  health: HealthOverview;
 };
 
 /** The facts of a loaded day (pure, for tests). */
@@ -184,13 +225,13 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
       restingHrBpm: measure(v.health.restingHr, t.restingHr),
       sleepBreathingPerMin: measure(night?.respirationAvg, t.respiration, 1),
       stressAvg: measure(v.health.fullDay ? v.health.daily?.stressAvg : null, t.stress),
-      asleepMin: measure(minutes(night?.sleepS), t.asleep && { ...t.asleep, usual: t.asleep.usual / 60 }),
+      asleepMin: measure(minutes(night?.sleepS), t.asleep && { ...t.asleep, usual: t.asleep.usual / 60, low: t.asleep.low / 60, high: t.asleep.high / 60 }),
       stepsSoFarToday: measure(v.health.daily?.steps, t.steps),
     }).filter(([, m]) => m),
   ) as Record<string, Measure>;
   const bb = v.health.daily;
-  if (bb?.bodyBatteryMin != null) measures.bodyBatteryLowestSoFar = { value: bb.bodyBatteryMin, usual: null, vs: null };
-  if (bb?.bodyBatteryMax != null) measures.bodyBatteryHighestSoFar = { value: bb.bodyBatteryMax, usual: null, vs: null };
+  if (bb?.bodyBatteryMin != null) measures.bodyBatteryLowestSoFar = { value: bb.bodyBatteryMin, usual: null, usualRange: null, vs: null };
+  if (bb?.bodyBatteryMax != null) measures.bodyBatteryHighestSoFar = { value: bb.bodyBatteryMax, usual: null, usualRange: null, vs: null };
 
   const last = v.lastNight;
   return {
@@ -267,12 +308,13 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
     appRules: x.rules.map((a) => ({ topic: a.key, text: a.text })),
     week: x.week,
     toDebrief: x.toDebrief,
+    health: healthFacts(x.health),
     previousMessages: x.previous.map(({ date, place, title, text }) => ({ date, place, title, text })),
   };
 }
 
 /** Changes when the prompt asks for other messages, so that they are all written again. */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 4;
 
 /**
  * The facts whose change calls for new messages: a new night, a new score, an activity, the plan of the

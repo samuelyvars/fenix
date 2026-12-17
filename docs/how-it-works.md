@@ -29,6 +29,8 @@ Notes on the Garmin API are in [step-0-api-exploration.md](step-0-api-exploratio
 - **List:** every activity from Garmin's activity list (distance, time, elevation, heart rate, load, training effect, time in zones).
 - **FIT file:** downloaded once per activity, decoded with Garmin's official FIT SDK into a 1 Hz track (position, altitude, heart rate, speed, cadence, power) and laps.
   The raw file is kept, so a better decoder can run again later without new downloads.
+  File and track are stored deflated (`activities/pack.ts`): about a third of their plain size. Rows from before
+  are packed at the next sync, then the database file is compacted (`VACUUM`).
 - **First run:** one request per activity (about 1 to 2 minutes for 75 activities). Then about one request per sync, plus one per new activity.
 - The perceived effort entered on the watch is not imported: it was not filled in reliably.
 - Maps use [OpenFreeMap](https://openfreemap.org) tiles and, for the satellite view (France only), [IGN](https://geoservices.ign.fr) aerial photos: both free, no key. Everything else works offline.
@@ -39,12 +41,21 @@ Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery
 
 | Screen | Shows |
 |---|---|
-| Home | The three rings, advice, the day's sleep, activities and sessions, health figures, last 7 days, next race |
+| Home | The three rings, advice, the day on a timeline (night, Body Battery, activities), the day's sessions, health markers, last 7 days, next race |
+| Health | Each marker's last 7 days against its normal range, with its course over 30 days to a year; sleep debt and regularity, stress, VO2 max, what moves the HRV |
 | Sleep, Recovery, Strain | One day in detail, then trends over 30 days to the whole history |
 | Activities, Plan | Activities one by one; planned vs done for a week |
 
 - **Any day:** the arrows at the top of the first four screens move through the days. `loadDay` (`packages/core/src/day`) gathers everything about one.
-- **Arrows next to a figure** compare it with the 30 days before, from 5 measured days.
+- **Normal range** (`packages/core/src/health/range.ts`): next to a figure, a bar shows where it sits in the runner's own
+  usual range, where 8 readings out of 10 fall (10th to 90th percentile, at least ±a few % of the median). It is taken from
+  the last 60 readings within a year, from 5: nights are often not recorded, so a fixed number of days would say too little.
+  Green or orange outside the range, for better or worse; breathing up at night counts as worse (an early sign of illness).
+  Training volume is compared with the training days of the last 30 days instead.
+- **Health screen** (`health/overview.ts`): the markers average the last 7 days, against the range of the readings before.
+  "What moves your HRV" compares the next-morning HRV after a condition (early to bed, a hard day, more stress than usual…)
+  with the other nights of the year, from 5 nights on each side. It shows what goes together, not a cause.
+- **Charts** draw daily readings as dots under their 7-day average, over the normal range where there is one.
 - **Look:** near black, white and gray, on cards of dark glass. Soft colours, only for data: a screen wears the colour of its score. Tokens are in `apps/desktop/src/app.css`, chart colours in `src/lib/charts/palette.ts`.
   Fonts (Avenir Next, DIN Alternate) come with macOS and iOS.
 - **Motion:** under a second, and only to show what changed: cards rise in, rings and bars fill, charts draw a new period, the selected tab glides. Plain CSS, tokens in `app.css`; the macOS setting "Reduce motion" turns it off.
@@ -76,6 +87,7 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
   | Where | Message |
   |---|---|
   | Home | Today's training, tonight's bedtime, the training load card, the day's sessions to adapt, and an alert when something needs attention (rare) |
+  | Health | The markers against their usual range, sleep habits, what moves the HRV |
   | Sleep | The last nights against the week, tonight's bedtime |
   | Recovery, Strain | What drives the score; the day's effort against its target |
   | Plan | The week against its plan (a review from Saturday), the sessions of the next days to adapt |
@@ -137,6 +149,12 @@ Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or �
   `apps/desktop/src/lib/background.svelte.ts` does what is due: sync, backup, menu bar texts, new day.
 - **Sync:** every 30 minutes, 5 after a failure. Decided from the clock, so it catches up after the Mac slept.
 - **Open at login:** off by default, in Settings. The app then starts in the menu bar.
+- **Writes that go together** (a chunk of days, a page of activities, Claude's answer, a plan replaced from the
+  MCP server) run in one transaction (`writeAll`; in the app, `src-tauri/src/db.rs`): never half written, and the
+  MCP server never reads a range in the middle of being replaced. Migrations do not: drizzle rebuilds tables with
+  foreign keys off, which a transaction would ignore.
+- **Log file:** `~/Library/Logs/fr.fenix.desktop/Fenix.log` (1 MB, 3 kept): syncs, Claude's messages, backups,
+  errors. No health data.
 - **Backups:** one a day (the last 3 are kept) and one before each schema change (only the last), written by SQLite
   (`VACUUM INTO`). They are on the same disk: they cover a bad migration or a deleted plan, not a lost Mac.
 

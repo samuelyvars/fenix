@@ -2,6 +2,7 @@
 // - Tauri app: Tauri's SQL plugin (apps/desktop/src/lib/db.ts)
 // - Node (tests, scripts, MCP server): node:sqlite (./node-driver.ts)
 
+import type { BatchItem } from "drizzle-orm/batch";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import * as schema from "./schema.ts";
 
@@ -12,6 +13,8 @@ export interface SqlDriver {
   execute(sql: string, params?: SqlParam[]): Promise<{ rowsAffected: number }>;
   /** Runs a query and returns rows as { column: value } objects. */
   select<T = Record<string, unknown>>(sql: string, params?: SqlParam[]): Promise<T[]>;
+  /** Runs write statements in one transaction: all of them, or none if one fails. */
+  batch(statements: { sql: string; params: SqlParam[] }[]): Promise<void>;
 }
 
 /** Drizzle instance (typed queries) on top of any SqlDriver. */
@@ -30,8 +33,19 @@ export function createDb(driver: SqlDriver) {
       const rows = (await driver.select(query, p)).map((r) => Object.values(r as object));
       return { rows: method === "get" ? (rows[0] ?? []) : rows };
     },
+    async (queries) => {
+      if (queries.some((q) => q.method !== "run")) throw new Error("A batch only holds writes.");
+      await driver.batch(queries.map((q) => ({ sql: q.sql, params: q.params as SqlParam[] })));
+      return queries.map(() => ({ rows: [] }));
+    },
     { schema },
   );
 }
 
 export type Db = ReturnType<typeof createDb>;
+export type Write = BatchItem<"sqlite">;
+
+/** Runs writes as one: a crash or an error leaves the database as it was, and readers never see half of it. */
+export async function writeAll(db: Db, writes: Write[]): Promise<void> {
+  if (writes.length) await db.batch(writes as [Write, ...Write[]]);
+}

@@ -7,6 +7,7 @@ import { nodeSqliteDriver } from "../db/node-driver.ts";
 import { activity, activityTrack, dailySummary, heartRateDay, hrv, rawPayload, sleep, syncState, vo2max, bodyBattery } from "../db/schema.ts";
 import { activityFitZip, activityListItem } from "../activities/fixtures.ts";
 import { loadActivityStats } from "../metrics/summary.ts";
+import { unpackTrack } from "../activities/pack.ts";
 import { METRICS_VERSION } from "../metrics/store.ts";
 import { getSetting } from "../db/settings.ts";
 import { GarminHttpError, type GarminClient } from "../garmin/client.ts";
@@ -162,7 +163,8 @@ test("first sync imports the whole history, chunked within Garmin's limits", asy
   assert.equal(s2.gapSpeed, 3.6); // Garmin's, from the list
   assert.equal(s2.metrics!.climbVam, null); // under 5 minutes of climbing
   assert.equal(s2.metrics!.decouplingPct, null); // under an hour
-  assert.equal(JSON.parse(t.track!).t.length, 120);
+  assert.equal(t.packed, true);
+  assert.equal(unpackTrack(t)!.t.length, 120);
   assert.equal(JSON.parse(t.laps!).length, 2);
 });
 

@@ -139,10 +139,24 @@
       <Ring size={280} label="Day strain" fill={e.strain / STRAIN_MAX} color={COLORS.strain} value={e.strain.toFixed(1)}
         target={v.strainTarget && [v.strainTarget[0] / STRAIN_MAX, v.strainTarget[1] / STRAIN_MAX]} ariaLabel="Strain {e.strain} out of {STRAIN_MAX}" />
     </div>
+    {#if !v.activities.length}
+      {@const planned = v.plan.find((r) => r.status === "today")}
+      <Card>
+        <p class="text-[22px] leading-tight font-semibold">{planned ? "No training yet" : v.plan.some((r) => r.status === "rest") ? "Rest day" : "No training"}</p>
+        <p class="mt-1.5 max-w-[52ch] text-sm leading-relaxed text-muted">
+          {#if planned}Planned: {planned.session.title}. Strain counts your activities: it rises once the watch has recorded one.
+          {:else}Nothing recorded {v.date === appState.today ? "so far today" : "that day"}. Days off are when the training sinks in.{/if}
+        </p>
+        <div class="mt-3 -mb-3">
+          <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
+            detail={d?.intensityModerateMin != null || d?.intensityVigorousMin != null ? `${(d.intensityModerateMin ?? 0) + (d.intensityVigorousMin ?? 0)} intensity minutes, ${d.intensityVigorousMin ?? 0} vigorous` : undefined} trend={v.trends.steps} />
+        </div>
+      </Card>
+    {:else}
     <Card>
       <div class="-mt-3">
-        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "–"} trend={v.trends.lowZones} />
-        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "–"} trend={v.trends.highZones} />
+        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "–"} trend={v.trends.lowZones} format={hm} />
+        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "–"} trend={v.trends.highZones} format={hm} />
         <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "–"} trend={v.trends.load} />
         <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "–"} unit="m" trend={v.trends.ascent} />
         <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
@@ -150,6 +164,7 @@
       </div>
       <TrendKey neutral />
     </Card>
+    {/if}
   </section>
   <Tip items={[v?.messages.strain]} />
 {/if}

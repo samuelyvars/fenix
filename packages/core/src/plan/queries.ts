@@ -1,7 +1,7 @@
 // Planned sessions and goal races: reads for the screens, writes for the MCP server.
 
-import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
-import type { Db } from "../db/driver.ts";
+import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
+import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { goalRace, plannedSession } from "../db/schema.ts";
 import { daysBetween } from "../sync/dates.ts";
 
@@ -28,23 +28,30 @@ export async function listPlanned(db: Db, start: string, end: string): Promise<P
 /**
  * Creates sessions; with `replace`, first deletes the sessions already planned on their dates. Returns the new ids.
  * A session marked done by hand stays done when the same kind is planned again that day.
+ * All in one transaction: the old sessions are never gone without the new ones.
  */
 export async function createSessions(db: Db, sessions: NewSession[], replace = false): Promise<number[]> {
   for (const s of sessions) {
     checkDate(s.date);
     checkPositive({ distanceM: s.distanceM, durationS: s.durationS, elevationGainM: s.elevationGainM });
   }
+  if (!sessions.length) return [];
+  const writes: Write[] = [];
   let marked: PlannedSession[] = [];
-  if (replace && sessions.length) {
+  if (replace) {
     const sameDays = inArray(plannedSession.date, [...new Set(sessions.map((s) => s.date))]);
     marked = await db.select().from(plannedSession).where(and(sameDays, isNotNull(plannedSession.doneAt)));
-    await db.delete(plannedSession).where(sameDays);
+    writes.push(db.delete(plannedSession).where(sameDays));
   }
-  const ids: number[] = [];
-  for (const s of sessions) {
+  // Ids given here (a batch returns no rows), after any ever used: advice is kept by session id.
+  const [[used = 0] = []] = await db.all<[number]>(sql`SELECT seq FROM sqlite_sequence WHERE name = 'planned_session'`);
+  const top = Math.max(used, (await db.select({ id: max(plannedSession.id) }).from(plannedSession))[0]?.id ?? 0);
+  const ids = sessions.map((_, i) => top + 1 + i);
+  sessions.forEach((s, i) => {
     const doneAt = marked.find((m) => m.date === s.date && m.kind === s.kind)?.doneAt;
-    ids.push((await db.insert(plannedSession).values({ doneAt, ...s }).returning({ id: plannedSession.id }))[0]!.id);
-  }
+    writes.push(db.insert(plannedSession).values({ id: ids[i], doneAt, ...s }));
+  });
+  await writeAll(db, writes);
   return ids;
 }
 

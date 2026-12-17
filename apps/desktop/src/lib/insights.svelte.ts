@@ -4,6 +4,7 @@
 import { getSetting, insightRequest, localToday, settleInsights, type Settings } from "@fenix/core";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getDb } from "./db";
+import { log } from "./log";
 import { errorMessage } from "./format";
 import { syncStatus } from "./sync.svelte";
 
@@ -31,9 +32,10 @@ export function writeInsights(force = false): Promise<void> {
         answer = { error: errorMessage(e) };
       }
       insightStatus.last = await settleInsights(db, req, answer);
+      (insightStatus.last.ok ? log.info : log.error)(`Claude's messages: ${insightStatus.last.message}`);
       if (insightStatus.last.ok) syncStatus.version++;
     } catch (e) {
-      console.error("Messages of the day:", errorMessage(e));
+      log.error(`Claude's messages: ${errorMessage(e)}`);
     } finally {
       insightStatus.writing = false;
       current = null;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
-  import { bandOf, listBodyBattery, loadReadiness, mean, type BodyBatteryDay, type FactorKey, type HealthDay, type Readiness } from "@fenix/core";
+  import { bandOf, listBodyBattery, loadReadiness, mean, normalRange, rollingMean, type BodyBatteryDay, type FactorKey, type HealthDay, type Readiness } from "@fenix/core";
   import { Activity, Dumbbell, Gauge, HeartPulse, Moon } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
@@ -15,7 +15,7 @@
   import HeartRateDayChart from "$lib/charts/HeartRateDay.svelte";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS } from "$lib/charts/palette";
-  import { bandColor, watchDay } from "$lib/day.svelte";
+  import { bandColor, partialNote, watchDay } from "$lib/day.svelte";
   import { loadRange, period } from "$lib/health.svelte";
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
@@ -79,6 +79,8 @@
   const bandLo = $derived(per(b, (d) => d.hrv?.baselineBalancedLow));
   const bandHi = $derived(per(b, (d) => d.hrv?.baselineBalancedUpper));
   const rhr = $derived(per(b, (d) => d.restingHr));
+  const rhrAvg7 = $derived(rollingMean(rhr, s?.unit === "day" ? 7 : 1, s?.unit === "day" ? 3 : 1));
+  const rhrRange = $derived(normalRange(rhr, 0.02));
   const bbMin = $derived(per(b, (d) => (d.fullDay ? d.daily?.bodyBatteryMin : null)));
   const bbMax = $derived(per(b, (d) => (d.fullDay ? d.daily?.bodyBatteryMax : null)));
   const stress = $derived(per(b, (d) => (d.fullDay ? d.daily?.stressAvg : null)));
@@ -88,10 +90,8 @@
   const wornDay = $derived(worn.map((v, i) => (nightsIn[i] ? null : v)));
 
   const hrvDays = $derived(days.filter((d) => d.hrv?.lastNightAvg != null));
-  const rhrDays = $derived(days.filter((d) => d.restingHr != null));
   const fullDays = $derived(days.filter((d) => d.fullDay));
   const leftOutRhr = $derived(days.filter((d) => d.daily?.hrResting != null && d.restingHr == null).length);
-  const rhrAvg = $derived(mean(rhrDays.map((d) => d.restingHr)));
 
   const slotLabel = $derived(s?.unit === "week" ? "weekly avg" : "");
   const r = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
@@ -118,6 +118,9 @@
     <div class="grid justify-items-center py-2">
       <Ring size={280} label="Recovery" fill={today == null ? null : today / 100} {color} value={today == null ? "–" : String(today)} unit={today == null ? undefined : "%"}
         partial={!v.recovery.night} ariaLabel={today == null ? "No recovery score" : `Recovery ${today} %, ${v.recovery.band!.label}`} />
+      {#if partialNote(v.recovery)}
+        <p class="mt-3 max-w-[34ch] text-center text-xs text-faint">Partial score, {partialNote(v.recovery)}: the other measures carry it.</p>
+      {/if}
     </div>
     <Card>
       <div class="-mt-3">
@@ -181,13 +184,13 @@
         ariaLabel="Nightly HRV in milliseconds, with Garmin's 7-night average and balanced range"
         layers={[
           { kind: "band", label: "Garmin balanced range", color: COLORS.muted, lo: bandLo, hi: bandHi },
-          { kind: "line", label: "7-night average (Garmin)", color: COLORS.context, values: hrvWeek },
-          { kind: "line", label: "Nightly HRV", color: COLORS.vital, values: hrvNight },
+          { kind: "line", label: "7-night average (Garmin)", color: COLORS.vital, values: hrvWeek },
+          { kind: "line", label: "Nightly HRV", color: COLORS.vital, values: hrvNight, dots: s.unit === "day" },
         ]}
         tooltip={(i) =>
           [
             hrvNight[i] != null && { label: `nightly ${slotLabel}`.trim(), value: `${r(hrvNight[i])} ms`, color: COLORS.vital },
-            hrvWeek[i] != null && { label: "7-night avg", value: `${r(hrvWeek[i])} ms`, color: COLORS.context },
+            hrvWeek[i] != null && { label: "7-night avg", value: `${r(hrvWeek[i])} ms`, color: COLORS.vital },
             bandLo[i] != null && { label: "balanced range", value: `${r(bandLo[i])}–${r(bandHi[i])}`, color: COLORS.faint, key: "rect" as const },
           ].filter((x) => !!x)}
       />
@@ -201,9 +204,16 @@
           unit={s.unit}
           height={200}
           ariaLabel="Resting heart rate on days with a recorded night"
-          layers={[{ kind: "line", label: "Resting HR", color: COLORS.vital, values: rhr }]}
-          reference={rhrAvg !== null ? { value: rhrAvg, label: `Average ${Math.round(rhrAvg)}` } : undefined}
-          tooltip={(i) => (rhr[i] == null ? [] : [{ label: `bpm ${slotLabel}`.trim(), value: r(rhr[i]) }])}
+          layers={[
+            ...(rhrRange ? [{ kind: "band" as const, label: `Usual ${r(rhrRange.low)}–${r(rhrRange.high)}`, color: COLORS.muted, lo: rhr.map(() => rhrRange.low), hi: rhr.map(() => rhrRange.high) }] : []),
+            ...(s.unit === "day" ? [{ kind: "line" as const, label: "Morning", color: COLORS.vital, values: rhr, dots: true }] : []),
+            { kind: "line" as const, label: s.unit === "day" ? "7-day average" : "Weekly average", color: COLORS.vital, values: s.unit === "day" ? rhrAvg7 : rhr, bridge: 3 },
+          ]}
+          tooltip={(i) =>
+            [
+              rhr[i] != null && { label: `bpm ${slotLabel}`.trim(), value: r(rhr[i]) },
+              s.unit === "day" && rhrAvg7[i] != null && { label: "7-day average", value: r(rhrAvg7[i]) },
+            ].filter((x) => !!x)}
         />
         <p class="mt-3 text-xs text-faint">
           Beats per minute, only on days with a recorded night{leftOutRhr ? ` (${count(leftOutRhr, "other day")} left out: without the night, Garmin's value reads too high)` : ""}.

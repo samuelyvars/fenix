@@ -9,6 +9,7 @@
   import { appState } from "$lib/state.svelte";
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
   import { startBackground } from "$lib/background.svelte";
+  import { log, logUncaught } from "$lib/log";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
   import Pill from "$lib/components/Pill.svelte";
   import { RefreshCw } from "@lucide/svelte";
@@ -16,8 +17,14 @@
   let { children }: { children: Snippet } = $props();
   const native = isTauri();
 
+  // Any database error a screen shows goes in the log as well.
+  $effect(() => {
+    if (appState.dbError) log.error(`Database: ${appState.dbError}`);
+  });
+
   onMount(async () => {
     if (!native) return;
+    logUncaught();
     try {
       const { db } = await getDb();
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");

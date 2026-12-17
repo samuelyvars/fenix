@@ -209,11 +209,15 @@
 
   const lineMarks = $derived.by(() => {
     const paths: { d: string; color: string }[] = [];
-    const dots: { x: number; y: number; color: string }[] = [];
+    const dots: { x: number; y: number; color: string; small: boolean }[] = [];
     for (const l of layers) {
       if (l.kind !== "line") continue;
+      if (l.dots) {
+        l.values.forEach((v, i) => v != null && dots.push({ x: cx(i), y: y(v), color: l.color, small: true }));
+        continue;
+      }
       for (const run of runs(l.values, l.bridge ?? 1)) {
-        if (run.length === 1) dots.push({ x: cx(run[0]!), y: y(l.values[run[0]!]!), color: l.color });
+        if (run.length === 1) dots.push({ x: cx(run[0]!), y: y(l.values[run[0]!]!), color: l.color, small: false });
         else paths.push({ d: run.map((i, k) => `${k ? "L" : "M"}${cx(i)},${y(l.values[i]!)}`).join(""), color: l.color });
       }
     }
@@ -330,7 +334,7 @@
             <path d={m.d} fill="none" stroke={m.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
           {/each}
           {#each lineMarks.dots as d, k (k)}
-            <circle cx={d.x} cy={d.y} r="4" fill={d.color} stroke={COLORS.surface} stroke-width="2" />
+            <circle cx={d.x} cy={d.y} r={d.small ? 2.5 : 4} fill={d.color} stroke={d.small ? "none" : COLORS.surface} stroke-width="2" opacity={d.small ? 0.55 : 1} />
           {/each}
         </g>
       {/key}

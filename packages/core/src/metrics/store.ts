@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, activityMetrics, activityTrack } from "../db/schema.ts";
-import type { Track } from "../activities/fit.ts";
+import { unpackTrack } from "../activities/pack.ts";
 import type { HeartRateProfile } from "../sync/parse.ts";
 import { analyseTrack } from "./track.ts";
 
@@ -29,8 +29,8 @@ export async function computeActivityMetrics(db: Db, profile: HeartRateProfile |
   let done = 0;
   for (const r of todo) {
     // Tracks are large: read one at a time.
-    const t = (await db.select({ track: activityTrack.track }).from(activityTrack).where(eq(activityTrack.activityId, r.id)))[0];
-    const track = t?.track ? (JSON.parse(t.track) as Track) : null;
+    const t = (await db.select({ track: activityTrack.track, packed: activityTrack.packed }).from(activityTrack).where(eq(activityTrack.activityId, r.id)))[0];
+    const track = t ? unpackTrack(t) : null;
     const m = track ? analyseTrack(track, { zone2: zone2 ?? undefined, running: r.sport !== "other" }) : null;
     const values = {
       activityId: r.id,

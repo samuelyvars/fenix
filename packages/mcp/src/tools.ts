@@ -19,7 +19,7 @@ import {
   loadActivityStats,
   loadHealthDays,
   loadReadiness,
-  loadSeries,
+  loadDays,
   loadTodayReadiness,
   markSession,
   matchPlan,
@@ -34,23 +34,25 @@ import {
   weekStart,
   weeks,
   type Db,
+  type LoadDay,
   type NewSession,
 } from "@fenix/core";
 import { compact, hms, km, pace, parseHms, round } from "./format.ts";
 import { KINDS_HELP, activitySummary, detailsView, lapView, loadView, metricsView, raceView, readinessView, resultView, sessionView, sportView } from "./views.ts";
 
-export type ToolOptions = { today: () => string };
+export type ToolOptions = {
+  today: () => string;
+  /** Throws when the database no longer matches this server's code (the app was updated meanwhile). */
+  check?: () => Promise<void>;
+};
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
-const ok = (data: unknown): Result => ({ content: [{ type: "text", text: JSON.stringify(data, null, 1) }] });
-/** Runs a handler and turns a thrown error into an MCP error answer. */
-const safe = <A>(fn: (args: A) => Promise<unknown>) => async (args: A): Promise<Result> => {
-  try {
-    return ok(await fn(args));
-  } catch (e) {
-    return { content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true };
-  }
-};
+// No indentation: Claude reads it just as well, for about a third fewer tokens.
+const ok = (data: unknown): Result => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
+const fail = (e: unknown): Result => ({ content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });
+
+/** Daily rows of get_training_load: beyond, weeks are enough. */
+const LOAD_DAYS = 42;
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
@@ -104,6 +106,16 @@ function weeklyAverages(acts: Awaited<ReturnType<typeof loadActivityStats>>, tod
 }
 
 export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
+  /** Runs a handler and turns a thrown error into an MCP error answer. */
+  const safe = <A>(fn: (args: A) => Promise<unknown>) => async (args: A): Promise<Result> => {
+    try {
+      await opts.check?.();
+      return ok(await fn(args));
+    } catch (e) {
+      return fail(e);
+    }
+  };
+
   // ---------- Read ----------
 
   server.registerTool(
@@ -147,12 +159,12 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
     },
     safe(async () => {
       const today = opts.today();
-      const [profile, acts, vo2] = await Promise.all([getSetting(db, "heartRateProfile"), loadActivityStats(db), vo2maxHistory(db)]);
+      const [profile, acts, vo2, loads] = await Promise.all([getSetting(db, "heartRateProfile"), loadActivityStats(db), vo2maxHistory(db), loadDays(db, today, today)]);
       const rec = records(acts);
       const recent = intensity(acts.filter((a) => a.date > addDays(today, -28)));
       const total = recent.easy + recent.moderate + recent.hard;
       const pct = (v: number) => (total ? round((v / total) * 100) : null);
-      const load = acts.length ? loadSeries(acts.map((a) => ({ date: a.date, load: a.trainingLoad })), acts[0]!.date, today).at(-1) : undefined;
+      const load = acts.length ? loads.at(-1) : undefined;
       const latestVo2 = vo2.at(-1);
       const vo2Before = [...vo2].reverse().find((v) => v.date <= addDays(today, -84));
       const floors = profile?.zoneFloors ?? [];
@@ -192,21 +204,23 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       title: "Training load",
       description:
         "Daily training load (Garmin's, EPOC based) with fitness (42-day), fatigue (7-day), form (fitness − fatigue, morning value) " +
-        "and load ratio (7 days vs 4 weeks), plus weekly totals. Form: > +5 fresh, −10 to +5 neutral, −30 to −10 building, < −30 overreaching.",
+        `and load ratio (7 days vs 4 weeks) over the last ${LOAD_DAYS} days at most, and week by week over the whole range: totals and the load figures on the week's last day. ` +
+        "Form: > +5 fresh, −10 to +5 neutral, −30 to −10 building, < −30 overreaching.",
       inputSchema: { days: z.number().int().min(7).max(365).default(42).describe("Days back from today") },
       annotations: READ,
     },
     safe(async ({ days }: { days: number }) => {
       const today = opts.today();
       const start = addDays(today, -(days - 1));
-      const acts = await loadActivityStats(db);
-      const first = acts[0]?.date ?? start;
-      const series = loadSeries(acts.map((a) => ({ date: a.date, load: a.trainingLoad })), first < start ? first : start, today).filter((d) => d.date >= start);
+      const [acts, series] = await Promise.all([loadActivityStats(db, weekStart(start), today), loadDays(db, start, today)]);
+      const figures = (d: LoadDay) => compact({ fitness: round(d.fitness, 1), fatigue: round(d.fatigue, 1), form: round(d.form, 1), loadRatio: round(d.ratio, 2) });
+      const byDate = new Map(series.map((d) => [d.date, d]));
       return {
-        days: series.map((d) => compact({ date: d.date, load: round(d.load), fitness: round(d.fitness, 1), fatigue: round(d.fatigue, 1), form: round(d.form, 1), loadRatio: round(d.ratio, 2) })),
+        days: series.slice(-LOAD_DAYS).map((d) => ({ date: d.date, load: round(d.load), ...figures(d) })),
         weeks: weeks(acts, start, today).map((w) => {
           const t = totals(w.acts);
-          return { weekOf: w.start, runs: t.runs, sessions: t.count, distanceKm: round(t.distanceM / 1000, 1), ascentM: round(t.ascentM), time: hms(t.timeS), load: round(t.load) };
+          const last = byDate.get(addDays(w.start, 6) < today ? addDays(w.start, 6) : today);
+          return { weekOf: w.start, runs: t.runs, sessions: t.count, distanceKm: round(t.distanceM / 1000, 1), ascentM: round(t.ascentM), time: hms(t.timeS), load: round(t.load), ...(last ? figures(last) : {}) };
         }),
       };
     }),

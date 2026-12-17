@@ -15,7 +15,8 @@
     "sync": "node scripts/sync.ts",
     "mcp": "node packages/mcp/src/server.ts",
     "mcp:install": "node scripts/install-mcp.ts",
-    "app:install": "scripts/install-app.sh"
+    "app:install": "scripts/install-app.sh",
+    "demo": "scripts/demo/run.sh"
   },
   "engines": {
     "node": ">=24"

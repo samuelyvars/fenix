@@ -11,7 +11,7 @@ mod tray;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
-use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 #[cfg(unix)]
@@ -136,11 +136,11 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while starting Fenix")
-        .run(|app, event| {
-            // Click on the Dock icon, or the app opened again while its window is hidden.
+        .run(|_app, _event| {
+            // Click on the Dock icon, or the app opened again while its window is hidden (macOS only).
             #[cfg(target_os = "macos")]
-            if let RunEvent::Reopen { .. } = event {
-                tray::show_window(app);
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                tray::show_window(_app);
             }
         });
 }

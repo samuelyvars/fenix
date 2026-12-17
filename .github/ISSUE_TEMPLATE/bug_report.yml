@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out any personal health data, keys or tokens. A screenshot from the demo app (`npm run demo`) is ideal.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Plan\n2. …"
+  - type: input
+    id: version
+    attributes:
+      label: Fenix version and macOS version
+      placeholder: Fenix 0.9.0, macOS 26.1
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last lines of `~/Library/Logs/fr.fenix.desktop/Fenix.log` (no health data in it).
+      render: text

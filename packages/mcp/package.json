@@ -2,6 +2,7 @@
   "name": "@fenix/mcp",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Local MCP server: gives Claude Desktop read access to Fenix data, and lets it plan sessions and goal races.",
   "bin": {

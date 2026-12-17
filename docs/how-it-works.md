@@ -4,7 +4,7 @@
 
 What is synced, how each score is computed and what runs in the background.
 The MCP server has its own page: [coach.md](coach.md).
-Notes on the Garmin API are in [step-0-api-exploration.md](step-0-api-exploration.md).
+Notes on the Garmin API are in [garmin-api.md](garmin-api.md).
 
 ## Health sync
 
@@ -49,7 +49,7 @@ Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery
 - **Any day:** the arrows at the top of the first four screens move through the days. `loadDay` (`packages/core/src/day`) gathers everything about one.
 - **Normal range** (`packages/core/src/health/range.ts`): next to a figure, a bar shows where it sits in the runner's own
   usual range, where 8 readings out of 10 fall (10th to 90th percentile, at least ±a few % of the median). It is taken from
-  the last 60 readings within a year, from 5: nights are often not recorded, so a fixed number of days would say too little.
+  the last 60 readings within a year, from 5: nights are not always recorded, so a fixed number of days could say too little.
   Green or orange outside the range, for better or worse; breathing up at night counts as worse (an early sign of illness).
   Training volume is compared with the training days of the last 30 days instead.
 - **Health screen** (`health/overview.ts`): the markers average the last 7 days, against the range of the readings before.

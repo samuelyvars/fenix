@@ -1,0 +1,20 @@
+name: Idea
+description: Something Fenix could do.
+labels: [idea]
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: The situation
+      description: What you are trying to know or do, as a runner. A real moment helps, for example "after a hard week, I want to…".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What Fenix could show or do
+  - type: textarea
+    id: data
+    attributes:
+      label: Data it needs
+      description: Which Garmin data it would use, if you know.

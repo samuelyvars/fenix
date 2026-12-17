@@ -2,7 +2,7 @@
 // it is given `fetch` (Tauri's HTTP plugin in the app, native fetch in Node),
 // a function returning the API key, and a place to store the token.
 //
-// Facts verified in step 0 (docs/step-0-api-exploration.md):
+// Facts verified against the API (docs/garmin-api.md):
 // - POST {token} with `Authorization: ApiKey <key>` → plain-text JWT, valid 24 h, no refresh token.
 // - Data calls use `Authorization: Bearer <token>`.
 

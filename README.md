@@ -6,6 +6,8 @@
 
 **Sleep, recovery and strain from your Garmin watch, in one dark and simple Mac app.**
 
+[![CI](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-17d39a)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](#)
 [![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#requirements)
 [![Tauri](https://img.shields.io/badge/Tauri-2.13-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
@@ -33,6 +35,13 @@
 <p align="center"><sub>Screenshots use made-up data.</sub></p>
 
 ---
+
+Fenix turns what your Garmin watch records into three daily scores, health markers read against your own normal,
+and a training plan you can follow week by week. It is built for runners, road and trail, and runs on your Mac only:
+no account, no server, no subscription. You bring your own Garmin key, and optionally Claude for written advice.
+
+> [!IMPORTANT]
+> Fenix is a personal project shared as is. It is not a medical device: its scores and messages are not medical advice.
 
 ## Features
 
@@ -111,7 +120,6 @@ unless you turn them off in Settings, the day's figures it writes the messages f
 | SQLite database | `~/Library/Application Support/fr.fenix.desktop/fenix.db` (WAL mode) |
 | Database backups | `~/Library/Application Support/fr.fenix.desktop/backups/` (mode 600) |
 | Log file | `~/Library/Logs/fr.fenix.desktop/Fenix.log`: what happened and when, no health data |
-| Raw exploration responses | `exploration/samples/` (not in Git) |
 
 The key expires after 30 days to 1 year. To restore a backup, see [Background work](docs/how-it-works.md#background-work).
 
@@ -158,10 +166,18 @@ fenix/
 `core` does not know where it runs: it is given a `fetch` and a SQLite driver. The app, the MCP server and
 the tests share it, and an iPhone app could too.
 
+## Contributing
+
+Ideas, bug reports and pull requests are welcome: see [Contributing](CONTRIBUTING.md). The demo app lets you work on
+Fenix without a Garmin account. To report a security issue, see [Security](SECURITY.md).
+
+## License
+
+[MIT](LICENSE). Fenix is not affiliated with Garmin, WHOOP or Anthropic.
+
 ## Credits
 
 Maps by [OpenFreeMap](https://openfreemap.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright),
 aerial photos by [IGN](https://geoservices.ign.fr). Built with [Tauri](https://tauri.app),
 [Svelte](https://svelte.dev), [MapLibre](https://maplibre.org) and [Drizzle](https://orm.drizzle.team).
 
-Fenix is a personal project, not affiliated with Garmin or WHOOP.

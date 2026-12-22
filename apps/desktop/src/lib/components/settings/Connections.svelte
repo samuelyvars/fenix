@@ -63,9 +63,9 @@
           </div>
         </div>
       </div>
-      <div>
+      <div class="flex min-w-0 flex-col">
         <label for="about" class="block text-[13px] text-muted">About you</label>
-        <textarea id="about" rows="3" maxlength="600" placeholder="What your coach should know: your schedule, goals or an old injury…" value={insights.about} onchange={(e) => save({ ...insights, about: e.currentTarget.value })} class="field mt-2 w-full resize-none rounded-2xl py-3 leading-relaxed"></textarea>
+        <textarea id="about" rows="3" maxlength="600" placeholder="What your coach should know: your schedule, goals or an old injury…" value={insights.about} onchange={(e) => save({ ...insights, about: e.currentTarget.value })} class="field mt-2 w-full grow resize-none rounded-2xl py-3 leading-relaxed"></textarea>
       </div>
     </div>
   </Card>

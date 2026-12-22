@@ -90,40 +90,28 @@
   }
 </script>
 
-<Card title="Garmin connection" class="self-start">
-  <div class="flex items-start justify-between gap-6">
-    <div class="min-w-0">
-      <div class="flex items-center gap-2.5">
-        <span class="size-2 rounded-full {TONES[tone]}"></span>
-        <p class="text-[15px] font-medium">
-          {#if !native}
-            Available in the app
-          {:else if !keyStatus}
-            …
-          {:else if keyStatus.exists}
-            Key saved <span class="ml-1 font-mono text-[13px] text-muted">{maskedKey}</span>
-          {:else}
-            No key saved
-          {/if}
+<Card title="Garmin Connect" class="flex min-w-0 flex-col">
+  <div class="rounded-2xl bg-black/20 px-4 py-3.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <p class="flex items-center gap-2 text-sm font-medium">
+          <span class="size-2 shrink-0 rounded-full {TONES[tone]}"></span>
+          {#if !native}Available in the app{:else if !keyStatus}Checking…{:else if keyStatus.exists}Key saved{:else}No key saved{/if}
         </p>
+        {#if maskedKey}<p class="mt-1 pl-4 font-mono text-xs break-all text-muted">{maskedKey}</p>{/if}
       </div>
-      {#if keyStatus}
-        <p class="mt-1.5 font-mono text-[11px] text-faint selectable">{keyStatus.path}</p>
-      {/if}
-      {#if lastCheck}
-        <p class="mt-3 text-sm selectable {lastCheck.ok ? 'text-muted' : 'text-bad'}">
-          {lastCheck.message}
-          <span class="text-faint">· checked {formatDateTime(lastCheck.at)}</span>
-        </p>
-      {/if}
+      <button class="btn" onclick={testConnection} disabled={!native || !keyStatus?.exists || checking}>
+        {checking ? "Checking…" : "Test connection"}
+      </button>
     </div>
-    <button class="btn" onclick={testConnection} disabled={!native || !keyStatus?.exists || checking}>
-      {checking ? "Checking…" : "Test connection"}
-    </button>
+    {#if lastCheck}
+      <p class="mt-3 text-xs leading-relaxed selectable {lastCheck.ok ? 'text-muted' : 'text-bad'}">{lastCheck.message}</p>
+      <p class="mt-1 text-[11px] text-faint">Checked {formatDateTime(lastCheck.at)}</p>
+    {/if}
   </div>
 
-  <form class="mt-6 border-t border-line pt-5" onsubmit={saveKey}>
-    <label for="api-key" class="text-[13px] text-muted">{keyStatus?.exists ? "Replace key" : "Add key"}</label>
+  <form class="mt-5" onsubmit={saveKey}>
+    <label for="api-key" class="text-[13px] text-muted">{keyStatus?.exists ? "Replace API key" : "Personal API key"}</label>
     <div class="mt-2 flex gap-2">
       <input
         id="api-key"
@@ -139,37 +127,40 @@
       </button>
     </div>
     {#if keyError}<p class="mt-2 text-sm text-bad selectable">{keyError}</p>{/if}
-    <p class="mt-2 text-xs text-faint">
-      Create the key on
+    <p class="mt-2 text-xs leading-relaxed text-faint">
+      Create your personal key in
       <button type="button" class="text-muted underline decoration-faint underline-offset-2 hover:text-ink" onclick={() => openUrl(KEY_PAGE)}>
         Garmin Connect → Personal API
-      </button>. It is stored on this Mac only, readable by you alone.
+      </button>. It is stored locally on this Mac.
     </p>
   </form>
 
-  <div class="mt-6 flex items-end justify-between gap-6 border-t border-line pt-5">
-    <div>
-      <label for="key-expiry" class="text-[13px] text-muted">Key expiry</label>
-      <input
-        id="key-expiry"
-        type="text"
-        inputmode="numeric"
-        placeholder="DD/MM/YYYY"
-        bind:value={expiresInput}
-        onchange={saveExpiry}
-        disabled={!native}
-        class="field mt-2 block w-36 font-mono"
-      />
-      {#if expiryError}<p class="mt-1.5 text-xs text-bad">{expiryError}</p>{/if}
+  <div class="mt-auto pt-5">
+    <div class="flex flex-wrap items-end gap-x-4 gap-y-2 border-t border-line pt-4">
+      <div>
+        <label for="key-expiry" class="text-[13px] text-muted">Key expiry</label>
+        <input
+          id="key-expiry"
+          type="text"
+          inputmode="numeric"
+          placeholder="DD/MM/YYYY"
+          bind:value={expiresInput}
+          onchange={saveExpiry}
+          disabled={!native}
+          class="field mt-2 block w-36 font-mono"
+        />
+        {#if expiryError}<p class="mt-1.5 text-xs text-bad">{expiryError}</p>{/if}
+      </div>
+      <p class="max-w-[22ch] pb-2 text-xs leading-relaxed {expiresIn !== null && expiresIn <= 10 ? 'text-warn' : 'text-muted'}">
+        {#if expiresIn === null}
+          Get a reminder 10 days before expiry.
+        {:else if expiresIn < 0}
+          Expired {plural(-expiresIn, "day")} ago.
+        {:else}
+          Expires in {plural(expiresIn, "day")}.
+        {/if}
+      </p>
     </div>
-    <p class="pb-2 text-sm {expiresIn !== null && expiresIn <= 10 ? 'text-warn' : 'text-muted'}">
-      {#if expiresIn === null}
-        Enter it to get a reminder 10 days before.
-      {:else if expiresIn < 0}
-        Expired {plural(-expiresIn, "day")} ago.
-      {:else}
-        Expires in {plural(expiresIn, "day")}.
-      {/if}
-    </p>
+    {#if keyStatus}<p class="mt-3 font-mono text-[10px] break-all text-faint selectable">{keyStatus.path}</p>{/if}
   </div>
 </Card>

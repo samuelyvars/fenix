@@ -64,14 +64,14 @@
   // compared with the Monday-to-Wednesday of those weeks, not with whole weeks.
   const lastDay = $derived(today >= week && today < end ? daysBetween(week, today) : 6);
   const partial = $derived(lastDay < 6);
-  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const before = $derived(totals(acts.filter((a) => a.date >= addDays(week, -28) && a.date < week && daysBetween(weekStart(a.date), a.date) <= lastDay)));
   const avg = (pick: (x: Totals) => number) => pick(before) / 4;
   const plan = $derived(matchPlan(planned, inWeek, today));
   const days = $derived(
     Array.from({ length: 7 }, (_, i) => {
       const date = addDays(week, i);
-      return { date, sessions: plan.results.filter((r) => r.session.date === date), acts: plan.unplanned.filter((a) => a.date === date) };
+      return { date, weekday: DAY_NAMES[i], sessions: plan.results.filter((r) => r.session.date === date), acts: plan.unplanned.filter((a) => a.date === date) };
     }),
   );
   // Planned vs done: sessions with a target (rest days aside), and distance.
@@ -135,98 +135,106 @@
 
     <Tip items={[notes.week]} />
 
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
-      <Card title="Day by day">
-        <div class="flex flex-col">
-          {#each days as d (d.date)}
-            <div class="grid grid-cols-[110px_1fr] gap-4 border-t border-line py-2.5 first:border-0 {d.date > today && !d.sessions.length ? 'opacity-40' : ''}">
-              <p class="text-sm {d.date === today ? 'font-semibold text-accent' : 'text-muted'}">{formatShortDay(d.date)}</p>
-              <div class="flex flex-col gap-1.5">
-                {#each d.sessions as r (r.session.id)}
-                  {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
-                  <SessionRow result={r} {advice} />
-                {/each}
-                {#each d.acts as a (a.id)}
-                  <a href="/activities/{a.id}" class="group grid grid-cols-[1fr_auto] items-baseline gap-4 text-sm">
-                    <span class="flex min-w-0 items-center gap-2">
-                      <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
-                      <span class="truncate font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
-                    </span>
-                    <span class="text-xs whitespace-nowrap text-muted tabular-nums">
-                      {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? ` · +${formatInt(a.elevationGainM)} m` : ""} · load {Math.round(a.trainingLoad ?? 0)}
-                    </span>
-                  </a>
-                {:else}
-                  {#if !d.sessions.length}<p class="text-sm text-faint">{d.date > today ? "" : "Rest"}</p>{/if}
-                {/each}
-              </div>
+    <Card title="Day by day">
+      <div class="flex flex-col gap-1">
+        {#each days as d (d.date)}
+          <div class="grid min-h-[72px] grid-cols-[116px_minmax(0,1fr)] items-stretch gap-4 rounded-xl px-4 py-3.5 {d.date === today ? 'bg-accent/[0.065] ring-1 ring-inset ring-accent/20' : 'bg-white/[0.025]'}">
+            <div class="flex flex-col justify-center border-r border-line pr-3">
+              <p class="text-sm font-semibold {d.date === today ? 'text-accent' : 'text-ink'}">{d.weekday}</p>
+              <p class="mt-0.5 text-xs {d.date === today ? 'text-accent/80' : 'text-faint'}">
+                {formatShortDay(d.date, undefined, false)}{#if d.date === today} · Today{/if}
+              </p>
             </div>
-          {/each}
-        </div>
-      </Card>
-      <div class="flex flex-col gap-4">
-        <Card title="Plan">
-          {#if work.length}
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <p class="text-[11px] text-muted">Sessions done</p>
-                <p class="figures mt-1 text-2xl">{doneCount}<span class="ml-1 text-sm font-normal text-faint">/ {due.length} due</span></p>
-                <p class="text-xs text-muted">{work.length} planned this week</p>
-              </div>
-              <div>
-                <p class="text-[11px] text-muted">Distance</p>
-                <p class="figures mt-1 text-2xl">{formatKm(t.distanceM, 0)}<span class="ml-1 text-sm font-normal text-faint">/ {Math.round(plannedKm)} km</span></p>
-                <p class="text-xs text-muted">done / planned</p>
-              </div>
-            </div>
-            <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, a run the watch did not record, a session done another day.</p>
-          {:else}
-            <p class="text-sm text-muted">Nothing planned this week.</p>
-            <p class="mt-2 text-xs text-faint">Ask the Coach in ChatGPT (Codex) to plan it: sessions show here, next to what you did.</p>
-          {/if}
-        </Card>
-        <Card title="Intensity">
-          <IntensityBar {...zones} />
-        </Card>
-        <Card title="Form">
-          {#if startForm && endForm}
-            <div class="grid grid-cols-2 gap-4">
-              <div>
-                <p class="text-[11px] text-muted">Monday morning</p>
-                <p class="figures mt-1 text-2xl">{signed(startForm.form)}</p>
-                <p class="text-xs text-muted">{formVerdict(startForm.form).label}</p>
-              </div>
-              <div>
-                <p class="text-[11px] text-muted">{end > today ? "This morning" : "Sunday morning"}</p>
-                <p class="figures mt-1 text-2xl">{signed(endForm.form)}</p>
-                <p class="text-xs text-muted">{formVerdict(endForm.form).label}</p>
-              </div>
-            </div>
-            <p class="mt-3 text-xs text-faint">Fitness {Math.round(startForm.fitness)} → {Math.round(endForm.fitness)} · fatigue {Math.round(startForm.fatigue)} → {Math.round(endForm.fatigue)}</p>
-          {:else}
-            <p class="text-sm text-muted">Before your first activity.</p>
-          {/if}
-        </Card>
-        {#if races.length}
-          <Card title="Goal races">
-            <ul class="flex flex-col gap-3">
-              {#each races as r (r.id)}
-                {@const e = estimates.get(r.id)}
-                <li class="flex justify-between gap-3">
-                  <span class="min-w-0">
-                    <span class="block text-sm font-medium">{r.name}</span>
-                    <span class="block text-xs text-faint">{formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
-                  </span>
-                  <span class="shrink-0 text-right">
-                    {#if e}<span class="figures block text-sm" title={estimateBasis(e)}>≈ {estimateLabel(e)}</span>{/if}
-                    <span class="figures block text-xs text-muted">{daysBetween(today, r.date)} d</span>
-                  </span>
-                </li>
+            <div class="flex min-w-0 flex-col justify-center gap-3">
+              {#each d.sessions as r (r.session.id)}
+                {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
+                <SessionRow result={r} {advice} />
               {/each}
-            </ul>
-          </Card>
-        {/if}
+              {#each d.acts as a (a.id)}
+                <a href="/activities/{a.id}" class="group flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
+                    <span class="font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
+                  </span>
+                  <span class="text-xs text-muted tabular-nums">
+                    {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? ` · +${formatInt(a.elevationGainM)} m` : ""} · load {Math.round(a.trainingLoad ?? 0)}
+                  </span>
+                </a>
+              {/each}
+              {#if !d.sessions.length && !d.acts.length}
+                <div class="flex items-center gap-2 text-sm text-faint">
+                  <span class="h-px w-3 shrink-0 bg-white/25"></span>
+                  {d.date < today ? "No activity recorded" : "No session planned"}
+                </div>
+              {/if}
+            </div>
+          </div>
+        {/each}
       </div>
+    </Card>
+
+    <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 {races.length ? '' : 'xl:grid-cols-3'}">
+      <Card title="Plan">
+        {#if work.length}
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <p class="text-[11px] text-muted">Sessions done</p>
+              <p class="figures mt-1 text-2xl">{doneCount}<span class="ml-1 text-sm font-normal text-faint">/ {due.length} due</span></p>
+              <p class="text-xs text-muted">{work.length} planned this week</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-muted">Distance</p>
+              <p class="figures mt-1 text-2xl">{formatKm(t.distanceM, 0)}<span class="ml-1 text-sm font-normal text-faint">/ {Math.round(plannedKm)} km</span></p>
+              <p class="text-xs text-muted">done / planned</p>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, a run the watch did not record, a session done another day.</p>
+        {:else}
+          <p class="text-sm text-muted">Nothing planned this week.</p>
+          <p class="mt-2 text-xs text-faint">Ask the Coach in ChatGPT (Codex) to plan it: sessions show here, next to what you did.</p>
+        {/if}
+      </Card>
+      <Card title="Intensity">
+        <IntensityBar {...zones} />
+      </Card>
+      <Card title="Form">
+        {#if startForm && endForm}
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <p class="text-[11px] text-muted">Monday morning</p>
+              <p class="figures mt-1 text-2xl">{signed(startForm.form)}</p>
+              <p class="text-xs text-muted">{formVerdict(startForm.form).label}</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-muted">{end > today ? "This morning" : "Sunday morning"}</p>
+              <p class="figures mt-1 text-2xl">{signed(endForm.form)}</p>
+              <p class="text-xs text-muted">{formVerdict(endForm.form).label}</p>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-faint">Fitness {Math.round(startForm.fitness)} → {Math.round(endForm.fitness)} · fatigue {Math.round(startForm.fatigue)} → {Math.round(endForm.fatigue)}</p>
+        {:else}
+          <p class="text-sm text-muted">Before your first activity.</p>
+        {/if}
+      </Card>
+      {#if races.length}
+        <Card title="Goal races">
+          <ul class="flex flex-col gap-3">
+            {#each races as r (r.id)}
+              {@const e = estimates.get(r.id)}
+              <li class="flex justify-between gap-3">
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium">{r.name}</span>
+                  <span class="block text-xs text-faint">{formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
+                </span>
+                <span class="shrink-0 text-right">
+                  {#if e}<span class="figures block text-sm" title={estimateBasis(e)}>≈ {estimateLabel(e)}</span>{/if}
+                  <span class="figures block text-xs text-muted">{daysBetween(today, r.date)} d</span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </Card>
+      {/if}
     </div>
   </div>
 {/if}

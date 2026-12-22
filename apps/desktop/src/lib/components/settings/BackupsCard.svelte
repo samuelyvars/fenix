@@ -16,16 +16,16 @@
   const backUpNow = async () => backUp((await getDb()).driver, appState.today).catch(() => {}); // the error shows below
 </script>
 
-<Card title="Backups">
-  <div class="flex items-start justify-between gap-4">
-    <p class="text-sm text-muted">
+<Card title="Backups" class="min-w-0">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
       {#if backups.list[0]}
-        Last one {formatAgo(new Date(backups.list[0].at).toISOString())}
-        <span class="text-faint">· {backups.list.length} kept, {Math.round(backups.list.reduce((a, b) => a + b.bytes, 0) / 1e6)} MB</span>
+        <p class="figures text-2xl">{backups.list.length}<span class="ml-1 text-sm font-normal text-muted"> kept</span></p>
+        <p class="mt-0.5 text-xs text-faint">Last backup {formatAgo(new Date(backups.list[0].at).toISOString())} · {Math.round(backups.list.reduce((a, b) => a + b.bytes, 0) / 1e6)} MB</p>
       {:else}
-        No backup yet.
+        <p class="text-sm text-muted">No backup yet.</p>
       {/if}
-    </p>
+    </div>
     <div class="flex shrink-0 items-center gap-3">
       {#if backups.list[0]}
         <button class="text-xs text-muted hover:text-ink" onclick={() => revealItemInDir(backups.list[0]!.path)}>Show</button>
@@ -36,5 +36,5 @@
     </div>
   </div>
   {#if backups.error}<p class="mt-2 text-xs text-bad selectable">{backups.error}</p>{/if}
-  <p class="mt-3 text-xs text-faint">One a day (the last 3 are kept), and one before each change of the database structure.</p>
+  <p class="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-faint">One per day (the last 3 are kept), and one before each change of the database structure.</p>
 </Card>

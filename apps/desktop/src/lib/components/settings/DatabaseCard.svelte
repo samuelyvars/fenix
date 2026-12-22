@@ -1,5 +1,6 @@
 <!-- The database file: where it is, its size, its schema version and what each table holds. -->
 <script lang="ts">
+  import { ChevronDown } from "@lucide/svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
   import { schemaVersion, tableCounts } from "@fenix/core";
@@ -19,25 +20,32 @@
   });
 </script>
 
-<Card title="Database">
+<Card title="Database" class="min-w-0">
   {#if info}
-    <div class="flex items-start justify-between gap-4">
-      <p class="min-w-0 font-mono text-[11px] break-all text-faint selectable">{info.path}</p>
-      <button class="shrink-0 text-xs text-muted hover:text-ink" onclick={() => revealItemInDir(info!.path)}>Show</button>
+    <div class="flex items-center justify-between gap-4">
+      <div>
+        <p class="figures text-2xl">{(info.bytes / 1e6).toFixed(1)} <span class="text-sm font-normal text-muted">MB</span></p>
+        <p class="mt-0.5 text-xs text-faint">SQLite · schema {info.version ?? "empty"}</p>
+      </div>
+      <button class="btn" onclick={() => revealItemInDir(info!.path)}>Show file</button>
     </div>
-    <p class="mt-3 text-sm text-muted">
-      {(info.bytes / 1e6).toFixed(1)} MB · schema <span class="font-mono text-ink">{info.version ?? "empty"}</span>
-    </p>
-    <table class="mt-3 w-full text-sm">
-      <tbody>
-        {#each info.tables as t (t.table)}
-          <tr class="border-t border-line">
-            <td class="py-1.5 font-mono text-[12px] text-muted">{t.table}</td>
-            <td class="py-1.5 text-right tabular-nums">{t.rows}</td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+    <p class="mt-3 font-mono text-[11px] break-all text-faint selectable">{info.path}</p>
+    <details class="group mt-4 border-t border-line pt-4">
+      <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <span>Database tables</span>
+        <ChevronDown size={15} class="shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <table class="mt-2 w-full text-sm">
+        <tbody>
+          {#each info.tables as t (t.table)}
+            <tr class="border-t border-line">
+              <td class="py-1.5 font-mono text-[12px] text-muted">{t.table}</td>
+              <td class="py-1.5 text-right tabular-nums">{t.rows}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </details>
   {:else}
     <p class="text-sm text-muted">{isTauri() ? "Opening…" : "Available in the app."}</p>
   {/if}

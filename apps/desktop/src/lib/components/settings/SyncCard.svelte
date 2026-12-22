@@ -2,6 +2,7 @@
 <script lang="ts">
   import { invoke, isTauri } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
+  import { ChevronDown } from "@lucide/svelte";
   import { DATASETS, getSetting, getSyncStates, tableCounts, type SyncStateRow } from "@fenix/core";
   import Card from "../Card.svelte";
   import Switch from "../Switch.svelte";
@@ -31,6 +32,8 @@
     { id: "activities", label: "Activities", state: states.find((s) => s.dataset === "activities"), complete: false, rows: counts.get("activity") ?? 0 },
   ]);
 
+  const datasetErrors = $derived(rows.filter((d) => d.state?.status === "error").length);
+
   let atLogin = $state<boolean | null>(null);
   let loginError = $state<string | null>(null);
   onMount(() => {
@@ -46,9 +49,9 @@
   }
 </script>
 
-<Card title="Sync">
-  <div class="flex items-start justify-between gap-4">
-    <p class="text-sm {syncStatus.last && !syncStatus.last.ok ? 'text-bad' : 'text-muted'} selectable">
+<Card title="Synchronization" class="min-w-0">
+  <div class="flex items-center justify-between gap-3 rounded-2xl bg-black/20 px-4 py-3.5">
+    <p class="min-w-0 text-sm {syncStatus.last && !syncStatus.last.ok ? 'text-bad' : 'text-muted'} selectable">
       {#if syncStatus.running}
         {syncStatus.progress ? `${syncStatus.progress.label}: ${formatDay(syncStatus.progress.start)} → ${formatDay(syncStatus.progress.end)}` : "Starting…"}
       {:else if syncStatus.last}
@@ -62,29 +65,6 @@
       {syncStatus.running ? "Syncing…" : "Sync now"}
     </button>
   </div>
-  <table class="mt-4 w-full text-sm">
-    <tbody>
-      {#each rows as d (d.id)}
-        <tr class="border-t border-line">
-          <td class="py-1.5 text-muted">{d.label}</td>
-          <td class="py-1.5 text-right text-xs text-faint">
-            {#if d.state?.status === "error"}
-              <span class="text-bad" title={d.state.error ?? ""}>error</span>
-            {:else if d.id === "activities" && d.state?.syncedThrough && d.state.backfilledFrom}
-              since {formatDay(d.state.backfilledFrom)}
-            {:else if d.complete}
-              since {formatDay(historyStart!)}
-            {:else if d.state?.backfilledFrom}
-              back to {formatDay(d.state.backfilledFrom)}…
-            {:else}
-              –
-            {/if}
-          </td>
-          <td class="w-16 py-1.5 text-right tabular-nums">{d.rows}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
   <p class="mt-3 text-xs text-faint">
     On launch, then every 30 minutes, even with the window closed: Fenix stays in the menu bar until you quit it.
     The last 3 days are always fetched again: Garmin finalises sleep and HRV after you wake up.
@@ -97,4 +77,33 @@
     <Switch on={atLogin === true} labelledby="at-login" disabled={atLogin === null} onclick={toggleLogin} />
   </div>
   {#if loginError}<p class="mt-2 text-xs text-bad selectable">{loginError}</p>{/if}
+  <details class="group mt-4 border-t border-line pt-4">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+      <span>Import details {#if datasetErrors}<span class="ml-1 text-xs text-bad">· {datasetErrors} {datasetErrors === 1 ? "error" : "errors"}</span>{/if}</span>
+      <ChevronDown size={15} class="shrink-0 transition-transform group-open:rotate-180" />
+    </summary>
+    <table class="mt-2 w-full text-sm">
+      <tbody>
+        {#each rows as d (d.id)}
+          <tr class="border-t border-line">
+            <td class="py-1.5 text-muted">{d.label}</td>
+            <td class="py-1.5 text-right text-xs text-faint">
+              {#if d.state?.status === "error"}
+                <span class="text-bad" title={d.state.error ?? ""}>error</span>
+              {:else if d.id === "activities" && d.state?.syncedThrough && d.state.backfilledFrom}
+                since {formatDay(d.state.backfilledFrom)}
+              {:else if d.complete}
+                since {formatDay(historyStart!)}
+              {:else if d.state?.backfilledFrom}
+                back to {formatDay(d.state.backfilledFrom)}…
+              {:else}
+                –
+              {/if}
+            </td>
+            <td class="w-16 py-1.5 text-right tabular-nums">{d.rows}</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </details>
 </Card>

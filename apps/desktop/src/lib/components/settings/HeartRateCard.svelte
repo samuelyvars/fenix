@@ -14,15 +14,15 @@
 
 <Card title="Heart rate profile">
   {#if profile}
-    <div class="grid grid-cols-3 gap-4">
+    <div class="grid grid-cols-3 gap-2.5">
       {#each [["Max HR", profile.maxHr], ["Threshold HR", profile.thresholdHr], ["Resting HR", profile.restingHr]] as [label, value] (label)}
-        <div>
-          <p class="text-[13px] text-muted">{label}</p>
-          <p class="mt-1 text-xl font-semibold tabular-nums">{value ?? "–"}<span class="ml-1 text-xs font-normal text-faint">bpm</span></p>
+        <div class="min-w-0 rounded-xl bg-black/20 px-3 py-3">
+          <p class="text-xs text-muted">{label}</p>
+          <p class="mt-1 text-xl figures">{value ?? "–"}<span class="ml-1 text-xs font-normal text-faint">bpm</span></p>
         </div>
       {/each}
     </div>
-    <p class="mt-4 text-xs text-faint">
+    <p class="mt-4 text-xs leading-relaxed text-faint">
       Zones from {profile.zoneFloors.join(" · ")} bpm. From Garmin{profile.method ? ` (${profile.method === "HR_MAX" ? "% of max HR" : profile.method})` : ""},
       updated {formatAgo(profile.fetchedAt)}. Used for the pace in zone 2.
     </p>

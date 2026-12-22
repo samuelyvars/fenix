@@ -2,6 +2,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { isTauri } from "@tauri-apps/api/core";
   import { onMount } from "svelte";
+  import { HardDrive, HeartPulse, Plug } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import GarminCard from "$lib/components/settings/GarminCard.svelte";
   import HeartRateCard from "$lib/components/settings/HeartRateCard.svelte";
@@ -16,16 +17,36 @@
   });
 </script>
 
-<PageHeader title="Settings" subtitle="Fenix" />
+<PageHeader title="Settings" subtitle={version ? `Fenix ${version}` : "Fenix"} />
 
-<div class="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
-  <GarminCard />
-  <div class="flex flex-col gap-4">
-    <HeartRateCard />
-    <MessagesCard />
-    <SyncCard />
-    <BackupsCard />
-    <DatabaseCard />
-    {#if version}<p class="px-1 text-xs text-faint">Fenix {version}</p>{/if}
-  </div>
+<div class="flex flex-col gap-8">
+  <section aria-labelledby="connections-heading">
+    <h2 id="connections-heading" class="mb-3 flex items-center gap-2.5 px-1 text-[15px] font-semibold">
+      <Plug size={16} strokeWidth={1.8} class="text-muted" /> Connections
+    </h2>
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <GarminCard />
+      <MessagesCard />
+    </div>
+  </section>
+
+  <section aria-labelledby="training-heading">
+    <h2 id="training-heading" class="mb-3 flex items-center gap-2.5 px-1 text-[15px] font-semibold">
+      <HeartPulse size={16} strokeWidth={1.8} class="text-muted" /> Training &amp; sync
+    </h2>
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <HeartRateCard />
+      <SyncCard />
+    </div>
+  </section>
+
+  <section aria-labelledby="storage-heading">
+    <h2 id="storage-heading" class="mb-3 flex items-center gap-2.5 px-1 text-[15px] font-semibold">
+      <HardDrive size={16} strokeWidth={1.8} class="text-muted" /> Local data
+    </h2>
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <BackupsCard />
+      <DatabaseCard />
+    </div>
+  </section>
 </div>

@@ -1,7 +1,8 @@
-<!-- A common mark for AI-generated messages, including previously saved advice. -->
+<!-- OpenAI's official light Blossom asset (openai.com/brand). The file includes clear space. -->
 <script lang="ts">
-  import { Sparkles } from "@lucide/svelte";
+  import blossom from "$lib/assets/openai-blossom.svg";
   let { size = 14 }: { size?: number } = $props();
+  const dimension = $derived(Math.round(size * 1.5));
 </script>
 
-<Sparkles {size} strokeWidth={1.8} class="text-accent" aria-hidden="true" />
+<img src={blossom} width={dimension} height={dimension} alt="" class="block max-w-none shrink-0" aria-hidden="true" />

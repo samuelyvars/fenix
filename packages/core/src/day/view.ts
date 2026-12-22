@@ -84,7 +84,7 @@ export type DayView = {
   /** Heart rate through the day, null if the watch was not worn. */
   heartRate: HeartRateDay | null;
   load: LoadDay | undefined;
-  /** Messages GPT wrote about the day, when it did (insights/). */
+  /** Messages Claude wrote about the day, when it did (insights/). */
   messages: DayMessages;
   activities: Activity[];
   plan: SessionResult[];

@@ -1,6 +1,6 @@
 <!--
   Health: the markers of the last 7 days against the runner's normal range, sleep habits, stress, VO2 max,
-  and what their own nights say moves their HRV. GPT's review on top.
+  and what their own nights say moves their HRV. Claude's review on top.
 -->
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";

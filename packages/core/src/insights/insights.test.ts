@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { createDb } from "../db/driver.ts";
 import { migrate } from "../db/migrate.ts";
 import { nodeSqliteDriver } from "../db/node-driver.ts";
-import { activity, activityTrack, dailySummary, hrv, plannedSession, sleep } from "../db/schema.ts";
+import { activity, activityTrack, dailySummary, hrv, insight, plannedSession, sleep } from "../db/schema.ts";
 import { getSetting, setSetting } from "../db/settings.ts";
 import { loadDay } from "../day/view.ts";
 import { strain } from "../metrics/strain.ts";
 import { addDays } from "../sync/dates.ts";
 import { basisOf, dayFacts } from "./facts.ts";
-import { activityMessage, insightRequest, messagesOn, readOpenAIOutput, settleInsights, weekMessages, type Answer } from "./messages.ts";
+import { activityMessage, insightRequest, messagesOn, readAnswer, settleInsights, weekMessages, type Answer } from "./messages.ts";
 
 const TODAY = "2026-06-30"; // a Tuesday
 const MONDAY = "2026-06-29";
@@ -51,7 +51,7 @@ const ANSWER: Answer = {
   sessions: [{ id: 2, text: "Move the intervals to Thursday: two short nights in a row." }],
   activities: [],
 };
-const gptSays = (answer: unknown) => JSON.stringify(answer);
+const claudeSays = (answer: unknown) => JSON.stringify(answer);
 
 test("the facts put today next to the runner's usual values", async () => {
   const db = await fixture();
@@ -91,28 +91,29 @@ test("an activity: strain, zones, and a debrief against similar runs", async () 
   assert.equal(f.week.sessions[0]!.status, "done");
 });
 
-test("GPT's structured output is checked before it is saved", () => {
-  assert.deepEqual(readOpenAIOutput(gptSays(ANSWER)), ANSWER);
-  const punctuation = readOpenAIOutput(gptSays({ ...ANSWER, today: { title: "Easy \u2014 steady", text: "Run 4\u20135 km \u2014 keep it easy \u00b7 finish relaxed." } }));
+test("Claude's structured output is checked before it is saved", () => {
+  assert.deepEqual(readAnswer(claudeSays(ANSWER)), ANSWER);
+  const punctuation = readAnswer(claudeSays({ ...ANSWER, today: { title: "Easy \u2014 steady", text: "Run 4\u20135 km \u2014 keep it easy \u00b7 finish relaxed." } }));
   assert.deepEqual(punctuation.today, { title: "Easy, steady", text: "Run 4 to 5 km, keep it easy, finish relaxed." });
-  assert.throws(() => readOpenAIOutput(gptSays({ today: ANSWER.today })), /missing a message/);
-  assert.throws(() => readOpenAIOutput("oops"), /unexpected/);
-  assert.throws(() => readOpenAIOutput("null"), /missing a message/);
-  const odd = readOpenAIOutput(gptSays({ ...ANSWER, today: { title: "  Easy  ", text: "x".repeat(400) }, sessions: [null, { id: "2", text: "?" }], alert: [m("A"), m("B")] }));
+  assert.throws(() => readAnswer(claudeSays({ today: ANSWER.today })), /missing a message/);
+  assert.throws(() => readAnswer("oops"), /unexpected/);
+  assert.throws(() => readAnswer("null"), /missing a message/);
+  const odd = readAnswer(claudeSays({ ...ANSWER, today: { title: "  Easy  ", text: "x".repeat(400) }, sessions: [null, { id: "2", text: "?" }], alert: [m("A"), m("B")] }));
   assert.deepEqual([odd.today.title, odd.today.text.length, odd.sessions, odd.alert.length], ["Easy", 280, [], 1]);
 });
 
 test("messages are written once per set of facts, each where it belongs", async () => {
   const db = await fixture();
   await db.insert(activity).values(run(11, TODAY));
-  await setSetting(db, "lastInsights", { at: new Date().toISOString(), ok: true, message: "Messages written.", basis: basisOf(await dayFacts(db, TODAY, "")).replace(/^\[5,/, "[4,") });
+  // The same facts, written by another model before: Claude writes them again.
+  await setSetting(db, "lastInsights", { at: new Date().toISOString(), ok: true, message: "Messages written.", basis: basisOf(await dayFacts(db, TODAY, "")) });
   const req = (await insightRequest(db, TODAY))!;
-  assert.equal(req.model, "gpt-6.1-terra");
+  assert.equal(req.model, "sonnet");
   assert.equal(req.effort, "high");
   assert.match(req.prompt, /"hrvMs":\{"value":62/);
   assert.deepEqual(req.targets.sessions, [{ id: 2, date: addDays(TODAY, 1) }], "a session done needs no advice");
   const answer = { ...ANSWER, alert: [m("Resting HR up three days")], activities: [{ id: 11, ...m("Steady and easy") }, { id: 99, ...m("Not ours") }] };
-  await settleInsights(db, req, { stdout: gptSays(answer) });
+  await settleInsights(db, req, { stdout: claudeSays(answer) });
 
   const day = await messagesOn(db, TODAY);
   assert.deepEqual([day.today, day.load, day.alert], [ANSWER.today, ANSWER.load, m("Resting HR up three days")]);
@@ -126,7 +127,7 @@ test("messages are written once per set of facts, each where it belongs", async 
   // Written again: what is not said any more goes (alert, session advice); the rest is replaced.
   await db.insert(activity).values(run(12, TODAY, { km: 3, min: 20 }));
   const next = (await insightRequest(db, TODAY))!;
-  await settleInsights(db, next, { stdout: gptSays({ ...ANSWER, sessions: [] }) });
+  await settleInsights(db, next, { stdout: claudeSays({ ...ANSWER, sessions: [] }) });
   const again = await messagesOn(db, TODAY);
   assert.equal(again.alert, undefined);
   assert.deepEqual((await weekMessages(db, MONDAY)).sessions, {});
@@ -136,9 +137,9 @@ test("messages are written once per set of facts, each where it belongs", async 
 test("a failure is kept and not tried again straight away", async () => {
   const db = await fixture();
   const req = (await insightRequest(db, TODAY))!;
-  const failed = await settleInsights(db, req, { error: "Codex not found." });
+  const failed = await settleInsights(db, req, { error: "Claude Code not found." });
   assert.equal(failed.ok, false);
-  assert.equal((await getSetting(db, "lastInsights"))!.message, "Codex not found.");
+  assert.equal((await getSetting(db, "lastInsights"))!.message, "Claude Code not found.");
   assert.equal(await insightRequest(db, TODAY), null);
   assert.deepEqual(await messagesOn(db, TODAY), { sessions: {} });
 });
@@ -148,22 +149,27 @@ test("turned off: nothing is asked; yesterday's day messages follow along", asyn
   await setSetting(db, "insights", { enabled: false, about: "" });
   assert.equal(await insightRequest(db, TODAY), null);
   await setSetting(db, "insights", { enabled: true, about: "" });
-  await settleInsights(db, (await insightRequest(db, addDays(TODAY, -1)))!, { stdout: gptSays(ANSWER) });
+  await settleInsights(db, (await insightRequest(db, addDays(TODAY, -1)))!, { stdout: claudeSays(ANSWER) });
   const f = await dayFacts(db, TODAY, "");
   assert.deepEqual(f.previousMessages.map((x) => x.place).sort(), ["health", "load", "recovery", "sleep", "strain", "today", "tonight", "week"].sort());
 });
 
-test("Claude uses the rotating Sonnet alias and its messages retain their provider", async () => {
+test("messages from another model stay in the database but are neither shown nor sent to Claude", async () => {
   const db = await fixture();
-  const gpt = (await insightRequest(db, TODAY))!;
-  await settleInsights(db, gpt, { stdout: gptSays(ANSWER) });
-  const claude = (await insightRequest(db, TODAY, false, "claude"))!;
-  assert.equal(claude.model, "sonnet");
-  assert.equal(claude.effort, "high");
-  assert.notEqual(claude.basis, gpt.basis);
-  await settleInsights(db, claude, { stdout: gptSays(ANSWER) });
-  assert.equal((await messagesOn(db, TODAY)).today?.provider, "claude");
-  assert.equal((await weekMessages(db, MONDAY)).sessionProviders?.[2], "claude");
-  assert.equal(await insightRequest(db, TODAY, false, "claude"), null);
-  assert.ok(await insightRequest(db, TODAY), "Switching back to GPT writes new messages");
+  const yesterday = addDays(TODAY, -1);
+  await settleInsights(db, (await insightRequest(db, yesterday))!, { stdout: claudeSays(ANSWER) });
+  await settleInsights(db, (await insightRequest(db, TODAY))!, { stdout: claudeSays(ANSWER) });
+  await db.insert(insight).values({ date: TODAY, place: "activity:11", ...m("Old debrief"), basis: "[5,1]", createdAt: "2026-06-30T08:00:00Z" });
+  const old = await db.select().from(insight);
+  for (const basis of ["[5,1]", "gpt-6.2-terra:[5,1]"]) {
+    await db.update(insight).set({ basis });
+    assert.deepEqual(await messagesOn(db, TODAY), { sessions: {} });
+    assert.deepEqual(await weekMessages(db, MONDAY), { week: null, sessions: {} });
+    assert.equal(await activityMessage(db, 11), null);
+    assert.deepEqual((await dayFacts(db, TODAY, "")).previousMessages, []);
+  }
+  assert.equal((await db.select().from(insight)).length, old.length);
+
+  await db.update(insight).set({ basis: "[4,1]" });
+  assert.deepEqual((await messagesOn(db, TODAY)).today, ANSWER.today, "Claude's first messages had no prefix");
 });

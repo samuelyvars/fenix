@@ -264,7 +264,7 @@ export const activityMetrics = sqliteTable("activity_metrics", {
 /** Kinds of planned session. Their demand (rest, easy, hard) is in plan/kinds.ts. */
 export const SESSION_KINDS = ["rest", "recovery", "easy", "long", "tempo", "intervals", "hills", "race", "strength", "cross"] as const;
 
-/** A planned session, written by the coach (GPT, through the MCP server). */
+/** A planned session, written by the coach (Claude, through the MCP server). */
 export const plannedSession = sqliteTable(
   "planned_session",
   {
@@ -306,7 +306,7 @@ export const goalRace = sqliteTable("goal_race", {
   updatedAt: text("updated_at").notNull().default(now),
 });
 
-/** Messages GPT wrote about a day (see insights/), one per place in the app: the latest wins. */
+/** Messages Claude wrote about a day (see insights/), one per place in the app: the latest wins. */
 export const insight = sqliteTable(
   "insight",
   {

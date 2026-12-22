@@ -1,5 +1,5 @@
 // Health sync in the app: automatic (see background.svelte.ts) or on demand ("Sync now").
-// Only one sync runs at a time. After it, GPT writes the messages of the day if the facts changed.
+// Only one sync runs at a time. After it, Claude writes the messages of the day if the facts changed.
 
 import { getSetting, runSync, type SyncProgress, type Settings } from "@fenix/core";
 import { getDb } from "./db";

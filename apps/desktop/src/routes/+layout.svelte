@@ -9,7 +9,7 @@
   import { apiKey } from "$lib/garmin";
   import { appState, DEMO } from "$lib/state.svelte";
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
-  import { loadInsightStatus, refreshProviders } from "$lib/insights.svelte";
+  import { loadInsightStatus, refreshConnection } from "$lib/insights.svelte";
   import { startBackground } from "$lib/background.svelte";
   import { log, logUncaught } from "$lib/log";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
@@ -26,7 +26,7 @@
     await setSetting(db, "onboardingComplete", true);
     appState.showOnboarding = false;
     await loadInsightStatus();
-    void refreshProviders();
+    void refreshConnection();
     void (async () => {
       await startBackground();
       // Reopening setup after an earlier skip can add the first key while the background jobs are already running.
@@ -45,7 +45,7 @@
     try {
       const { db } = await getDb();
       await loadInsightStatus();
-      void refreshProviders();
+      void refreshConnection();
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");
       const complete = await getSetting(db, "onboardingComplete");
       const previousSync = await getSetting(db, "lastSync");
@@ -62,7 +62,7 @@
     }
   });
 
-  // Coming back to the app reloads the screens: the Coach may have planned sessions from ChatGPT (Codex) meanwhile.
+  // Coming back to the app reloads the screens: the Coach may have planned sessions from Claude meanwhile.
   onMount(() => {
     if (!native) return;
     let last = Date.now();
@@ -70,7 +70,7 @@
       if (Date.now() - last < 5_000 || syncStatus.running) return;
       last = Date.now();
       syncStatus.version++;
-      void refreshProviders();
+      void refreshConnection();
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);

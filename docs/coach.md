@@ -2,12 +2,12 @@
 
 [← Back to the README](../README.md)
 
-`packages/mcp` is a local MCP server for ChatGPT desktop, Codex and Claude (stdio). It reads the app's database and writes only the plan:
+`packages/mcp` is a local MCP server for Claude (stdio). It reads the app's database and writes only the plan:
 planned sessions and goal races. Health and activity data only come from Garmin, through the app's sync.
 
-- **Connect:** open Settings in Fenix and click Connect under Fenix MCP. The first-launch setup offers the same action. Fenix registers the embedded stdio executable as `Fenix` in Codex's shared configuration or the Claude Desktop local configuration using the actual database path. No Node installation or source checkout is needed to run it. In ChatGPT desktop, restart MCP servers if needed. In Claude Desktop, fully quit and reopen the app. Then start a local chat.
+- **Connect:** open Settings in Fenix and click Connect under Fenix MCP. The first-launch setup offers the same action. Fenix registers the embedded stdio executable as `Fenix` in the Claude Desktop local configuration using the actual database path. No Node installation or source checkout is needed to run it. Fully quit and reopen Claude Desktop, then start a local chat.
 - **Disconnect:** use the same Settings card to remove Fenix's registration. The app and its database remain available. Developers can still use `npm run mcp:install` or `npm run mcp` from the checkout.
-- **Privacy:** it runs on your Mac with no listening network port. Tool results used in a chat are sent to the model. The web versions of the chat apps do not read this local MCP configuration.
+- **Privacy:** it runs on your Mac with no listening network port. Tool results used in a chat are sent to the model. Claude on the web does not read this local MCP configuration.
 - **Schema:** only the app changes it (after a backup). If the server says the database is not up to date, open the app once.
 - **Database:** the app's, or `FENIX_DB`. Both processes share it (WAL mode, 5 s busy timeout); the app reloads its screens when its window gets the focus back.
 

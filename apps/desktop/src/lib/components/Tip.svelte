@@ -1,7 +1,7 @@
 <!-- Personalized messages and the status of expected advice. -->
 <script lang="ts">
   import type { Message } from "@fenix/core";
-  import AiMark from "./AiMark.svelte";
+  import WrittenByClaude from "./WrittenByClaude.svelte";
   import InsightNotice from "./InsightNotice.svelte";
   import { messageNotice } from "$lib/insights.svelte";
   let { items, expected = true }: { items: (Message | null | undefined)[]; expected?: boolean } = $props();
@@ -18,7 +18,7 @@
           <div>
             <h2 class="flex items-center gap-2 text-[17px] leading-snug font-semibold">
               {t.title}
-              <span title="AI-generated from your data" aria-label="AI-generated"><AiMark size={14} provider={t.provider} /></span>
+              <WrittenByClaude />
             </h2>
             <p class="mt-1 max-w-[76ch] text-sm text-pretty leading-relaxed text-muted">{t.text}</p>
           </div>

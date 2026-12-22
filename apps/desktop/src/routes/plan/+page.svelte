@@ -3,7 +3,7 @@
   import {
     addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadDays, localToday, matchPlan, minDate, raceEstimates,
     DONE_RATIO, totals, weekMessages, weekStart,
-    type AiProvider, type ActivityStats, type GoalRace, type LoadDay, type Message, type PlannedSession, type RaceEstimate, type Totals,
+    type ActivityStats, type GoalRace, type LoadDay, type Message, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -28,8 +28,8 @@
   let acts = $state<ActivityStats[]>([]);
   let series = $state<LoadDay[]>([]);
   let planned = $state<PlannedSession[]>([]);
-  /** GPT's word on the week, and its advice on sessions to adapt. */
-  let notes = $state<{ week: Message | null; sessions: Record<number, string>; sessionProviders?: Record<number, AiProvider> }>({ week: null, sessions: {} });
+  /** Claude's word on the week, and its advice on sessions to adapt. */
+  let notes = $state<{ week: Message | null; sessions: Record<number, string> }>({ week: null, sessions: {} });
   let races = $state<GoalRace[]>([]);
   let estimates = $state<Map<number, RaceEstimate>>(new Map());
   const loaded = $state({ races: false, plan: false });
@@ -148,7 +148,7 @@
             <div class="flex min-w-0 flex-col justify-center gap-3">
               {#each d.sessions as r (r.session.id)}
                 {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
-                <SessionRow result={r} {advice} provider={notes.sessionProviders?.[r.session.id]} />
+                <SessionRow result={r} {advice} />
               {/each}
               {#each d.acts as a (a.id)}
                 <a href="/activities/{a.id}" class="group flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
@@ -190,7 +190,7 @@
           <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, a run the watch did not record, a session done another day.</p>
         {:else}
           <p class="text-sm text-muted">Nothing planned this week.</p>
-          <p class="mt-2 text-xs text-faint">Ask the Coach in ChatGPT (Codex) to plan it: sessions show here, next to what you did.</p>
+          <p class="mt-2 text-xs text-faint">Ask the Coach in Claude to plan it: sessions show here, next to what you did.</p>
         {/if}
       </Card>
       <Card title="Intensity">

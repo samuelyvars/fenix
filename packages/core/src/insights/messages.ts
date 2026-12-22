@@ -1,7 +1,7 @@
-// Messages AI writes across the app, its only advice: the day (training, tonight's
+// Messages Claude writes across the app, its only advice: the day (training, tonight's
 // sleep, the last nights, recovery, strain, training load), the week against its plan, advice on the
 // sessions ahead, a debrief of each new activity, and an alert when something needs attention.
-// The app runs the selected local AI CLI with the facts (facts.ts) and this prompt.
+// The app runs Claude Code (`claude -p`) with the facts (facts.ts) and this prompt.
 //
 // Stored in the table `insight` by date and place: the day's places on the day, "week" on its Monday,
 // "session:<id>" on the session's date, "activity:<id>" on the activity's date.
@@ -11,15 +11,15 @@ import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { insight } from "../db/schema.ts";
 import { getSetting, setSetting, type Settings } from "../db/settings.ts";
 import { addDays } from "../sync/dates.ts";
-import { AI_PROVIDERS, type AiProvider } from "./providers.ts";
+import { BASIS_PREFIX, byClaude, INSIGHT_EFFORT, INSIGHT_MODEL } from "./claude.ts";
 import { basisOf, dayFacts, type DayFacts } from "./facts.ts";
 
 /** The day's messages, one per place in the app. */
 export const PLACES = ["today", "tonight", "sleep", "recovery", "strain", "load", "health"] as const;
 export type Place = (typeof PLACES)[number];
-export type Message = { title: string; text: string; provider?: AiProvider };
+export type Message = { title: string; text: string };
 
-/** What the AI answers. */
+/** What Claude answers. */
 export type Answer = Record<Place, Message> & {
   week: Message;
   /** Empty unless something needs attention today. */
@@ -33,12 +33,8 @@ export type Answer = Record<Place, Message> & {
 export type DayMessages = Partial<Record<Place | "alert", Message>> & {
   /** Advice by planned session id. */
   sessions: Record<number, string>;
-  sessionProviders?: Record<number, AiProvider>;
 };
 
-/** Model and reasoning effort for the daily coaching messages. */
-export const INSIGHT_MODEL = AI_PROVIDERS.openai.model;
-export const INSIGHT_EFFORT = AI_PROVIDERS.openai.effort;
 export const TITLE_MAX = 40;
 export const TEXT_MAX = 280;
 export const DEBRIEF_MAX = 420;
@@ -76,7 +72,7 @@ const message = (max = TEXT_MAX) => ({
   additionalProperties: false,
 });
 
-/** JSON Schema of the answer used by both providers. */
+/** JSON Schema of the answer. */
 export const INSIGHT_SCHEMA = {
   type: "object",
   properties: {
@@ -103,13 +99,13 @@ export const INSIGHT_SCHEMA = {
 
 export const insightPrompt = (facts: DayFacts) => `The facts of ${facts.weekday} ${facts.date}:\n${JSON.stringify(facts)}`;
 
-/** Reads the structured final answer returned by either native runner. Process failures are handled by the native runner. */
-export function readOpenAIOutput(stdout: string): Answer {
+/** Reads the structured answer. Process failures are handled by the native side (claude.rs). */
+export function readAnswer(stdout: string): Answer {
   let answer: unknown;
   try {
     answer = JSON.parse(stdout);
   } catch {
-    throw new Error("The AI returned unexpected output.");
+    throw new Error("Claude returned unexpected output.");
   }
   return checkAnswer(answer);
 }
@@ -128,7 +124,7 @@ function checkAnswer(value: unknown): Answer {
   const v = (value ?? {}) as Record<string, unknown>;
   const day = Object.fromEntries(PLACES.map((p) => [p, cleanMessage(v[p])])) as Record<Place, Message>;
   const week = cleanMessage(v.week);
-  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("The AI answer is missing a message.");
+  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("Claude's answer is missing a message.");
   return {
     ...day,
     week,
@@ -190,53 +186,34 @@ export async function saveAnswer(db: Db, t: Targets, answer: Answer, basis: stri
   await writeAll(db, writes);
 }
 
-// Version 5 was the first GPT prompt. New Claude messages carry an explicit basis prefix.
-function messageProvider(basis: string): AiProvider | undefined {
-  if (basis.startsWith("claude:") || /^\[[1-4],/.test(basis)) return "claude";
-  return undefined; // GPT, including the untagged messages written by version 5.
-}
-
-function savedMessage(row: { title: string; text: string; basis: string }): Message {
-  const provider = messageProvider(row.basis);
-  return { title: prose(row.title), text: prose(row.text), ...(provider ? { provider } : {}) };
-}
+const savedMessage = (row: { title: string; text: string }): Message => ({ title: prose(row.title), text: prose(row.text) });
 
 /** The messages of a day: its places, its alert, and advice for its sessions. */
 export async function messagesOn(db: Db, date: string): Promise<DayMessages> {
-  const rows = await db.select().from(insight).where(eq(insight.date, date));
+  const rows = (await db.select().from(insight).where(eq(insight.date, date))).filter(byClaude);
   const out: DayMessages = { sessions: {} };
   for (const r of rows) {
-    if (r.place.startsWith("session:")) {
-      const id = Number(r.place.slice(8));
-      out.sessions[id] = prose(r.text);
-      const provider = messageProvider(r.basis);
-      if (provider) (out.sessionProviders ??= {})[id] = provider;
-    }
+    if (r.place.startsWith("session:")) out.sessions[Number(r.place.slice(8))] = prose(r.text);
     else if (r.place === "alert" || (PLACES as readonly string[]).includes(r.place)) out[r.place as Place | "alert"] = savedMessage(r);
   }
   return out;
 }
 
 /** The message about a week (stored on its Monday), and advice for its sessions. */
-export async function weekMessages(db: Db, start: string): Promise<{ week: Message | null; sessions: Record<number, string>; sessionProviders?: Record<number, AiProvider> }> {
-  const rows = await db.select().from(insight).where(and(gte(insight.date, start), lte(insight.date, addDays(start, 6))));
+export async function weekMessages(db: Db, start: string): Promise<{ week: Message | null; sessions: Record<number, string> }> {
+  const rows = (await db.select().from(insight).where(and(gte(insight.date, start), lte(insight.date, addDays(start, 6))))).filter(byClaude);
   const week = rows.find((r) => r.date === start && r.place === "week");
   const sessions = rows.filter((r) => r.place.startsWith("session:"));
-  const sessionProviders = Object.fromEntries(sessions.flatMap((r) => {
-    const provider = messageProvider(r.basis);
-    return provider ? [[Number(r.place.slice(8)), provider]] : [];
-  }));
   return {
     week: week ? savedMessage(week) : null,
     sessions: Object.fromEntries(sessions.map((r) => [Number(r.place.slice(8)), prose(r.text)])),
-    ...(Object.keys(sessionProviders).length ? { sessionProviders } : {}),
   };
 }
 
-/** AI debrief of an activity, if it wrote one. */
+/** Claude's debrief of an activity, if it wrote one. */
 export async function activityMessage(db: Db, id: number): Promise<Message | null> {
   const r = (await db.select().from(insight).where(eq(insight.place, `activity:${id}`)).limit(1))[0];
-  return r ? savedMessage(r) : null;
+  return r && byClaude(r) ? savedMessage(r) : null;
 }
 
 /** After a failed try, wait this long before trying again with the same facts. */
@@ -245,25 +222,25 @@ export const RETRY_MS = 60 * 60_000;
 export type InsightRequest = { basis: string; targets: Targets; system: string; prompt: string; schema: string; model: string; effort: string };
 
 /**
- * What to ask the AI for `date`, or null: turned off, messages already written from these facts, or the
+ * What to ask Claude for `date`, or null: turned off, messages already written from these facts, or the
  * same facts failed less than RETRY_MS ago. `force` asks again anyway (Settings, "Write now").
  */
-export async function insightRequest(db: Db, date: string, force = false, provider: AiProvider = "openai"): Promise<InsightRequest | null> {
+export async function insightRequest(db: Db, date: string, force = false): Promise<InsightRequest | null> {
   const [settings, last] = await Promise.all([getSetting(db, "insights"), getSetting(db, "lastInsights")]);
   if (settings && !settings.enabled && !force) return null;
   const facts = await dayFacts(db, date, settings?.about ?? "");
-  const basis = (provider === "claude" ? "claude:" : "") + basisOf(facts);
+  const basis = BASIS_PREFIX + basisOf(facts);
   if (!force && last?.basis === basis && (last.ok || Date.now() - Date.parse(last.at) < RETRY_MS)) return null;
-  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: AI_PROVIDERS[provider].model, effort: AI_PROVIDERS[provider].effort };
+  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: INSIGHT_MODEL, effort: INSIGHT_EFFORT };
 }
 
-/** Saves the AI answer (or the error) for a request. Returns how it went, in plain words. */
+/** Saves Claude's answer (or the error) for a request. Returns how it went, in plain words. */
 export async function settleInsights(db: Db, req: InsightRequest, answer: { stdout: string } | { error: string }): Promise<Settings["lastInsights"]> {
   const at = new Date().toISOString();
   let result: Settings["lastInsights"];
   try {
     if ("error" in answer) throw new Error(answer.error);
-    await saveAnswer(db, req.targets, readOpenAIOutput(answer.stdout), req.basis);
+    await saveAnswer(db, req.targets, readAnswer(answer.stdout), req.basis);
     result = { at, ok: true, message: "Messages written.", basis: req.basis };
   } catch (e) {
     result = { at, ok: false, message: e instanceof Error ? e.message : String(e), basis: req.basis };

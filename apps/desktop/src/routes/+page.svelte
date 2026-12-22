@@ -5,7 +5,7 @@
     vo2maxHistory, weekStart, type Activity, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Activity as Pulse, Wind } from "@lucide/svelte";
-  import AiMark from "$lib/components/AiMark.svelte";
+  import WrittenByClaude from "$lib/components/WrittenByClaude.svelte";
   import LoadCard from "$lib/components/home/LoadCard.svelte";
   import WeekCard from "$lib/components/home/WeekCard.svelte";
   import Card from "$lib/components/Card.svelte";
@@ -123,7 +123,7 @@
   <div class="flex flex-col gap-4">
     {#if v.messages.alert}
       <section class="panel flex gap-3.5 px-7 py-5 ring-1 ring-warn/30" role="alert">
-        <span class="mt-1 shrink-0" title="AI-generated from your data"><AiMark size={15} provider={v.messages.alert.provider} /></span>
+        <WrittenByClaude size={15} class="text-[15px]" />
         <div>
           <h2 class="text-[15px] font-semibold text-warn">{v.messages.alert.title}</h2>
           <p class="mt-1 max-w-[90ch] text-sm leading-relaxed text-muted">{v.messages.alert.text}</p>
@@ -152,7 +152,7 @@
             <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
               detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(", ") || "Planned"}
               aside={r.status === "missed" ? "Missed" : undefined}
-              note={r.status === "today" ? v.messages.sessions[r.session.id] : null} provider={v.messages.sessionProviders?.[r.session.id]}>
+              note={r.status === "today" ? v.messages.sessions[r.session.id] : null}>
               {#snippet action()}<DoneToggle result={r} />{/snippet}
             </DayRow>
           {/each}
@@ -195,7 +195,7 @@
             <p class="mt-5 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures ml-1 text-lg text-ink">{estimateLabel(race.estimate)}</span></p>
           {/if}
         {:else}
-          <p class="text-sm text-muted">No goal race yet. Ask the Coach in ChatGPT (Codex) to add one.</p>
+          <p class="text-sm text-muted">No goal race yet. Ask the Coach in Claude to add one.</p>
         {/if}
       </Card>
     </div>

@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Local MCP server: gives ChatGPT desktop read access to Fenix data, and lets it plan sessions and goal races.",
+  "description": "Local MCP server: gives Claude Desktop read access to Fenix data, and lets it plan sessions and goal races.",
   "bin": {
     "fenix-mcp": "./src/server.ts"
   },

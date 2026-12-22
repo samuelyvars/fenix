@@ -1,9 +1,9 @@
-<!-- Training load this morning: form and what it means (by GPT, when it wrote about it), fitness, fatigue, load ratio, and VO2 max. -->
+<!-- Training load this morning: form and what it means (by Claude, when it wrote about it), fitness, fatigue, load ratio, and VO2 max. -->
 <script lang="ts">
   import { formVerdict, ratioVerdict, type LoadDay, type Message } from "@fenix/core";
   import Card from "../Card.svelte";
   import InsightNotice from "../InsightNotice.svelte";
-  import AiMark from "../AiMark.svelte";
+  import WrittenByClaude from "../WrittenByClaude.svelte";
 
   type Props = { load: LoadDay | undefined; vo2max: { value: number; change: number | null } | null; message?: Message | null; expected?: boolean };
   let { load, vo2max, message = null, expected = true }: Props = $props();
@@ -20,8 +20,8 @@
       <p class="text-sm font-medium {TONES[verdict.tone]}">{verdict.label}</p>
     </div>
     {#if message}
-      <p class="mt-2 text-xs leading-relaxed text-muted">
-        <span class="mr-1 inline-flex items-center align-middle" title="AI-generated from your data"><AiMark size={11} provider={message.provider} /></span>{message.text}
+      <p class="mt-2 flex gap-2 text-xs leading-relaxed text-muted">
+        <WrittenByClaude size={12} />{message.text}
       </p>
     {/if}
     {#if expected}<InsightNotice compact missing={!message} />{/if}

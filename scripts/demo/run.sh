@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Demo app: a separate build ("Fenix Demo", fr.fenix.test) with a fictional runner, in its own home
-# folder (.demo/), never synced with Garmin. GPT's messages come from scripts/demo/codex:
+# folder (.demo/), never synced with Garmin. Claude's messages come from scripts/demo/claude:
 # Settings → "Write now" fills them in. Use it to check a change on screen or take screenshots.
 #   npm run demo            build, seed, open
 #   npm run demo -- keep    seed again and open the last build
@@ -18,7 +18,7 @@ pkill -f "$APP" 2>/dev/null || true
 
 mkdir -p "$DATA" "$HOME_DIR/.local/bin"
 rm -f "$DATA"/fenix.db*
-ln -sf "$ROOT/scripts/demo/codex" "$HOME_DIR/.local/bin/codex"
+ln -sf "$ROOT/scripts/demo/claude" "$HOME_DIR/.local/bin/claude"
 node scripts/demo/seed.ts "$DATA/fenix.db"
 
 HOME="$HOME_DIR" "$APP" > "$HOME_DIR/app.log" 2>&1 &

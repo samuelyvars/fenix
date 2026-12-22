@@ -3,7 +3,7 @@ export const SERVER_NAME = "Fenix";
 export const SERVER_TITLE = "Fenix";
 export const SERVER_VERSION = "0.9.0";
 
-/** Sent to GPT when it connects: what this server is and how to use it. */
+/** Sent to Claude when it connects: what this server is and how to use it. */
 export const INSTRUCTIONS = `Fenix holds one runner's Garmin data (road and trail running), synced by the Fenix app on their Mac.
 - Start with get_today (readiness, advice, load, today's sessions, next race), then get_athlete_profile for context.
 - When planning a training block, use get_training_load, get_health and list_goal_races as needed. Check get_week for every week you intend to change so that existing sessions are taken into account.

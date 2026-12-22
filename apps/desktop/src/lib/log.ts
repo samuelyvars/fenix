@@ -1,4 +1,4 @@
-// The app's log file, to see afterwards what went wrong and when (sync, GPT messages, backups):
+// The app's log file, to see afterwards what went wrong and when (sync, Claude messages, backups):
 // ~/Library/Logs/fr.fenix.desktop/Fenix.log, 1 MB, the last 3 files kept (src-tauri/src/lib.rs).
 // Health data never goes in it: only what happened, counts and error messages.
 

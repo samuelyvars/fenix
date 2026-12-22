@@ -20,7 +20,7 @@
   const native = isTauri();
   let data = $state<Awaited<ReturnType<typeof getActivity>>>(null);
   let profile = $state<HeartRateProfile | null>(null);
-  /** GPT's debrief, when it wrote one. */
+  /** Claude's debrief, when it wrote one. */
   let debrief = $state<Message | null>(null);
   let loaded = $state(false);
   let hover = $state<number | null>(null);

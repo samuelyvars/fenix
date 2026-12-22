@@ -13,7 +13,7 @@ npm run demo      # a separate "Fenix Demo" app with a fictional runner: no Garm
 npm run dev       # the real app with hot reload (needs a Garmin Personal API key)
 ```
 
-The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Codex CLI.
+The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Claude Code.
 Use it to check a change on screen and to take screenshots.
 
 ## Before you open a pull request

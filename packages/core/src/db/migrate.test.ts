@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDb, writeAll } from "./driver.ts";
 import { plannedSession } from "./schema.ts";
-import { migrate, pendingMigrations, schemaVersion, tableCounts } from "./migrate.ts";
+import { migrate, pendingMigrations, tableCounts } from "./migrate.ts";
 import { nodeSqliteDriver } from "./node-driver.ts";
 import { getSetting, setSetting, deleteSetting } from "./settings.ts";
 
@@ -11,7 +11,6 @@ test("migrations are applied only once", async () => {
   const first = await migrate(driver);
   assert.ok(first.length >= 1);
   assert.deepEqual(await migrate(driver), []);
-  assert.equal(await schemaVersion(driver), first.at(-1));
   const tables = (await tableCounts(driver)).map((t) => t.table);
   for (const t of ["settings", "sync_state", "raw_payload"]) assert.ok(tables.includes(t), `missing table ${t}`);
   assert.ok(!tables.includes("__migrations"));

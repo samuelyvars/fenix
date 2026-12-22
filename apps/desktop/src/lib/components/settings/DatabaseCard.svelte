@@ -1,22 +1,21 @@
-<!-- The database file: where it is, its size, its schema version and what each table holds. -->
+<!-- The database file: where it is, its size and what each table holds. -->
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { revealItemInDir } from "@tauri-apps/plugin-opener";
-  import { schemaVersion, tableCounts } from "@fenix/core";
+  import { tableCounts } from "@fenix/core";
   import Card from "../Card.svelte";
   import { getDb } from "$lib/db";
   import { reloadOnSync } from "./reload.svelte";
 
-  let info = $state<{ path: string; bytes: number; version: string | null; tables: { table: string; rows: number }[] } | null>(null);
+  let info = $state<{ path: string; bytes: number; tables: { table: string; rows: number }[] } | null>(null);
   reloadOnSync(async () => {
     const { driver, path } = await getDb();
-    const [version, tables, [size]] = await Promise.all([
-      schemaVersion(driver),
+    const [tables, [size]] = await Promise.all([
       tableCounts(driver),
       driver.select<{ bytes: number }>("SELECT page_count * page_size AS bytes FROM pragma_page_count(), pragma_page_size()"),
     ]);
-    info = { path, bytes: size?.bytes ?? 0, version, tables };
+    info = { path, bytes: size?.bytes ?? 0, tables };
   });
 </script>
 
@@ -25,7 +24,8 @@
     <div class="flex items-center justify-between gap-4">
       <div>
         <p class="figures text-2xl">{(info.bytes / 1e6).toFixed(1)} <span class="text-sm font-normal text-muted">MB</span></p>
-        <p class="mt-0.5 text-xs text-faint">SQLite schema {info.version ?? "empty"}</p>
+        <!-- Always true here: getDb applies the pending migrations before it answers. -->
+        <p class="mt-0.5 text-xs text-faint">Database up to date</p>
       </div>
       <button class="btn" onclick={() => revealItemInDir(info!.path)}>Show file</button>
     </div>

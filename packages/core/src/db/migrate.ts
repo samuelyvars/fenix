@@ -36,14 +36,6 @@ export async function newerSchema(driver: SqlDriver, migrations: Migration[] = M
   return rows.some((r) => !known.has(r.id));
 }
 
-/** Id of the last applied migration (null if the database is empty). */
-export async function schemaVersion(driver: SqlDriver): Promise<string | null> {
-  const rows = await driver.select<{ id: string }>(
-    "SELECT id FROM __migrations ORDER BY id DESC LIMIT 1",
-  ).catch(() => []);
-  return rows[0]?.id ?? null;
-}
-
 /** Row count of each table (for the Settings screen). */
 export async function tableCounts(driver: SqlDriver): Promise<{ table: string; rows: number }[]> {
   const tables = await driver.select<{ name: string }>(

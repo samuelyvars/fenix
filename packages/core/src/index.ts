@@ -41,3 +41,4 @@ export * from "./day/view.ts";
 export * from "./insights/facts.ts";
 export * from "./insights/training.ts";
 export * from "./insights/messages.ts";
+export * from "./insights/providers.ts";

@@ -1,8 +1,7 @@
-// Messages GPT writes across the app, its only advice: the day (training, tonight's
+// Messages AI writes across the app, its only advice: the day (training, tonight's
 // sleep, the last nights, recovery, strain, training load), the week against its plan, advice on the
 // sessions ahead, a debrief of each new activity, and an alert when something needs attention.
-// The app runs Codex (`codex exec`) with the facts (facts.ts) and this prompt; where no message
-// was written, nothing shows.
+// The app runs the selected local AI CLI with the facts (facts.ts) and this prompt.
 //
 // Stored in the table `insight` by date and place: the day's places on the day, "week" on its Monday,
 // "session:<id>" on the session's date, "activity:<id>" on the activity's date.
@@ -12,14 +11,15 @@ import { writeAll, type Db, type Write } from "../db/driver.ts";
 import { insight } from "../db/schema.ts";
 import { getSetting, setSetting, type Settings } from "../db/settings.ts";
 import { addDays } from "../sync/dates.ts";
+import { AI_PROVIDERS, type AiProvider } from "./providers.ts";
 import { basisOf, dayFacts, type DayFacts } from "./facts.ts";
 
 /** The day's messages, one per place in the app. */
 export const PLACES = ["today", "tonight", "sleep", "recovery", "strain", "load", "health"] as const;
 export type Place = (typeof PLACES)[number];
-export type Message = { title: string; text: string };
+export type Message = { title: string; text: string; provider?: AiProvider };
 
-/** What GPT answers. */
+/** What the AI answers. */
 export type Answer = Record<Place, Message> & {
   week: Message;
   /** Empty unless something needs attention today. */
@@ -33,11 +33,12 @@ export type Answer = Record<Place, Message> & {
 export type DayMessages = Partial<Record<Place | "alert", Message>> & {
   /** Advice by planned session id. */
   sessions: Record<number, string>;
+  sessionProviders?: Record<number, AiProvider>;
 };
 
 /** Model and reasoning effort for the daily coaching messages. */
-export const INSIGHT_MODEL = "gpt-6.1-terra";
-export const INSIGHT_EFFORT = "high";
+export const INSIGHT_MODEL = AI_PROVIDERS.openai.model;
+export const INSIGHT_EFFORT = AI_PROVIDERS.openai.effort;
 export const TITLE_MAX = 40;
 export const TEXT_MAX = 280;
 export const DEBRIEF_MAX = 420;
@@ -75,7 +76,7 @@ const message = (max = TEXT_MAX) => ({
   additionalProperties: false,
 });
 
-/** JSON Schema of the answer (Codex's --output-schema). */
+/** JSON Schema of the answer used by both providers. */
 export const INSIGHT_SCHEMA = {
   type: "object",
   properties: {
@@ -102,13 +103,13 @@ export const INSIGHT_SCHEMA = {
 
 export const insightPrompt = (facts: DayFacts) => `The facts of ${facts.weekday} ${facts.date}:\n${JSON.stringify(facts)}`;
 
-/** Reads the structured final answer saved by Codex. Process failures are handled by the native runner. */
+/** Reads the structured final answer returned by either native runner. Process failures are handled by the native runner. */
 export function readOpenAIOutput(stdout: string): Answer {
   let answer: unknown;
   try {
     answer = JSON.parse(stdout);
   } catch {
-    throw new Error("GPT answered with unexpected output.");
+    throw new Error("The AI returned unexpected output.");
   }
   return checkAnswer(answer);
 }
@@ -127,7 +128,7 @@ function checkAnswer(value: unknown): Answer {
   const v = (value ?? {}) as Record<string, unknown>;
   const day = Object.fromEntries(PLACES.map((p) => [p, cleanMessage(v[p])])) as Record<Place, Message>;
   const week = cleanMessage(v.week);
-  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("GPT's answer is missing a message.");
+  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("The AI answer is missing a message.");
   return {
     ...day,
     week,
@@ -166,7 +167,7 @@ export function targetsOf(f: DayFacts): Targets {
 export async function saveAnswer(db: Db, t: Targets, answer: Answer, basis: string): Promise<void> {
   const createdAt = new Date().toISOString();
   const put = (date: string, place: string, m: Message) => {
-    const row = { ...m, basis, createdAt };
+    const row = { title: m.title, text: m.text, basis, createdAt };
     return db.insert(insight).values({ date, place, ...row }).onConflictDoUpdate({ target: [insight.date, insight.place], set: row });
   };
   const sessionPlaces = t.sessions.map((s) => `session:${s.id}`);
@@ -189,31 +190,53 @@ export async function saveAnswer(db: Db, t: Targets, answer: Answer, basis: stri
   await writeAll(db, writes);
 }
 
+// Version 5 was the first GPT prompt. New Claude messages carry an explicit basis prefix.
+function messageProvider(basis: string): AiProvider | undefined {
+  if (basis.startsWith("claude:") || /^\[[1-4],/.test(basis)) return "claude";
+  return undefined; // GPT, including the untagged messages written by version 5.
+}
+
+function savedMessage(row: { title: string; text: string; basis: string }): Message {
+  const provider = messageProvider(row.basis);
+  return { title: prose(row.title), text: prose(row.text), ...(provider ? { provider } : {}) };
+}
+
 /** The messages of a day: its places, its alert, and advice for its sessions. */
 export async function messagesOn(db: Db, date: string): Promise<DayMessages> {
   const rows = await db.select().from(insight).where(eq(insight.date, date));
   const out: DayMessages = { sessions: {} };
   for (const r of rows) {
-    if (r.place.startsWith("session:")) out.sessions[Number(r.place.slice(8))] = prose(r.text);
-    else if (r.place === "alert" || (PLACES as readonly string[]).includes(r.place)) out[r.place as Place | "alert"] = { title: prose(r.title), text: prose(r.text) };
+    if (r.place.startsWith("session:")) {
+      const id = Number(r.place.slice(8));
+      out.sessions[id] = prose(r.text);
+      const provider = messageProvider(r.basis);
+      if (provider) (out.sessionProviders ??= {})[id] = provider;
+    }
+    else if (r.place === "alert" || (PLACES as readonly string[]).includes(r.place)) out[r.place as Place | "alert"] = savedMessage(r);
   }
   return out;
 }
 
 /** The message about a week (stored on its Monday), and advice for its sessions. */
-export async function weekMessages(db: Db, start: string): Promise<{ week: Message | null; sessions: Record<number, string> }> {
+export async function weekMessages(db: Db, start: string): Promise<{ week: Message | null; sessions: Record<number, string>; sessionProviders?: Record<number, AiProvider> }> {
   const rows = await db.select().from(insight).where(and(gte(insight.date, start), lte(insight.date, addDays(start, 6))));
   const week = rows.find((r) => r.date === start && r.place === "week");
+  const sessions = rows.filter((r) => r.place.startsWith("session:"));
+  const sessionProviders = Object.fromEntries(sessions.flatMap((r) => {
+    const provider = messageProvider(r.basis);
+    return provider ? [[Number(r.place.slice(8)), provider]] : [];
+  }));
   return {
-    week: week ? { title: prose(week.title), text: prose(week.text) } : null,
-    sessions: Object.fromEntries(rows.filter((r) => r.place.startsWith("session:")).map((r) => [Number(r.place.slice(8)), prose(r.text)])),
+    week: week ? savedMessage(week) : null,
+    sessions: Object.fromEntries(sessions.map((r) => [Number(r.place.slice(8)), prose(r.text)])),
+    ...(Object.keys(sessionProviders).length ? { sessionProviders } : {}),
   };
 }
 
-/** GPT's debrief of an activity, if it wrote one. */
+/** AI debrief of an activity, if it wrote one. */
 export async function activityMessage(db: Db, id: number): Promise<Message | null> {
   const r = (await db.select().from(insight).where(eq(insight.place, `activity:${id}`)).limit(1))[0];
-  return r ? { title: prose(r.title), text: prose(r.text) } : null;
+  return r ? savedMessage(r) : null;
 }
 
 /** After a failed try, wait this long before trying again with the same facts. */
@@ -222,19 +245,19 @@ export const RETRY_MS = 60 * 60_000;
 export type InsightRequest = { basis: string; targets: Targets; system: string; prompt: string; schema: string; model: string; effort: string };
 
 /**
- * What to ask GPT for `date`, or null: turned off, messages already written from these facts, or the
+ * What to ask the AI for `date`, or null: turned off, messages already written from these facts, or the
  * same facts failed less than RETRY_MS ago. `force` asks again anyway (Settings, "Write now").
  */
-export async function insightRequest(db: Db, date: string, force = false): Promise<InsightRequest | null> {
+export async function insightRequest(db: Db, date: string, force = false, provider: AiProvider = "openai"): Promise<InsightRequest | null> {
   const [settings, last] = await Promise.all([getSetting(db, "insights"), getSetting(db, "lastInsights")]);
   if (settings && !settings.enabled && !force) return null;
   const facts = await dayFacts(db, date, settings?.about ?? "");
-  const basis = basisOf(facts);
+  const basis = (provider === "claude" ? "claude:" : "") + basisOf(facts);
   if (!force && last?.basis === basis && (last.ok || Date.now() - Date.parse(last.at) < RETRY_MS)) return null;
-  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: INSIGHT_MODEL, effort: INSIGHT_EFFORT };
+  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: AI_PROVIDERS[provider].model, effort: AI_PROVIDERS[provider].effort };
 }
 
-/** Saves GPT's answer (or the error) for a request. Returns how it went, in plain words. */
+/** Saves the AI answer (or the error) for a request. Returns how it went, in plain words. */
 export async function settleInsights(db: Db, req: InsightRequest, answer: { stdout: string } | { error: string }): Promise<Settings["lastInsights"]> {
   const at = new Date().toISOString();
   let result: Settings["lastInsights"];

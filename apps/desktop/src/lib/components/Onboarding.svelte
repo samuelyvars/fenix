@@ -1,24 +1,26 @@
 <script lang="ts">
   import { ArrowLeft, ArrowRight, Check, ChevronRight, HeartPulse, LockKeyhole, Moon, Watch, Zap } from "@lucide/svelte";
-  import { getSetting, setSetting } from "@fenix/core";
+  import { getSetting, setSetting, selectProvider, type AiPreference } from "@fenix/core";
   import { onMount } from "svelte";
   import Card from "./Card.svelte";
   import Switch from "./Switch.svelte";
   import GarminCard from "./settings/GarminCard.svelte";
   import CoachConnection from "./settings/CoachConnection.svelte";
-  import type { CoachStatus } from "$lib/coach";
+  import { insightStatus } from "$lib/insights.svelte";
   import { getDb } from "$lib/db";
   import { errorMessage } from "$lib/format";
 
   let { onFinish }: { onFinish: () => Promise<void> } = $props();
   const steps = [
     { title: "Garmin", detail: "Connect your watch data" },
-    { title: "ChatGPT", detail: "Set up your AI coach" },
+    { title: "AI coach", detail: "Set up your AI coach" },
     { title: "Ready", detail: "Start your dashboard" },
   ];
   let step = $state(0);
   let garminConnected = $state(false);
-  let coachStatus = $state<CoachStatus | null>(null);
+  let preference = $state<AiPreference>("auto");
+  const selected = $derived(selectProvider(preference, insightStatus.connections));
+  const coachConnected = $derived(!!insightStatus.connections.openai?.connected || !!insightStatus.connections.claude?.connected);
   let messagesEnabled = $state(false);
   let loaded = $state(false);
   let finishing = $state(false);
@@ -28,6 +30,7 @@
     try {
       const { db } = await getDb();
       const [insights, previousSync] = await Promise.all([getSetting(db, "insights"), getSetting(db, "lastSync")]);
+      preference = insights?.provider ?? "auto";
       messagesEnabled = insights?.enabled ?? (previousSync !== null);
       loaded = true;
     } catch (e) { error = errorMessage(e); }
@@ -40,7 +43,7 @@
     try {
       const { db } = await getDb();
       const existing = await getSetting(db, "insights");
-      await setSetting(db, "insights", { enabled: messagesEnabled, about: existing?.about ?? "" });
+      await setSetting(db, "insights", { enabled: messagesEnabled, about: existing?.about ?? "", provider: preference });
       await onFinish();
     } catch (e) {
       error = errorMessage(e);
@@ -105,15 +108,15 @@
               <GarminCard onConnection={(connected) => (garminConnected = connected)} />
             {:else if step === 1}
               <h2 class="text-2xl font-semibold">Meet your AI coach</h2>
-              <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">ChatGPT can understand your recovery, plan workouts and write them directly into Fenix using the built-in MCP server.</p>
+              <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">ChatGPT or Claude can understand your recovery, plan workouts and write them directly into Fenix using the built-in MCP server.</p>
               <Card>
-                <CoachConnection onStatus={(status) => (coachStatus = status)} />
+                <CoachConnection {preference} onPreference={(value) => (preference = value)} />
                 <div class="mt-5 flex items-center justify-between gap-4 pt-1">
                   <div>
-                    <p class="text-sm font-medium" id="onboarding-messages">Daily GPT messages</p>
-                    <p class="mt-1 text-xs leading-relaxed text-faint">Use GPT-6.1 Terra to generate coaching advice from new Garmin data. Relevant facts are sent to OpenAI.</p>
+                    <p class="text-sm font-medium" id="onboarding-messages">Daily AI messages</p>
+                    <p class="mt-1 text-xs leading-relaxed text-faint">Generate personalized coaching advice from new Garmin data. Relevant facts are sent to your selected provider.</p>
                   </div>
-                  <Switch on={messagesEnabled} labelledby="onboarding-messages" disabled={!loaded || (!messagesEnabled && !coachStatus?.signedIn)} onclick={() => (messagesEnabled = !messagesEnabled)} />
+                  <Switch on={messagesEnabled} labelledby="onboarding-messages" disabled={!loaded || (!messagesEnabled && !selected)} onclick={() => (messagesEnabled = !messagesEnabled)} />
                 </div>
               </Card>
               <p class="mt-3 text-xs leading-relaxed text-faint">This step is optional. You can connect the coach or enable daily messages later in Settings.</p>
@@ -122,7 +125,7 @@
               <h2 class="text-2xl font-semibold">Make Fenix yours.</h2>
               <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">{garminConnected ? 'Your Garmin history will begin importing when you open the dashboard.' : 'You can start exploring Fenix and connect Garmin later in Settings.'}</p>
               <Card>
-                {#each [{ label: 'Garmin', active: garminConnected, inactive: 'Set up later' }, { label: 'Fenix MCP', active: !!coachStatus?.connected && !!coachStatus.signedIn, inactive: 'Set up later' }, { label: 'Daily GPT messages', active: messagesEnabled, inactive: 'Off' }] as item (item.label)}
+                {#each [{ label: 'Garmin', active: garminConnected, inactive: 'Set up later' }, { label: 'Fenix MCP', active: coachConnected, inactive: 'Set up later' }, { label: 'Daily AI messages', active: messagesEnabled, inactive: 'Off' }] as item (item.label)}
                   <div class="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
                     <p class="text-sm font-medium">{item.label}</p>
                     <p class="flex items-center gap-1.5 text-xs {item.active ? 'text-good' : 'text-faint'}">{#if item.active}<Check size={14} /> Ready{:else}{item.inactive}{/if}</p>

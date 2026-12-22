@@ -168,7 +168,7 @@
       </div>
     </Card>
   {/if}
-  <Tip items={[v?.messages.sleep, v?.messages.tonight]} />
+  <Tip items={[v?.messages.sleep, v?.messages.tonight]} expected={v?.date === appState.today} />
 {/if}
 
 <!-- After the day, so the page does not jump while it loads. -->

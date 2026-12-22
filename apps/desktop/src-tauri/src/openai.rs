@@ -66,7 +66,7 @@ fn run(
     std::fs::write(&schema_path, schema)
         .map_err(|e| format!("Could not write the output schema: {e}"))?;
 
-    let mut child = Command::new(bin)
+    let child = Command::new(bin)
         .args([
             "--ask-for-approval",
             "never",
@@ -122,6 +122,23 @@ fn run(
         .spawn()
         .map_err(|e| format!("Could not start Codex: {e}"))?;
 
+    let request = format!(
+        "{system}\n\nUse only the supplied facts. Return the requested JSON answer without calling tools.\n\n{prompt}"
+    );
+    let (status, out, err) = run_process(child, request, "Codex")?;
+    if !status.success() {
+        return Err(failure_message(&out, &err, &status.to_string()));
+    }
+    std::fs::read_to_string(&answer_path).map_err(|_| {
+        "Codex did not return a structured answer. Try writing the messages again.".into()
+    })
+}
+
+pub(crate) fn run_process(
+    mut child: std::process::Child,
+    request: String,
+    client: &str,
+) -> Result<(std::process::ExitStatus, String, String), String> {
     // Drain both streams while Codex runs. They may contain personal data, so never log them.
     let reader = |mut r: Box<dyn Read + Send>| {
         std::thread::spawn(move || {
@@ -130,14 +147,19 @@ fn run(
             s
         })
     };
-    let out = reader(Box::new(child.stdout.take().ok_or("No output from Codex")?));
-    let err = reader(Box::new(
-        child.stderr.take().ok_or("No error stream from Codex")?,
+    let out = reader(Box::new(
+        child
+            .stdout
+            .take()
+            .ok_or(format!("No output from {client}"))?,
     ));
-    let mut input = child.stdin.take().ok_or("No input to Codex")?;
-    let request = format!(
-        "{system}\n\nUse only the supplied facts. Return the requested JSON answer without calling tools.\n\n{prompt}"
-    );
+    let err = reader(Box::new(
+        child
+            .stderr
+            .take()
+            .ok_or(format!("No error stream from {client}"))?,
+    ));
+    let mut input = child.stdin.take().ok_or(format!("No input to {client}"))?;
     let writer = std::thread::spawn(move || input.write_all(request.as_bytes()));
 
     let started = Instant::now();
@@ -148,27 +170,24 @@ fn run(
         if started.elapsed() > TIMEOUT {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(
-                "Codex took more than 5 minutes: stopped. Try writing the messages again later."
-                    .into(),
-            );
+            return Err(format!(
+                "{client} took more than 5 minutes. Try writing the messages again later."
+            ));
         }
         std::thread::sleep(Duration::from_millis(200));
     };
     let input_result = writer
         .join()
-        .map_err(|_| "Could not write the request to Codex")?;
+        .map_err(|_| format!("Could not write the request to {client}"))?;
     let (out, err) = (
         out.join().unwrap_or_default(),
         err.join().unwrap_or_default(),
     );
-    if !status.success() {
-        return Err(failure_message(&out, &err, &status.to_string()));
+    // A CLI can exit before consuming stdin (for example if its login expired).
+    if status.success() {
+        input_result.map_err(|e| format!("Could not send the request to {client}: {e}"))?;
     }
-    input_result.map_err(|e| format!("Could not send the request to Codex: {e}"))?;
-    std::fs::read_to_string(&answer_path).map_err(|_| {
-        "Codex did not return a structured answer. Try writing the messages again.".into()
-    })
+    Ok((status, out, err))
 }
 
 fn failure_message(out: &str, err: &str, status: &str) -> String {

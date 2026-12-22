@@ -3,7 +3,7 @@
   import {
     addDays, daysBetween, formVerdict, intensity, listGoalRaces, listPlanned, loadActivityStats, loadDays, localToday, matchPlan, minDate, raceEstimates,
     DONE_RATIO, totals, weekMessages, weekStart,
-    type ActivityStats, type GoalRace, type LoadDay, type Message, type PlannedSession, type RaceEstimate, type Totals,
+    type AiProvider, type ActivityStats, type GoalRace, type LoadDay, type Message, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -29,7 +29,7 @@
   let series = $state<LoadDay[]>([]);
   let planned = $state<PlannedSession[]>([]);
   /** GPT's word on the week, and its advice on sessions to adapt. */
-  let notes = $state<{ week: Message | null; sessions: Record<number, string> }>({ week: null, sessions: {} });
+  let notes = $state<{ week: Message | null; sessions: Record<number, string>; sessionProviders?: Record<number, AiProvider> }>({ week: null, sessions: {} });
   let races = $state<GoalRace[]>([]);
   let estimates = $state<Map<number, RaceEstimate>>(new Map());
   const loaded = $state({ races: false, plan: false });
@@ -133,7 +133,7 @@
       {/each}
     </div>
 
-    <Tip items={[notes.week]} />
+    <Tip items={[notes.week]} expected={week === thisWeek} />
 
     <Card title="Day by day">
       <div class="flex flex-col gap-1">
@@ -148,7 +148,7 @@
             <div class="flex min-w-0 flex-col justify-center gap-3">
               {#each d.sessions as r (r.session.id)}
                 {@const advice = r.status !== "done" && r.session.date >= today ? notes.sessions[r.session.id] : undefined}
-                <SessionRow result={r} {advice} />
+                <SessionRow result={r} {advice} provider={notes.sessionProviders?.[r.session.id]} />
               {/each}
               {#each d.acts as a (a.id)}
                 <a href="/activities/{a.id}" class="group flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">

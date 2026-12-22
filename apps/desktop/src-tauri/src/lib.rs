@@ -5,6 +5,7 @@
 
 mod backup;
 mod coach;
+mod claude;
 mod openai;
 mod db;
 mod tray;
@@ -108,6 +109,7 @@ pub fn run() {
             backup::backup_finish,
             backup::backup_list,
             openai::run_openai,
+            claude::run_claude,
             coach::coach_status,
             coach::connect_coach,
             coach::disconnect_coach,

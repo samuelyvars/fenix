@@ -1,14 +1,15 @@
 <!-- One thing that happened (or is planned) in the day: its icon in colour, a name, the times, a figure, an action. -->
 <script lang="ts">
+  import type { AiProvider } from "@fenix/core";
   import type { Snippet } from "svelte";
   import type { LucideIcon } from "@lucide/svelte";
   import AiMark from "./AiMark.svelte";
   type Props = {
     href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string;
     /** GPT's advice under the row. */
-    note?: string | null; action?: Snippet;
+    note?: string | null; provider?: AiProvider; action?: Snippet;
   };
-  let { href, icon: RowIcon, value, color, title, detail, aside, note = null, action }: Props = $props();
+  let { href, icon: RowIcon, value, color, title, detail, aside, note = null, provider, action }: Props = $props();
 </script>
 
 <div class="py-3.5">
@@ -29,7 +30,7 @@
   </div>
   {#if note}
     <p class="mt-2.5 ml-14 flex gap-2 text-xs leading-relaxed text-warn">
-      <span class="mt-0.5 shrink-0" title="AI-generated from your data"><AiMark size={12} /></span>{note}
+      <span class="mt-0.5 shrink-0" title="AI-generated from your data"><AiMark size={12} {provider} /></span>{note}
     </p>
   {/if}
 </div>

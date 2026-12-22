@@ -152,3 +152,18 @@ test("turned off: nothing is asked; yesterday's day messages follow along", asyn
   const f = await dayFacts(db, TODAY, "");
   assert.deepEqual(f.previousMessages.map((x) => x.place).sort(), ["health", "load", "recovery", "sleep", "strain", "today", "tonight", "week"].sort());
 });
+
+test("Claude uses the rotating Sonnet alias and its messages retain their provider", async () => {
+  const db = await fixture();
+  const gpt = (await insightRequest(db, TODAY))!;
+  await settleInsights(db, gpt, { stdout: gptSays(ANSWER) });
+  const claude = (await insightRequest(db, TODAY, false, "claude"))!;
+  assert.equal(claude.model, "sonnet");
+  assert.equal(claude.effort, "high");
+  assert.notEqual(claude.basis, gpt.basis);
+  await settleInsights(db, claude, { stdout: gptSays(ANSWER) });
+  assert.equal((await messagesOn(db, TODAY)).today?.provider, "claude");
+  assert.equal((await weekMessages(db, MONDAY)).sessionProviders?.[2], "claude");
+  assert.equal(await insightRequest(db, TODAY, false, "claude"), null);
+  assert.ok(await insightRequest(db, TODAY), "Switching back to GPT writes new messages");
+});

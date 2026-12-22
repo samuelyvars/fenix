@@ -136,7 +136,7 @@
       <TrendKey />
     </Card>
   </section>
-  <Tip items={[v?.messages.recovery]} />
+  <Tip items={[v?.messages.recovery]} expected={v?.date === appState.today} />
   {#if v.heartRate}
     {@const hr = v.heartRate}
     <Card title="Heart rate" aside="{hr.minHr ?? 'N/A'} to {hr.maxHr ?? 'N/A'} bpm, watch worn {formatDuration(hr.wornS)}" class="mt-4">

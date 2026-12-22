@@ -123,14 +123,14 @@
   <div class="flex flex-col gap-4">
     {#if v.messages.alert}
       <section class="panel flex gap-3.5 px-7 py-5 ring-1 ring-warn/30" role="alert">
-        <span class="mt-1 shrink-0" title="AI-generated from your data"><AiMark size={15} /></span>
+        <span class="mt-1 shrink-0" title="AI-generated from your data"><AiMark size={15} provider={v.messages.alert.provider} /></span>
         <div>
           <h2 class="text-[15px] font-semibold text-warn">{v.messages.alert.title}</h2>
           <p class="mt-1 max-w-[90ch] text-sm leading-relaxed text-muted">{v.messages.alert.text}</p>
         </div>
       </section>
     {/if}
-    <Tip items={[v.messages.today, v.messages.tonight]} />
+    <Tip items={[v.messages.today, v.messages.tonight]} expected={v.date === appState.today} />
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
       <Card title="Your day" aside={v.sleep ? `slept ${formatDuration(v.health.sleep!.sleepS)}, ${v.sleep.performance} % of your need` : undefined}>
@@ -152,7 +152,7 @@
             <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
               detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(", ") || "Planned"}
               aside={r.status === "missed" ? "Missed" : undefined}
-              note={r.status === "today" ? v.messages.sessions[r.session.id] : null}>
+              note={r.status === "today" ? v.messages.sessions[r.session.id] : null} provider={v.messages.sessionProviders?.[r.session.id]}>
               {#snippet action()}<DoneToggle result={r} />{/snippet}
             </DayRow>
           {/each}
@@ -182,7 +182,7 @@
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       {#if week}
         <WeekCard totals={week.totals} plannedKm={week.plannedKm} sessions={week.sessions} upcoming={week.upcoming} />
-        <LoadCard load={v.load} vo2max={week.vo2max} message={v.messages.load} />
+        <LoadCard load={v.load} vo2max={week.vo2max} message={v.messages.load} expected={v.date === appState.today} />
       {/if}
       <Card title="Next race" class="flex flex-col">
         {#if race}

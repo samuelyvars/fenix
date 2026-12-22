@@ -3,6 +3,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "./driver.ts";
 import type { HeartRateProfile } from "../sync/parse.ts";
+import type { AiPreference } from "../insights/providers.ts";
 import { settings } from "./schema.ts";
 
 /** Known settings and their types. */
@@ -21,8 +22,8 @@ export type Settings = {
   heartRateProfile: HeartRateProfile;
   /** Result of the last sync. */
   lastSync: { at: string; ok: boolean; message: string; requests: number };
-  /** Messages written by GPT: on unless turned off, and what the runner wants it to know about them. */
-  insights: { enabled: boolean; about: string };
+  /** AI messages: on unless turned off, and what the runner wants it to know about them. */
+  insights: { enabled: boolean; about: string; provider?: AiPreference };
   /** Result of the last attempt to write them, with the facts it was for. */
   lastInsights: { at: string; ok: boolean; message: string; basis: string };
 };

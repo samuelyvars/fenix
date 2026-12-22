@@ -82,7 +82,7 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
 - **Without a recorded night** the score rests on training load (and stress): it is marked partial.
 - **Heart rate through the day:** every 2 minutes while the watch was worn, activities shaded behind, below the score. Shown only on days with readings.
 - **Rules** (not shown in the app: a baseline for GPT, and the advice the MCP server gives): the type of session for the day, a bedtime from the usual wake-up time (median of the last 30 recorded nights) and Garmin's sleep need (+30 min after a low score or heavy load), stress, and a reminder to wear the watch at night.
-- **Messages by GPT** (`packages/core/src/insights`): the only advice in the app, written from the facts and marked with an AI icon. Where there is no generated message, nothing shows.
+- **AI messages** (`packages/core/src/insights`): the only advice in the app, written from the facts and marked with an AI icon. When a current message should appear but is unavailable, the app explains its status and links to Settings.
 
   | Where | Message |
   |---|---|
@@ -94,9 +94,9 @@ Each factor is compared with your own normal of the last 90 days; a missing fact
   | Activity | A debrief: against the session planned and the runner's similar runs, laps included |
 
   - **When:** after a sync, only if the facts changed: a new night or score, an activity, the plan of the next days, what the runner wrote in Settings. A failure waits an hour before the same facts are tried again.
-  - **How:** one call for all of them. The app runs the local Codex CLI (`codex exec`, `src-tauri/src/openai.rs`) with GPT-6.1 Terra at high reasoning effort, in a temporary directory, read-only and ephemeral, without loading user MCP configuration or enabling shell, app or web tools. It sends the facts as JSON (`dayFacts`: today against the runner's usual values, the nights of the last week, strain and load, the plan and the week so far, the activities of today and yesterday in detail with their similar runs, the next race, the rules' advice and the messages of the last 3 days) with instructions and a JSON schema for the final answer. The facts are sent to OpenAI via the signed-in Codex account.
-  - **Needs:** A recent Codex CLI installed or provided by ChatGPT for Mac, signed in once (`codex login` in Terminal). Each update counts in the account's usage, a few times a day.
-  - **Storage:** messages are kept in the table `insight` by date and place: the day's on the day, the week's on its Monday, a session's or an activity's on its date. Session advice and alerts are written again each time, so what GPT no longer says goes.
+  - **How:** one call for all of them. The app runs the selected local CLI: Codex (`codex exec`) with GPT-6.1 Terra, or Claude Code (`claude -p`) with the `sonnet` alias. Both use high effort, a private temporary directory, no saved session and no data-access tools or MCP servers. It sends the facts as JSON (`dayFacts`: today against the runner's usual values, the nights of the last week, strain and load, the plan and the week so far, the activities of today and yesterday in detail with their similar runs, the next race, the rules' advice and the messages of the last 3 days) with instructions and a JSON schema for the final answer. The facts are sent to the active provider. Settings allows Auto, GPT or Claude. Auto follows the connected coach, then the signed-in accounts, and prefers GPT if both are ready.
+  - **Needs:** A recent authenticated Codex or Claude Code CLI (`codex login` or `claude auth login` in Terminal). Each update counts in the selected accountâ€™s usage. The app shows a warning when a provider is missing or writing fails.
+  - **Storage:** messages are kept in the table `insight` by date and place: the day's on the day, the week's on its Monday, a session's or an activity's on its date. Session advice and alerts are written again each time, so what the AI no longer says goes.
 
 ## Metrics
 
@@ -149,7 +149,7 @@ Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or â
   `apps/desktop/src/lib/background.svelte.ts` does what is due: sync, backup, menu bar texts, new day.
 - **Sync:** every 30 minutes, 5 after a failure. Decided from the clock, so it catches up after the Mac slept.
 - **Open at login:** off by default, in Settings. The app then starts in the menu bar.
-- **Writes that go together** (a chunk of days, a page of activities, GPT's answer, a plan replaced from the
+- **Writes that go together** (a chunk of days, a page of activities, the AI answer, a plan replaced from the
   MCP server) run in one transaction (`writeAll`; in the app, `src-tauri/src/db.rs`): never half written, and the
   MCP server never reads a range in the middle of being replaced. Migrations do not: drizzle rebuilds tables with
   foreign keys off, which a transaction would ignore.

@@ -166,7 +166,7 @@
     </Card>
     {/if}
   </section>
-  <Tip items={[v?.messages.strain]} />
+  <Tip items={[v?.messages.strain]} expected={v?.date === appState.today} />
 {/if}
 
 <!-- After the day, so the page does not jump while it loads. -->

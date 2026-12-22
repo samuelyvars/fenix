@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { isTauri } from "@tauri-apps/api/core";
-  import { activityMessage, getActivity, getSetting, heatmap, paceSecPerKm, rollingMean, sportKind, usesPace, type HeartRateProfile, type Message } from "@fenix/core";
+  import { addDays, DEBRIEF_DAYS, activityMessage, getActivity, getSetting, heatmap, paceSecPerKm, rollingMean, sportKind, usesPace, type HeartRateProfile, type Message } from "@fenix/core";
   import { ArrowLeft } from "@lucide/svelte";
   import ActivityStats from "$lib/components/ActivityStats.svelte";
   import Card from "$lib/components/Card.svelte";
@@ -114,7 +114,7 @@
     <Segmented options={TABS} bind:value={tab} label="View" />
   </header>
 
-  {#if debrief}<div class="mb-4"><Tip items={[debrief]} /></div>{/if}
+  {#if debrief || a.date >= addDays(appState.today, -(DEBRIEF_DAYS - 1))}<div class="mb-4"><Tip items={[debrief]} expected={a.date >= addDays(appState.today, -(DEBRIEF_DAYS - 1))} /></div>{/if}
 
   {#if tab === "stats" && data}
     <ActivityStats {data} {profile} />

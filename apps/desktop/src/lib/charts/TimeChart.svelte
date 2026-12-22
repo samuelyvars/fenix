@@ -1,12 +1,13 @@
 <!--
   Time chart: one slot per day or per week, one y axis.
-  Mark specs from the dataviz skill: bars ≤ 24 px with 4 px rounded data ends and a 2 px surface gap,
+  Marks: bars ≤ 24 px with 4 px rounded data ends and a 2 px surface gap,
   2 px lines, ≥ 8 px dots with a 2 px surface ring, 10 % area washes, hairline solid grid,
   dashed reference line with its name and value. Hover / arrow keys: one tooltip listing every series.
 -->
 <script lang="ts">
-  import { formatShortDay } from "$lib/format";
+  import { formatShortDay, MONTHS } from "$lib/format";
   import { COLORS } from "./palette";
+  import { niceStep, ticksBetween } from "./scale";
   import type { ChartLayer, TooltipRow } from "./types";
 
   type Props = {
@@ -70,12 +71,6 @@
   });
   const hasData = $derived(allValues.length > (reference ? 1 : 0));
 
-  function niceStep(span: number, target = 4) {
-    const raw = span / target;
-    const pow = 10 ** Math.floor(Math.log10(raw || 1));
-    const f = raw / pow;
-    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * pow;
-  }
   const domain = $derived.by((): [number, number] => {
     if (yDomain) return yDomain;
     const hasColumns = layers.some((l) => l.kind === "stack");
@@ -86,14 +81,7 @@
     const step = niceStep(hi - lo);
     return [hasColumns ? 0 : Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
   });
-  const ticks = $derived.by(() => {
-    if (yTicks) return yTicks;
-    const [lo, hi] = domain;
-    const step = niceStep(hi - lo);
-    const out: number[] = [];
-    for (let v = lo; v <= hi + step / 1e6; v += step) out.push(Number(v.toFixed(6)));
-    return out;
-  });
+  const ticks = $derived(yTicks ?? ticksBetween(domain[0], domain[1], niceStep(domain[1] - domain[0])));
   const y = (v: number) => {
     const [lo, hi] = domain;
     const t = (v - lo) / (hi - lo || 1);
@@ -102,12 +90,11 @@
   const baseline = $derived(y(Math.max(domain[0], Math.min(0, domain[1]))));
 
   // ---- x ticks: month starts, or Mondays on short ranges ----
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const xTicks = $derived.by(() => {
     const out: { i: number; label: string }[] = [];
     if (unit === "day" && n <= 45) {
       dates.forEach((d, i) => {
-        if (new Date(`${d}T00:00:00Z`).getUTCDay() === 1) out.push({ i, label: `${Number(d.slice(8))} ${months[Number(d.slice(5, 7)) - 1]}` });
+        if (new Date(`${d}T00:00:00Z`).getUTCDay() === 1) out.push({ i, label: `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}` });
       });
       return spaced(out);
     }
@@ -116,7 +103,7 @@
     dates.forEach((d, i) => {
       const m = d.slice(0, 7);
       if (m !== prev && i > 0) {
-        const label = months[Number(d.slice(5, 7)) - 1]! + (multiYear && d.slice(5, 7) === "01" ? ` ${d.slice(0, 4)}` : "");
+        const label = MONTHS[Number(d.slice(5, 7)) - 1]! + (multiYear && d.slice(5, 7) === "01" ? ` ${d.slice(0, 4)}` : "");
         out.push({ i, label });
       }
       prev = m;

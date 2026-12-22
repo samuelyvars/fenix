@@ -1,5 +1,5 @@
+<!-- A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and Claude's advice to adapt it. -->
 <script lang="ts">
-  // A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and Claude's advice to adapt it.
   import { KIND_INFO, paceSecPerKm, type SessionResult } from "@fenix/core";
   import WrittenByClaude from "./WrittenByClaude.svelte";
   import DoneToggle from "./DoneToggle.svelte";

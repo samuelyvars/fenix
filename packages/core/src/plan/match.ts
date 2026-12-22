@@ -2,6 +2,7 @@
 // A session marked done by hand is done, with or without an activity.
 
 import type { Activity } from "../activities/queries.ts";
+import { isRun } from "../metrics/summary.ts";
 import { KIND_INFO } from "./kinds.ts";
 import type { PlannedSession } from "./queries.ts";
 
@@ -18,9 +19,8 @@ export type SessionResult = {
   status: SessionStatus;
 };
 
-const isRun = (sport: string) => sport === "road" || sport === "trail";
 /** A run matches a run (road or trail, same sport preferred); other sessions match other activities. */
-const compatible = (s: PlannedSession, a: Activity) => (isRun(s.sport) ? isRun(a.sport) : a.sport === "other");
+const compatible = (s: PlannedSession, a: Activity) => isRun(s) === isRun(a);
 
 function completionOf(s: PlannedSession, a: Activity): number | null {
   if (s.distanceM) return (a.distanceM ?? 0) / s.distanceM;

@@ -48,7 +48,6 @@ export const dailySummaryEmptyish = (date: string) => ({
   pulseOx: {},
 });
 
-const DAY = 86_400_000;
 
 export const sleepItem = (date: string) => {
   // Bedtime 23:10 UTC the day before, wake-up 06:40 UTC; the "local" times are UTC+1.
@@ -148,4 +147,3 @@ export const heartRateZones = [
   },
 ];
 
-export { DAY };

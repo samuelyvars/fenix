@@ -7,11 +7,11 @@ import {
 import { formatDuration, formatHms, formatInt, formatKm, formatPace, formatSpeed } from "./format";
 
 export type ActivityData = { activity: Activity; details: ActivityDetails; metrics: ActivityMetrics | null; track: Track | null };
-export type Tile = { label: string; value: string; unit?: string; detail?: string | null };
+type Tile = { label: string; value: string; unit?: string; detail?: string | null };
 /** A line of the Stats tab; `note` explains a figure that does not speak for itself. */
-export type StatRow = { label: string; value: string; unit?: string; note?: string };
-export type Zone = { label: string; range?: string; secs: number };
-export type StatGroup = { title: string; rows: StatRow[]; zones?: Zone[] };
+type StatRow = { label: string; value: string; unit?: string; note?: string };
+type Zone = { label: string; range?: string; secs: number };
+type StatGroup = { title: string; rows: StatRow[]; zones?: Zone[] };
 
 const pace = (speed: number | null | undefined) => formatPace(paceSecPerKm(speed));
 

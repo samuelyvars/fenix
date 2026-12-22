@@ -1,7 +1,7 @@
 // Activity list items → activity rows.
 
 import type { activity } from "../db/schema.ts";
-import { num } from "../sync/parse.ts";
+import { int, num, str } from "../sync/parse.ts";
 
 export type ActivityRow = typeof activity.$inferInsert;
 export type Sport = ActivityRow["sport"];
@@ -19,11 +19,6 @@ export function sportOf(typeKey: string): Sport {
 const localIso = (v: unknown) => (typeof v === "string" ? v.replace(" ", "T").slice(0, 19) : null);
 /** "2026-12-10 15:43:43" (GMT) → ISO instant */
 const utcIso = (v: unknown) => (typeof v === "string" ? `${v.replace(" ", "T").slice(0, 19)}.000Z` : null);
-const int = (v: unknown) => {
-  const n = num(v);
-  return n === null ? null : Math.round(n);
-};
-const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 
 /** Fields of an item of /activitylist-service/activities/search/activities. Null if unusable. */
 export function parseActivityListItem(a: Json): ActivityRow | null {

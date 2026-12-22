@@ -13,20 +13,22 @@ writeFileSync(join(process.env.HOME, "last-facts.json"), JSON.stringify(facts, n
 
 const m = (title, text) => ({ title, text });
 const next = facts.plan.nextDays[0];
+const { recovery, strain, load } = facts;
+const breathing = facts.measures.sleepBreathingPerMin;
 const answer = {
-  today: m("Intervals are on", "Recovery at 77 % and your HRV back to its usual: the 8 × 400 m fits today."),
-  tonight: m("Lights out by 22:45", "8 h tonight keeps Friday's tempo fresh. In bed by 22:45 for your usual 07:00 wake-up."),
-  sleep: m("Regular, a little short", "Six nights out of seven within 20 minutes of 23:00, but two under 7 h: the late wake-ups are what you lose."),
-  recovery: m("Rested, legs still loaded", "A good night and a steady HRV carry the score; Sunday's long trail run still weighs on the load part."),
-  strain: m("Target reached", "The intervals put you at 12.4, inside today's 8 to 14: nothing more today, an easy jog tomorrow at most."),
-  load: m("Building, as planned", "Fatigue a little above fitness after a 52 km week: normal in a build block, 90 days from the half. Next week's lighter days will bring form back."),
-  health: m("Steady, one thing to watch", "HRV and resting HR sit inside your range. Breathing at night has crept up over two weeks: if a cold comes, it was the first sign."),
-  week: m("One session in, four to go", "Intervals done at 95 %. The tempo on Friday is the key session; keep Wednesday's easy run truly easy."),
-  alert: [m("Resting HR up three mornings", "48, 51 then 53 bpm with HRV slipping: keep today easy and see if it settles.")],
-  sessions: next ? [{ id: next.id, text: "Make it 35 minutes rather than 45: yesterday's intervals were faster than planned." }] : [],
+  today: m("Good day for intervals", `Recovery at ${recovery.score} % and your HRV in its usual range: the 8 × 400 m fits today.`),
+  tonight: m("Lights out by 22:45", "8 h tonight keeps Friday's tempo fresh. In bed by 22:45 for your usual wake-up time."),
+  sleep: m("Regular, a little short", "Your bedtimes stay close to 23:00 all week. The shorter nights come from early wake-ups: an earlier evening is the easiest fix."),
+  recovery: m("Rested, legs still loaded", "A good night and a steady HRV carry the score. Sunday's long trail run still weighs on the load part."),
+  strain: m("Your effort today", `Strain is at ${strain.today.toFixed(1)}, for a target of ${strain.target?.join(" to ") ?? "rest"}. Nothing more is needed tonight, and an easy jog is enough tomorrow.`),
+  load: m("Building, as planned", `Form at ${load.form} is normal in a build block, 90 days from the half. Next week's lighter days will bring it back up.`),
+  health: m("Steady, one thing to watch", "HRV and resting HR sit inside your range. Keep an eye on your breathing at night: it often rises first when a cold is coming."),
+  week: m("The tempo is the key session", "Keep Wednesday's easy run truly easy, so that you arrive fresh for Friday's tempo and Sunday's long run."),
+  alert: breathing?.vs === "above usual range" ? [m("Breathing up last night", `${breathing.value} breaths a minute, above your usual ${breathing.usual}. If it stays up tomorrow, keep the day easy.`)] : [],
+  sessions: next ? [{ id: next.id, text: "Make it 35 minutes rather than 45: today's intervals were hard enough." }] : [],
   activities: facts.toDebrief.map((a) => ({
     id: a.id,
-    ...m("Even reps, steady heart", "Your 400s stayed within 3 seconds of each other and your heart rate settled back to 120 between reps, faster than in your last three track sessions. The cool-down was short: give it 10 minutes next time."),
+    ...m("Steady from start to finish", `${a.km} km at ${a.pacePerKm} /km with your heart rate around ${a.avgHr} bpm, in line with your last runs of this kind. Keep the next day easy to absorb it.`),
   })),
 };
 process.stdout.write(JSON.stringify({ type: "result", is_error: false, result: "", structured_output: answer }));

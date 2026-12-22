@@ -8,8 +8,8 @@
 
 [![CI](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-17d39a)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](#)
-[![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#requirements)
+[![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](apps/desktop/package.json)
+[![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#install)
 [![Tauri](https://img.shields.io/badge/Tauri-2.13-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
 [![Svelte](https://img.shields.io/badge/Svelte-5-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -18,7 +18,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, AI-generated messages, the day on a timeline and the health markers against their usual range" width="100%" />
+  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, messages written by Claude, the day on a timeline and the health markers against their usual range" width="100%" />
 </p>
 <p align="center">
   <img src="docs/screenshots/health.png" alt="Health: HRV, resting heart rate, breathing, sleep, stress and steps over the last 7 days against their normal range" width="49%" />
@@ -32,13 +32,18 @@
   <img src="docs/screenshots/plan.png" alt="Plan: the week so far against a usual week, each session ticked by the watch or by hand, intensity" width="49%" />
   <img src="docs/screenshots/activity.png" alt="Activity: a trail run with its map, pace on flat ground and heart rate zones" width="49%" />
 </p>
-<p align="center"><sub>Screenshots use made-up data.</sub></p>
+<p align="center"><sub>The runner in these screenshots is fictional: they come from the demo app.</sub></p>
 
 ---
 
 Fenix turns what your Garmin watch records into three daily scores, health markers read against your own normal,
-and a training plan you can follow week by week. It is built for runners, road and trail, and runs on your Mac only:
-no Fenix account or hosted server. Bring your own Garmin key and, optionally, a Claude account for written advice.
+and a training plan you can follow week by week. It is built for runners, road and trail.
+
+It runs on your Mac only, with no Fenix account and no server. You bring your own Garmin key and, if you want written
+advice and a coach that plans your weeks, your own Claude account.
+
+**Contents:** [Features](#features) · [The three scores](#the-three-scores) · [Try the demo](#try-the-demo) · [Install](#install) ·
+[Connect Claude](#connect-claude-optional) · [Your data](#your-data) · [Development](#development)
 
 > [!IMPORTANT]
 > Fenix is a personal project shared as is. It is not a medical device: its scores and messages are not medical advice.
@@ -53,8 +58,8 @@ no Fenix account or hosted server. Bring your own Garmin key and, optionally, a 
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
 - 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick on every session (by the watch when it recorded the run, else by hand), and an estimated finish time for each goal race
-- ✨ **AI messages**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
-- 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
+- ✨ **Messages from Claude** (optional): advice on your day, your week and your sessions, and a debrief of each run, written from your own data
+- 🤖 **Claude as a coach** (optional): an MCP server lets Claude Desktop read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
 - 🔒 **Local storage**: Garmin history and training plans are stored in a database on your Mac
 
@@ -73,48 +78,110 @@ Every figure is compared with **your own normal range**, where 8 of your last re
 
 The formulas are in [How Fenix works](docs/how-it-works.md).
 
-## Build requirements
+## Try the demo
 
-These are needed when compiling from source. The installed Mac app includes the MCP server and its Node runtime.
+No Garmin watch? The demo is a separate app, "Fenix Demo", with a fictional runner. Do steps 1 and 2 of the
+[install](#install), then:
 
-| Component | Minimum version | Notes |
-| --------- | --------------- | ----- |
-| Garmin Connect | | an account and a [Personal API key](https://connect.garmin.com/app/settings/personalApiToken) |
-| Node.js   | **24**          | check with `node --version` |
-| Rust      | stable          | install via [rustup](https://rustup.rs) |
-| Xcode Command Line Tools | | `xcode-select --install` |
-| Claude Desktop / Claude Code | recent version | optional, [Claude Desktop](https://claude.com/download) for MCP and [Claude Code](https://code.claude.com/docs/en/setup) for daily messages (`claude auth login`) |
+```bash
+npm run demo
+```
+
+The messages are pre-written: open **Settings** and click **Write now** to fill them in.
 
 ## Install
+
+There is no ready-made download yet: you build the app on your Mac with a few commands, once.
+
+**You need** a Mac with a recent macOS and, for your own data, a Garmin watch synced with Garmin Connect.
+
+### 1. Install the tools
+
+Open **Terminal** and install what is missing:
+
+| Tool | How to get it | Check |
+| ---- | ------------- | ----- |
+| Xcode Command Line Tools | `xcode-select --install` | `xcode-select -p` prints a path |
+| Node.js **24** or later | [nodejs.org](https://nodejs.org/en/download) | `node --version` |
+| Rust (stable) | [rustup.rs](https://rustup.rs), then open a new Terminal window | `cargo --version` |
+
+### 2. Download Fenix
 
 ```bash
 git clone https://github.com/samuelyvars/fenix.git
 cd fenix
 npm install
+```
+
+### 3. Build and install the app
+
+```bash
 npm run app:install
 ```
 
-The script builds the app (including the standalone MCP executable) and installs it in `/Applications/Fenix.app`.
+The first build takes several minutes. It puts Fenix in your Applications folder and opens it.
+Once installed, the app no longer needs Node.js, Rust or this folder.
 
-### First launch
+### 4. Connect Garmin
 
-Fenix opens a setup assistant when you start it for the first time:
+A setup assistant opens on the first launch:
 
-1. Create your [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken), paste it in Fenix, and test the connection. Add its expiry date if you want a renewal reminder.
-2. Optionally connect Claude Desktop to the built-in coach, and enable the daily messages.
-3. Open the dashboard and let Fenix import your Garmin history.
+1. Create a [Personal API key](https://connect.garmin.com/app/settings/personalApiToken) on Garmin Connect.
+2. Paste it in Fenix and click **Save**: Fenix checks the connection.
+3. Choose whether to connect Claude now, later or never, then open the dashboard.
 
-You can revisit the assistant from **Settings → Setup assistant** at any time.
+Your history is imported in the background, in a few minutes. After that, Fenix syncs every 30 minutes, even with its window
+closed: it stays in the menu bar. The key expires after 30 days to 1 year, depending on what you chose on Garmin's side. Enter its
+expiry date in **Settings** to get a reminder.
 
-### Connect the coach (optional)
+### Update or remove Fenix
 
-Open Fenix **Settings → Claude** and click **Connect**. The app registers the server embedded in Fenix.app under the name `Fenix`. The Mac app ships with its own local MCP runtime, so the coach works without a Node installation or source checkout.
+To update, run this in the `fenix` folder. Your data stays in place, and is backed up before any change to the database.
 
-Quit and reopen Claude Desktop after connecting, then start a chat and ask *"How am I doing today?"* or *"Plan my week"*. For Claude Code, see [the coach's tools](docs/coach.md).
+```bash
+git pull && npm install && npm run app:install
+```
+
+To remove it, click **Disconnect** under Fenix MCP in Settings if you connected Claude, quit Fenix from the menu bar, and move it
+from Applications to the Trash. Your data stays in the folders listed under [Your data](#your-data) until you delete them.
+
+### If something goes wrong
+
+| Problem | Fix |
+| ------- | --- |
+| `cargo` or `node`: command not found | Open a new Terminal window after installing Rust or Node.js |
+| The build stops on a linker or `xcrun` error | Run `xcode-select --install`, then build again |
+| Garmin does not answer (error 502, 503 or 504) | Its key service is down at times: try again a few minutes later |
+| No sleep or HRV | They only exist for nights when you wear the watch. Recovery then rests on your training load |
+| Anything else | Look at the [log file](#your-data), or [open an issue](https://github.com/samuelyvars/fenix/issues) |
+
+## Connect Claude (optional)
+
+Everything except the written advice works without Claude. There are two independent parts, both with your own Claude account:
+
+| | What it does | What it needs |
+|---|---|---|
+| **Coach** | You chat with Claude, which reads your data and writes your plan | [Claude Desktop](https://claude.com/download) |
+| **Daily messages** | Advice shown in Fenix, updated after a sync | [Claude Code](https://code.claude.com/docs/en/setup), signed in |
+
+**Coach.** In Fenix, open **Settings**, click **Connect** under Fenix MCP, then quit and reopen Claude Desktop. Ask
+*"How am I doing today?"* or *"Plan my week"*. The tools Claude gets, and how to use them from Claude Code, are in
+[Coach](docs/coach.md).
+
+**Daily messages.** Install Claude Code, sign in with the command below, then turn on **Automatic generation** in
+**Settings**. Each update counts in your Claude usage.
+
+```bash
+claude auth login
+```
 
 ## Your data
 
-Fenix stores Garmin data and plans on your Mac. When you use the coach, data requested in your chat is sent to Anthropic. Daily messages (enabled in Settings) are written by the latest Claude Sonnet through the local Claude Code CLI, at high reasoning effort: each generation sends the day’s facts to Anthropic. The local MCP server uses stdio and has no public endpoint. Maps are downloaded from OpenFreeMap and IGN.
+Your Garmin history and your plan are stored in a database on your Mac. What leaves it:
+
+- **Garmin**: Fenix signs in with your key and downloads your data. It never writes anything there.
+- **Claude**, only if you connect it: the daily messages send the facts of the day to Anthropic, and the coach sends the data Claude looks up during your chat.
+- **Maps**: the area of an activity you open is downloaded from OpenFreeMap, or IGN for the satellite view.
 
 | What | Where |
 |---|---|
@@ -123,7 +190,7 @@ Fenix stores Garmin data and plans on your Mac. When you use the coach, data req
 | Database backups | `~/Library/Application Support/fr.fenix.desktop/backups/` (mode 600) |
 | Log file | `~/Library/Logs/fr.fenix.desktop/Fenix.log`: what happened and when, no health data |
 
-The key expires after 30 days to 1 year. To restore a backup, see [Background work](docs/how-it-works.md#background-work).
+To restore a backup, see [Background work](docs/how-it-works.md#background-work).
 
 ## Development
 
@@ -137,8 +204,8 @@ npm run demo          # a separate "Fenix Demo" app with a fictional runner (scr
 ```
 
 The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Claude Code:
-use it to check a change on screen or take screenshots. GitHub Actions runs the tests, the type checks and
-`cargo clippy` on every push.
+use it to check a change on screen or take screenshots. GitHub Actions runs the tests, the type checks and the
+Rust checks on every push.
 
 ## Project structure
 
@@ -147,7 +214,7 @@ fenix/
 ├── apps/desktop/              # the Mac app
 │   ├── src/routes/            # one folder per screen (SvelteKit)
 │   ├── src/lib/               # components, charts, sync and background work
-│   └── src-tauri/             # native side: menu bar, backups (Rust + Tauri)
+│   └── src-tauri/             # native side: menu bar, backups, Claude (Rust + Tauri)
 ├── packages/core/             # all the logic, independent of the app
 │   └── src/
 │       ├── garmin/            # Garmin Connect client
@@ -161,12 +228,11 @@ fenix/
 │       ├── insights/          # messages of the day, written by Claude
 │       └── db/                # SQLite schema and migrations
 ├── packages/mcp/              # MCP server for Claude
-├── scripts/                   # app and MCP install, terminal sync
+├── scripts/                   # app install, demo app, MCP build, terminal sync
 └── docs/                      # how it works, coach, Garmin API notes
 ```
 
-`core` does not know where it runs: it is given a `fetch` and a SQLite driver. The app, the MCP server and
-the tests share it, and an iPhone app could too.
+`core` does not know where it runs: it is given a `fetch` and a SQLite driver. The app, the MCP server and the tests share it.
 
 ## Contributing
 

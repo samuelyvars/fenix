@@ -44,7 +44,10 @@ pub fn hide_window(app: &AppHandle) {
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let info = |id: &str, text: &str| MenuItem::with_id(app, id, text, false, None::<&str>);
-    let lines = TrayLines { readiness: info("readiness", "Recovery: …")?, session: info("session", "…")?, sync: info("synced", "Not synced yet")? };
+    let lines =
+        TrayLines {
+            readiness: info("readiness", "Recovery: …")?, session: info("session", "…")?, sync: info("synced", "Not synced yet")?
+        };
     let menu = Menu::with_items(
         app,
         &[

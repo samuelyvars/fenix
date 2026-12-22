@@ -11,7 +11,7 @@ Garmin publishes the full specification (OpenAPI, 28 endpoints) on its Swagger p
 - **The response is a plain-text JWT**, not JSON.
 - The token is valid for 24 h (`iat` and `exp` claims) and there is no refresh token: request a new one with the key.
 - Data calls send `Authorization: Bearer <token>`.
-- The key is read from `~/.config/garmin/connect-personal-api-key` (mode 600). The token is cached in `.cache/token.jwt`.
+- The key is read from `~/.config/garmin/connect-personal-api-key` (mode 600). The app keeps the token in its database, `npm run sync` in `.cache/token.jwt`.
 - **The token service is sometimes down** (HTTP 504 for several minutes) while the data API keeps working.
   Always reuse the cached token rather than forcing a new one.
 
@@ -64,12 +64,12 @@ a day without a reading never counts as zero. A full import is about 400 request
 
 ## Decisions
 
-- **Max HR and threshold HR:** taken from the heart rate zones endpoint, editable in Settings. No need to estimate them.
+- **Max HR and threshold HR:** taken from the heart rate zones endpoint. No need to estimate them.
 - **Load:** Garmin's `activityTrainingLoad` is the reference.
 - **Sync:**
   - daily summaries in 1-year chunks;
   - sleep and Body Battery in 31-day chunks;
-  - steps and stress in 28-day chunks;
   - HRV and VO2 max in 60-day chunks;
-  - activities: the list, then detail + linked workout + FIT for each new activity.
-- **Storage:** raw responses are kept (`raw_payload`), along with each activity's ZIP or FIT file.
+  - heart rate through the day, one day per request;
+  - activities: the list, then the FIT file of each new one.
+- **Storage:** raw responses are kept (`raw_payload`), along with each activity's FIT file.

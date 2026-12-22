@@ -1,5 +1,5 @@
 // Health datasets synced from the Personal API: endpoint, maximum date range per call
-// (verified in step 0) and how a response maps to table rows.
+// (checked against the live API) and how a response maps to table rows.
 
 import { isNotNull } from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";

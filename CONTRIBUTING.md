@@ -5,7 +5,7 @@ and a short issue before a large change saves everyone time.
 
 ## Set up
 
-You need macOS, Node.js 24, Rust (stable) and the Xcode Command Line Tools. See [Requirements](README.md#requirements).
+You need macOS, Node.js 24, Rust (stable) and the Xcode Command Line Tools: see [Install](README.md#install).
 
 ```bash
 npm install
@@ -21,7 +21,7 @@ Use it to check a change on screen and to take screenshots.
 ```bash
 npm run check     # type checks (core, MCP server, app)
 npm test          # core and MCP tests
-cd apps/desktop/src-tauri && cargo clippy -- -D warnings
+cd apps/desktop/src-tauri && cargo fmt --check && cargo clippy -- -D warnings && cargo test
 ```
 
 GitHub Actions runs the same on every pull request.

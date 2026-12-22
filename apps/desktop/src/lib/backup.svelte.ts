@@ -5,7 +5,7 @@ import { log } from "./log";
 import { invoke } from "@tauri-apps/api/core";
 import type { SqlDriver } from "@fenix/core";
 
-export type Backup = { name: string; path: string; bytes: number; at: number };
+type Backup = { name: string; path: string; bytes: number; at: number };
 
 export const backups = $state({ list: [] as Backup[], running: false, error: null as string | null });
 

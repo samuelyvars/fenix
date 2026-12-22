@@ -10,6 +10,14 @@ export function mean(values: Maybe[]): number | null {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
+/** Median, null without values. */
+export function median(values: number[]): number | null {
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  if (!s.length) return null;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
 /**
  * Trailing mean over `window` positions (the current one included),
  * null when fewer than `minCount` values are present in the window.

@@ -3,7 +3,7 @@
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, activityMetrics, vo2max } from "../db/schema.ts";
-import { addDays, minDate } from "../sync/dates.ts";
+import { addDays, minDate, weekStart } from "../sync/dates.ts";
 import { loadSeries, type LoadDay } from "./load.ts";
 import { BEST_EFFORT_DISTANCES } from "./track.ts";
 
@@ -63,11 +63,6 @@ export function totals(acts: ActivityStats[]): Totals {
   return t;
 }
 
-/** Monday of the week of `date`. */
-export function weekStart(date: string) {
-  return addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
-}
-
 /** One entry per week (Monday start) from the week of `start` to the week of `end`, empty weeks included. */
 export function weeks(acts: ActivityStats[], start: string, end: string) {
   const out: { start: string; acts: ActivityStats[] }[] = [];
@@ -93,16 +88,16 @@ export function intensity(acts: { hrZonesS: string | null }[]) {
   return out;
 }
 
-export type Record_ = { value: number; activity: ActivityStats };
+export type Best = { value: number; activity: ActivityStats };
 
 /**
  * Personal bests. Road: fastest times over the classic distances (trail times would only add noise).
  * Trail: longest, most climbing, fastest climbing (≥ 10 min on slopes) and descending (≥ 5 min).
  */
 export function records(acts: ActivityStats[]) {
-  const efforts = new Map<number, Record_>();
-  let longest: Record_ | null = null, mostAscent: Record_ | null = null, bestClimb: Record_ | null = null, bestDescent: Record_ | null = null;
-  const better = (r: Record_ | null, v: number | null | undefined, a: ActivityStats, lower = false) =>
+  const efforts = new Map<number, Best>();
+  let longest: Best | null = null, mostAscent: Best | null = null, bestClimb: Best | null = null, bestDescent: Best | null = null;
+  const better = (r: Best | null, v: number | null | undefined, a: ActivityStats, lower = false) =>
     v == null ? r : !r || (lower ? v < r.value : v > r.value) ? { value: v, activity: a } : r;
   for (const a of acts) {
     if (a.sport === "road") {

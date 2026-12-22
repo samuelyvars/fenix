@@ -1,12 +1,11 @@
 <script lang="ts">
-  import MoreRows from "$lib/components/MoreRows.svelte";
-  import { Rows } from "$lib/rows.svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { bandOf, listBodyBattery, loadReadiness, mean, normalRange, rollingMean, type BodyBatteryDay, type FactorKey, type HealthDay, type Readiness } from "@fenix/core";
   import { Activity, Dumbbell, Gauge, HeartPulse, Moon } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import Glow from "$lib/components/Glow.svelte";
+  import MoreRows from "$lib/components/MoreRows.svelte";
   import MetricRow from "$lib/components/MetricRow.svelte";
   import Ring from "$lib/components/Ring.svelte";
   import Tip from "$lib/components/Tip.svelte";
@@ -20,6 +19,7 @@
   import { bandColor, partialNote, watchDay } from "$lib/day.svelte";
   import { loadRange, period } from "$lib/health.svelte";
   import { getDb } from "$lib/db";
+  import { Rows } from "$lib/rows.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { count, per, slots } from "$lib/aggregate";
@@ -281,35 +281,33 @@
 
     <Card title="Days" aside="{count(fullDays.length, 'day')} worn 12 h or more, of {days.length}">
       {#if tableDays.length}
-        <div>
-          <table class="data-table w-full text-sm">
-            <thead class="text-left text-[11px] text-muted">
+        <table class="data-table w-full text-sm">
+          <thead class="text-left text-[11px] text-muted">
+            <tr>
+              <th class="py-2 font-medium">Day</th>
+              <th class="py-2 text-right font-medium">HRV (ms)</th>
+              <th class="py-2 text-right font-medium">7-night avg</th>
+              <th class="py-2 text-right font-medium">Resting HR</th>
+              <th class="py-2 text-right font-medium">Body Battery</th>
+              <th class="py-2 text-right font-medium">Stress</th>
+              <th class="py-2 text-right font-medium">Worn</th>
+            </tr>
+          </thead>
+          <tbody class="tabular-nums">
+            {#each dayRows.shown as d (d.date)}
               <tr>
-                <th class="py-2 font-medium">Day</th>
-                <th class="py-2 text-right font-medium">HRV (ms)</th>
-                <th class="py-2 text-right font-medium">7-night avg</th>
-                <th class="py-2 text-right font-medium">Resting HR</th>
-                <th class="py-2 text-right font-medium">Body Battery</th>
-                <th class="py-2 text-right font-medium">Stress</th>
-                <th class="py-2 text-right font-medium">Worn</th>
+                <td class="py-1.5 text-muted">{formatShortDay(d.date)}</td>
+                <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "N/A"}</td>
+                <td class="py-1.5 text-right text-muted">{d.hrv?.weeklyAvg ?? "N/A"}</td>
+                <td class="py-1.5 text-right">{d.restingHr ?? "N/A"}</td>
+                <td class="py-1.5 text-right">{d.fullDay && d.daily?.bodyBatteryMin != null ? `${d.daily.bodyBatteryMin} to ${d.daily.bodyBatteryMax}` : "N/A"}</td>
+                <td class="py-1.5 text-right">{d.fullDay ? (d.daily?.stressAvg ?? "N/A") : "N/A"}</td>
+                <td class="py-1.5 text-right text-muted">{d.wornMin != null ? formatDuration(d.wornMin * 60) : "N/A"}</td>
               </tr>
-            </thead>
-            <tbody class="tabular-nums">
-              {#each dayRows.shown as d (d.date)}
-                <tr>
-                  <td class="py-1.5 text-muted">{formatShortDay(d.date)}</td>
-                  <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "N/A"}</td>
-                  <td class="py-1.5 text-right text-muted">{d.hrv?.weeklyAvg ?? "N/A"}</td>
-                  <td class="py-1.5 text-right">{d.restingHr ?? "N/A"}</td>
-                  <td class="py-1.5 text-right">{d.fullDay && d.daily?.bodyBatteryMin != null ? `${d.daily.bodyBatteryMin} to ${d.daily.bodyBatteryMax}` : "N/A"}</td>
-                  <td class="py-1.5 text-right">{d.fullDay ? (d.daily?.stressAvg ?? "N/A") : "N/A"}</td>
-                  <td class="py-1.5 text-right text-muted">{d.wornMin != null ? formatDuration(d.wornMin * 60) : "N/A"}</td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-          <MoreRows rows={dayRows} />
-        </div>
+            {/each}
+          </tbody>
+        </table>
+        <MoreRows rows={dayRows} />
       {:else}
         <p class="text-sm text-muted">No reliable reading in this period.</p>
       {/if}

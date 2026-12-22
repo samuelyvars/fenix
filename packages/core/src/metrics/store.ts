@@ -17,7 +17,7 @@ export function zone2Of(profile: HeartRateProfile | null): [number, number] | nu
 }
 
 /** Computes the metrics that are missing, outdated, or based on other heart rate zones. Returns how many. */
-export async function computeActivityMetrics(db: Db, profile: HeartRateProfile | null, onProgress?: (done: number, total: number) => void) {
+export async function computeActivityMetrics(db: Db, profile: HeartRateProfile | null) {
   const zone2 = zone2Of(profile);
   const zoneKey = zone2 ? JSON.stringify(zone2) : null;
   const rows = await db
@@ -26,7 +26,6 @@ export async function computeActivityMetrics(db: Db, profile: HeartRateProfile |
     .innerJoin(activityTrack, eq(activityTrack.activityId, activity.id))
     .leftJoin(activityMetrics, eq(activityMetrics.activityId, activity.id));
   const todo = rows.filter((r) => r.version !== METRICS_VERSION || r.zone !== zoneKey);
-  let done = 0;
   for (const r of todo) {
     // Tracks are large: read one at a time.
     const t = (await db.select({ track: activityTrack.track, packed: activityTrack.packed }).from(activityTrack).where(eq(activityTrack.activityId, r.id)))[0];
@@ -49,7 +48,6 @@ export async function computeActivityMetrics(db: Db, profile: HeartRateProfile |
     };
     const { activityId, ...rest } = values;
     await db.insert(activityMetrics).values(values).onConflictDoUpdate({ target: activityMetrics.activityId, set: rest });
-    onProgress?.(++done, todo.length);
   }
   return todo.length;
 }

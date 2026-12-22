@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { BodyBatteryDay } from "@fenix/core";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { formatShortDay } from "$lib/format";
+  import { formatShortDay, formatTime } from "$lib/format";
   import { COLORS } from "./palette";
 
   /** Days with at least one level, oldest first. */
@@ -30,7 +30,7 @@
     return day.samples.map(([at, level]) => ({
       level,
       hour: Math.min(24, Math.max(0, (at - midnight) / 3_600_000)),
-      clock: new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      clock: formatTime(at),
     }));
   });
   const line = $derived(points.map((p, i) => `${i ? "L" : "M"}${sx(p.hour).toFixed(1)},${sy(p.level).toFixed(1)}`).join(""));

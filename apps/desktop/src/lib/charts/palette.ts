@@ -1,6 +1,6 @@
 // Chart colors (dark theme only), the same as app.css. Few and soft: a screen wears the colour of its score, the rest is
-// white and gray. Checked with the dataviz skill's validator against the card surface on 2026-12-12:
-// - parts of a whole that have an order (sleep stages, intensity) are steps of one hue: ordinal checks pass.
+// white and gray.
+// - parts of a whole that have an order (sleep stages, intensity) are steps of one hue.
 // - recovery bands are statuses, close for some colour-blind readers: always shown with their value.
 
 export const COLORS = {

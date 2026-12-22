@@ -3,7 +3,7 @@
   import {
     addDays, BEST_EFFORT_DISTANCES, BEST_EFFORT_LABELS, bucketDays, bucketUnit, efficiency, formVerdict, intensity,
     isSteady, loadActivityStats, loadSeries, localToday, maxDate, mean, paceSecPerKm, ratioVerdict, records, totals,
-    vo2maxHistory, weeks, STRAIN_MAX, strain, type ActivityStats, type Verdict,
+    vo2maxHistory, weeks, STRAIN_MAX, strain, type ActivityStats, type Totals, type Verdict,
   } from "@fenix/core";
   import { Flame, Footprints, HeartPulse, Mountain, Zap } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -23,7 +23,7 @@
   import { RANGES, period } from "$lib/health.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
-  import { errorMessage, formatDuration, formatHms, formatInt, formatKm, formatPace, formatShortDay } from "$lib/format";
+  import { errorMessage, formatDuration, formatHms, formatHoursMinutes, formatInt, formatKm, formatPace, formatShortDay, formatSigned } from "$lib/format";
 
   const native = isTauri();
   let acts = $state<ActivityStats[]>([]);
@@ -52,16 +52,16 @@
   });
   const unit = $derived(bucketUnit(start, today));
   const shown = $derived(series.filter((d) => d.date >= start));
-  const slotsArr = $derived(unit === "day" ? shown.map((d) => ({ start: d.date, items: [d] })) : bucketDays(shown, "week"));
-  const dates = $derived(slotsArr.map((b) => b.start));
+  const chartSlots = $derived(unit === "day" ? shown.map((d) => ({ start: d.date, items: [d] })) : bucketDays(shown, "week"));
+  const dates = $derived(chartSlots.map((b) => b.start));
   /** Value at the end of each slot (fitness is a running state, not something to sum). */
-  const endOf = <K extends "fitness" | "fatigue" | "form" | "ratio">(k: K) => slotsArr.map((b) => b.items.at(-1)?.[k] ?? null);
+  const endOf = <K extends "fitness" | "fatigue" | "form" | "ratio">(k: K) => chartSlots.map((b) => b.items.at(-1)?.[k] ?? null);
   const fitness = $derived(endOf("fitness"));
   const fatigue = $derived(endOf("fatigue"));
   const form = $derived(endOf("form"));
   const ratio = $derived(endOf("ratio"));
   /** Strain of each day; by week, the average of the training days. */
-  const strains = $derived(slotsArr.map((b) => mean(b.items.filter((d) => d.load > 0).map((d) => strain(d.load)))));
+  const strains = $derived(chartSlots.map((b) => mean(b.items.filter((d) => d.load > 0).map((d) => strain(d.load)))));
   const constant = (v: number) => dates.map(() => v);
   /** Round ticks for the form, 0 always included: steps of 10, 20 or 25 for at most 6 ticks. */
   const formScale = $derived.by(() => {
@@ -75,14 +75,16 @@
   });
 
   const inRange = $derived(acts.filter((a) => a.date >= start));
-  const wk = $derived(weeks(inRange, start, today));
-  const wkDates = $derived(wk.map((w) => w.start));
-  const wkKm = (sport: "road" | "trail" | "other") => wk.map((w) => w.acts.filter((a) => a.sport === sport).reduce((s, a) => s + (a.distanceM ?? 0), 0) / 1000 || null);
-  const wkTotals = $derived(wk.map((w) => totals(w.acts)));
+  const SPORTS = ["road", "trail", "other"] as const;
+  const weekly = $derived(weeks(inRange, start, today));
+  const weekDates = $derived(weekly.map((w) => w.start));
+  const weekTotals = $derived(weekly.map((w) => totals(w.acts)));
+  /** Distance of each week by sport, km (null without any). */
+  const weekKm = $derived(SPORTS.map((sport) => ({ sport, km: weekly.map((w) => totals(w.acts.filter((a) => a.sport === sport)).distanceM / 1000 || null) })));
 
   /** Mean of per-activity values inside each chart slot. */
   function perSlot(items: { date: string; v: number | null }[]) {
-    return slotsArr.map((b) => {
+    return chartSlots.map((b) => {
       const end = unit === "day" ? b.start : addDays(b.start, 6);
       return mean(items.filter((x) => x.date >= b.start && x.date <= end).map((x) => x.v));
     });
@@ -105,12 +107,12 @@
     { title: "This month so far", vs: "Same days last year", a: between(monthStart, today), b: between(lastYear(monthStart), lastYear(today)) },
   ]);
   const compareRows = [
-    { label: "Activities", pick: (t: ReturnType<typeof totals>) => t.count, fmt: (v: number) => String(v) },
-    { label: "Distance", pick: (t: ReturnType<typeof totals>) => t.distanceM / 1000, fmt: (v: number) => `${formatInt(v)} km` },
-    { label: "Elevation gain", pick: (t: ReturnType<typeof totals>) => t.ascentM, fmt: (v: number) => `${formatInt(v)} m` },
-    { label: "Moving time", pick: (t: ReturnType<typeof totals>) => t.timeS, fmt: (v: number) => formatDuration(v) },
-    { label: "Effort-km", pick: (t: ReturnType<typeof totals>) => t.effortKm, fmt: (v: number) => formatInt(v) },
-    { label: "Load", pick: (t: ReturnType<typeof totals>) => t.load, fmt: (v: number) => formatInt(v) },
+    { label: "Activities", pick: (t: Totals) => t.count, fmt: (v: number) => String(v) },
+    { label: "Distance", pick: (t: Totals) => t.distanceM / 1000, fmt: (v: number) => `${formatInt(v)} km` },
+    { label: "Elevation gain", pick: (t: Totals) => t.ascentM, fmt: (v: number) => `${formatInt(v)} m` },
+    { label: "Moving time", pick: (t: Totals) => t.timeS, fmt: (v: number) => formatDuration(v) },
+    { label: "Effort-km", pick: (t: Totals) => t.effortKm, fmt: (v: number) => formatInt(v) },
+    { label: "Load", pick: (t: Totals) => t.load, fmt: (v: number) => formatInt(v) },
   ];
   const delta = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : "−"}${Math.round((Math.abs(a - b) / b) * 100)} %` : a > 0 ? "new" : "N/A");
 
@@ -118,12 +120,17 @@
   const rv = $derived(now ? ratioVerdict(now.ratio) : null);
   const toneClass = (v: Verdict | null) => (!v ? "text-muted" : v.tone === "good" ? "text-good" : v.tone === "warn" ? "text-warn" : v.tone === "bad" ? "text-bad" : "text-ink");
   const r0 = (v: number | null | undefined) => (v == null ? "N/A" : String(Math.round(v)));
-  const signed = (v: number | null | undefined) => (v == null ? "N/A" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
 
   // ---- the day shown ----
   const day = watchDay();
   const v = $derived(day.view);
-  const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.round((seconds % 3600) / 60)).padStart(2, "0")}`;
+  /** Under the steps: Garmin's intensity minutes. */
+  const intensityDetail = $derived.by(() => {
+    const d = v?.health.daily;
+    if (d?.intensityModerateMin == null && d?.intensityVigorousMin == null) return undefined;
+    const vigorous = d.intensityVigorousMin ?? 0;
+    return `${(d.intensityModerateMin ?? 0) + vigorous} intensity minutes, ${vigorous} vigorous`;
+  });
 </script>
 
 <PageHeader title="Strain" daily />
@@ -132,7 +139,6 @@
   <p class="text-sm text-muted">Strain is available in the app.</p>
 {:else if v}
   {@const e = v.effort}
-  {@const d = v.health.daily}
   <Glow lights={[{ color: COLORS.strain, x: 24, strength: 0.35 + 0.65 * Math.min(1, e.strain / 12) }]} />
   <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
@@ -148,22 +154,20 @@
           {:else}Nothing recorded {v.date === appState.today ? "so far today" : "that day"}. Days off are when the training sinks in.{/if}
         </p>
         <div class="mt-3 -mb-3">
-          <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
-            detail={d?.intensityModerateMin != null || d?.intensityVigorousMin != null ? `${(d.intensityModerateMin ?? 0) + (d.intensityVigorousMin ?? 0)} intensity minutes, ${d.intensityVigorousMin ?? 0} vigorous` : undefined} trend={v.trends.steps} />
+          <MetricRow icon={Footprints} label="Steps" value={formatInt(v.health.daily?.steps)} detail={intensityDetail} trend={v.trends.steps} />
         </div>
       </Card>
     {:else}
-    <Card>
-      <div class="-mt-3">
-        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "N/A"} trend={v.trends.lowZones} format={hm} />
-        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "N/A"} trend={v.trends.highZones} format={hm} />
-        <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "N/A"} trend={v.trends.load} />
-        <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "N/A"} unit="m" trend={v.trends.ascent} />
-        <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
-          detail={d?.intensityModerateMin != null || d?.intensityVigorousMin != null ? `${(d.intensityModerateMin ?? 0) + (d.intensityVigorousMin ?? 0)} intensity minutes, ${d.intensityVigorousMin ?? 0} vigorous` : undefined} trend={v.trends.steps} />
-      </div>
-      <TrendKey neutral />
-    </Card>
+      <Card>
+        <div class="-mt-3">
+          <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? formatHoursMinutes(e.lowZonesS) : "N/A"} trend={v.trends.lowZones} format={formatHoursMinutes} />
+          <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? formatHoursMinutes(e.highZonesS) : "N/A"} trend={v.trends.highZones} format={formatHoursMinutes} />
+          <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "N/A"} trend={v.trends.load} />
+          <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "N/A"} unit="m" trend={v.trends.ascent} />
+          <MetricRow icon={Footprints} label="Steps" value={formatInt(v.health.daily?.steps)} detail={intensityDetail} trend={v.trends.steps} />
+        </div>
+        <TrendKey neutral />
+      </Card>
     {/if}
   </section>
   <Tip items={[v?.messages.strain]} expected={v?.date === appState.today} />
@@ -195,7 +199,7 @@
       <Stat label="Fatigue" value={r0(now.fatigue)} detail="Load over 7 days (ATL)" />
       <div class="panel px-6 py-5">
         <p class="text-[13px] text-muted">Form this morning</p>
-        <p class="figures mt-2 text-[28px] leading-none">{signed(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
+        <p class="figures mt-2 text-[28px] leading-none">{formatSigned(now.form)}<span class="ml-2 text-sm font-medium {toneClass(fv)}">{fv?.label}</span></p>
         <p class="mt-2 text-xs text-muted">{fv?.text}</p>
       </div>
       <div class="panel px-6 py-5">
@@ -233,7 +237,7 @@
             { kind: "band", label: "Neutral (−10 to +5)", color: COLORS.context, lo: constant(-10), hi: constant(5) },
             { kind: "line", label: "Form", color: COLORS.strain, values: form },
           ]}
-          tooltip={(i) => [{ label: form[i] != null ? formVerdict(form[i]!).label : "", value: signed(form[i]), color: COLORS.strain }]}
+          tooltip={(i) => [{ label: form[i] != null ? formVerdict(form[i]!).label : "", value: formatSigned(form[i]), color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Fitness − fatigue. Below −30 for long: plan easy days. Above +5: fresh, good before a race.</p>
       </Card>
@@ -261,29 +265,28 @@
 
       <Card title="Weekly distance">
         <TimeChart
-          dates={wkDates}
+          dates={weekDates}
           unit="week"
           ariaLabel="Weekly distance by sport"
-          layers={[{ kind: "stack", series: (["road", "trail", "other"] as const).map((s) => ({ label: SPORT_LABELS[s], color: SPORT_COLORS[s], values: wkKm(s) })) }]}
+          layers={[{ kind: "stack", series: weekKm.map((s) => ({ label: SPORT_LABELS[s.sport], color: SPORT_COLORS[s.sport], values: s.km })) }]}
           tooltip={(i) => [
-            ...(["road", "trail", "other"] as const)
-              .map((s) => ({ s, km: wk[i]!.acts.filter((a) => a.sport === s).reduce((t, a) => t + (a.distanceM ?? 0), 0) }))
-              .filter((x) => x.km > 0)
-              .map((x) => ({ label: SPORT_LABELS[x.s], value: `${formatKm(x.km, 1)} km`, color: SPORT_COLORS[x.s], key: "rect" as const })),
-            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m` },
-            { label: "effort-km", value: formatInt(wkTotals[i]!.effortKm) },
+            ...weekKm.flatMap(({ sport, km }) =>
+              km[i] ? [{ label: SPORT_LABELS[sport], value: `${km[i].toFixed(1)} km`, color: SPORT_COLORS[sport], key: "rect" as const }] : [],
+            ),
+            { label: "elevation gain", value: `${formatInt(weekTotals[i]!.ascentM)} m` },
+            { label: "effort-km", value: formatInt(weekTotals[i]!.effortKm) },
           ]}
         />
       </Card>
       <Card title="Weekly elevation gain">
         <TimeChart
-          dates={wkDates}
+          dates={weekDates}
           unit="week"
           ariaLabel="Weekly elevation gain"
-          layers={[{ kind: "stack", fade: true, series: [{ label: "Elevation gain", color: COLORS.strain, values: wkTotals.map((t) => t.ascentM || null) }] }]}
+          layers={[{ kind: "stack", fade: true, series: [{ label: "Elevation gain", color: COLORS.strain, values: weekTotals.map((t) => t.ascentM || null) }] }]}
           tooltip={(i) => [
-            { label: "elevation gain", value: `${formatInt(wkTotals[i]!.ascentM)} m`, color: COLORS.strain, key: "rect" },
-            { label: "effort-km", value: formatInt(wkTotals[i]!.effortKm) },
+            { label: "elevation gain", value: `${formatInt(weekTotals[i]!.ascentM)} m`, color: COLORS.strain, key: "rect" },
+            { label: "effort-km", value: formatInt(weekTotals[i]!.effortKm) },
           ]}
         />
         <p class="mt-3 text-xs text-faint">

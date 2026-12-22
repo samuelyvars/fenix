@@ -68,7 +68,6 @@
       .catch((e) => (appState.dbError = errorMessage(e)));
   });
 
-
   const n = (x: number | null | undefined) => (x == null ? "N/A" : String(Math.round(x)));
   const sessionOf = (a: Activity) => v?.plan.find((r) => r.activity?.id === a.id)?.session;
   const open = $derived(v?.plan.filter((r) => !r.activity && r.status !== "rest") ?? []);

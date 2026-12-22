@@ -16,7 +16,7 @@
   import { getDb } from "$lib/db";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
-  import { errorMessage, formatDuration, formatInt, formatKm, formatShortDay } from "$lib/format";
+  import { errorMessage, formatDuration, formatInt, formatKm, formatShortDay, formatSigned } from "$lib/format";
   import { estimateBasis, estimateLabel } from "$lib/race";
 
   const native = isTauri();
@@ -93,11 +93,10 @@
     { label: "Load", value: formatInt(t.load), unit: "", now: t.load, avg: avg((x) => x.load), fmt: (v: number) => formatInt(v), extra: "" },
   ]);
   const change = (now: number, avg: number) => (avg > 0 ? `${now >= avg ? "+" : "−"}${Math.round((Math.abs(now - avg) / avg) * 100)} %` : "");
-  const signed = (v: number | null | undefined) => (v == null ? "N/A" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
   const title = $derived(week === thisWeek ? "This week" : week === addDays(thisWeek, -7) ? "Last week" : week === addDays(thisWeek, 7) ? "Next week" : `Week of ${formatShortDay(week)}`);
 </script>
 
-<PageHeader title={title} subtitle="{formatShortDay(week)} to {formatShortDay(end)}">
+<PageHeader {title} subtitle="{formatShortDay(week)} to {formatShortDay(end)}">
   <div class="flex items-center gap-1">
     <button class="rounded-full bg-white/[0.06] p-2 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
       <ChevronLeft size={16} />
@@ -201,12 +200,12 @@
           <div class="grid grid-cols-2 gap-4">
             <div>
               <p class="text-[11px] text-muted">Monday morning</p>
-              <p class="figures mt-1 text-2xl">{signed(startForm.form)}</p>
+              <p class="figures mt-1 text-2xl">{formatSigned(startForm.form)}</p>
               <p class="text-xs text-muted">{formVerdict(startForm.form).label}</p>
             </div>
             <div>
               <p class="text-[11px] text-muted">{end > today ? "This morning" : "Sunday morning"}</p>
-              <p class="figures mt-1 text-2xl">{signed(endForm.form)}</p>
+              <p class="figures mt-1 text-2xl">{formatSigned(endForm.form)}</p>
               <p class="text-xs text-muted">{formVerdict(endForm.form).label}</p>
             </div>
           </div>

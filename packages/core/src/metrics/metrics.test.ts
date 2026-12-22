@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Track } from "../activities/fit.ts";
-import { addDays } from "../sync/dates.ts";
+import { addDays, weekStart } from "../sync/dates.ts";
 import { analyseTrack, bestEffort, gradeFactor, grades } from "./track.ts";
 import { formVerdict, loadSeries, ratioVerdict } from "./load.ts";
-import { intensity, records, totals, weeks, weekStart, type ActivityStats } from "./summary.ts";
+import { intensity, records, totals, weeks, type ActivityStats } from "./summary.ts";
 
 /** Synthetic track: `seconds` points at `speed` m/s, climbing `grade`, HR from `hr(t)`. */
 function track(seconds: number, speed: (t: number) => number, grade = 0, hr: (t: number) => number = () => 130): Track {

@@ -7,12 +7,10 @@ export function daysUntil(isoDate: string, now = new Date()): number {
   return Math.round((target.getTime() - today.getTime()) / DAY);
 }
 
-// English, day-first dates (en-GB): "11 Dec 2026, 16:03", "Friday 11 December".
+// English, day-first dates (en-GB): "11 Dec 2026, 16:03".
 const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
-const dateLong = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
-export const formatToday = (d = new Date()) => dateLong.format(d);
 
 const monthYear = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
 const dayMonthYear = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -40,7 +38,7 @@ export function formatDuration(seconds: number | null | undefined): string {
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** YYYY-MM-DD → "Sat 7 Nov", or "Tue 23 Dec 2025" outside the current year. */
 export function formatShortDay(isoDate: string, now = new Date(), withWeekday = true): string {
@@ -49,11 +47,27 @@ export function formatShortDay(isoDate: string, now = new Date(), withWeekday = 
   return `${withWeekday ? `${WEEKDAYS[d.getUTCDay()]} ` : ""}${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year}`;
 }
 
+/** Seconds → "7:32" (hours and minutes). */
+export function formatHoursMinutes(seconds: number): string {
+  const min = Math.round(seconds / 60);
+  return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Instant (epoch ms) → "23:40", in local time. */
+export const formatTime = (at: number) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
 /** Local time "YYYY-MM-DDTHH:MM:SS" → "23:40". */
 export const formatClock = (local: string | null | undefined) => (local ? local.slice(11, 16) : "N/A");
 
 /** Integer with thousands separator: 12,840. */
 export const formatInt = (v: number | null | undefined) => (v == null ? "N/A" : Math.round(v).toLocaleString("en-GB"));
+
+/** "+12", "−3" or "0". */
+export function formatSigned(v: number | null | undefined, digits = 0): string {
+  if (v == null) return "N/A";
+  const n = Number(v.toFixed(digits));
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
+}
 
 /** Seconds → "1:02:15", or "48:10" under an hour. */
 export function formatHms(seconds: number | null | undefined): string {

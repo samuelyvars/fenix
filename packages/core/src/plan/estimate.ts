@@ -6,6 +6,7 @@
 // Checked against real races: within about 5 %.
 
 import type { Db } from "../db/driver.ts";
+import { median } from "../health/stats.ts";
 import { loadActivityStats, vo2maxHistory, type ActivityStats } from "../metrics/summary.ts";
 import { addDays } from "../sync/dates.ts";
 import type { GoalRace } from "./queries.ts";
@@ -51,12 +52,6 @@ function vo2On(history: Vo2, date: string): number | null {
   return v;
 }
 
-function median(values: number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  const m = s.length >> 1;
-  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
-}
-
 /** Fastest time over `km` effort-km from the road best efforts of the 6 months up to `day`, at the VO2 max of `day`. */
 export function roadForm(acts: ActivityStats[], vo2: Vo2, day: string, km: number): RoadForm | null {
   const start = addDays(day, -FORM_DAYS);
@@ -84,7 +79,7 @@ export function trailFactor(acts: ActivityStats[], vo2: Vo2, day: string): { fac
     const road = roadForm(acts, vo2, a.date, effortKm(a.distanceM, a.elevationGainM));
     return road ? [a.durationS / road.timeS] : [];
   });
-  return ratios.length ? { factor: median(ratios), runs: ratios.length } : { factor: DEFAULT_TRAIL_FACTOR, runs: 0 };
+  return { factor: median(ratios) ?? DEFAULT_TRAIL_FACTOR, runs: ratios.length };
 }
 
 /** Finish time at today's form; null without a distance or a road best effort in the last 6 months. */

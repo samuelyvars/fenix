@@ -1,11 +1,12 @@
 // Fenix: native side (Rust).
 // Deliberately small: wires up the plugins (SQLite, HTTP, launch at login), the menu bar icon (tray.rs), the
-// backup files (backup.rs) and Claude Code for the messages of the day (claude.rs), and manages the Personal API key file, shared with the scripts:
+// backup files (backup.rs), Claude Code for the messages of the day (claude.rs) and the MCP server in Claude
+// Desktop (coach.rs), and manages the Personal API key file, shared with the scripts:
 //   ~/.config/garmin/connect-personal-api-key (mode 600)
 
 mod backup;
-mod coach;
 mod claude;
+mod coach;
 mod db;
 mod tray;
 
@@ -40,8 +41,7 @@ fn api_key_status(app: tauri::AppHandle) -> Result<ApiKeyStatus, String> {
 #[tauri::command]
 fn read_api_key(app: tauri::AppHandle) -> Result<String, String> {
     let path = key_path(&app)?;
-    let key = fs::read_to_string(&path)
-        .map_err(|_| format!("No key found in {}. Add it in Settings.", path.display()))?;
+    let key = fs::read_to_string(&path).map_err(|_| format!("No key found in {}. Add it in Settings.", path.display()))?;
     let key = key.trim().to_string();
     if key.is_empty() {
         return Err(format!("The file {} is empty.", path.display()));

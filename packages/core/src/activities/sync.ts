@@ -20,15 +20,13 @@ export const ACTIVITY_DOWNLOAD_PATH = "/download-service/files/activity";
 const FIRST_PAGE = 100;
 const NEXT_PAGE = 20;
 
-export type ActivityProgress = { done: number; total: number; date: string };
-
 type Client = Pick<GarminClient, "get" | "download">;
 
-function saveRaw(db: Db, endpoint: string, itemKey: string, body: unknown) {
+function saveRaw(db: Db, itemKey: string, body: unknown) {
   const json = JSON.stringify(body);
   return db
     .insert(rawPayload)
-    .values({ endpoint, itemKey, status: 200, body: json })
+    .values({ endpoint: ACTIVITY_LIST_PATH, itemKey, status: 200, body: json })
     .onConflictDoUpdate({ target: [rawPayload.endpoint, rawPayload.itemKey], set: { body: json, fetchedAt: sql`excluded.fetched_at` } });
 }
 
@@ -51,7 +49,7 @@ export async function syncActivityList(db: Db, client: Client, onRequest: () => 
       const { id, ...fields } = row;
       writes.push(
         db.insert(activity).values(row).onConflictDoUpdate({ target: activity.id, set: { ...fields, updatedAt: new Date().toISOString() } }),
-        saveRaw(db, ACTIVITY_LIST_PATH, String(id), item),
+        saveRaw(db, String(id), item),
       );
     }
     await writeAll(db, writes);

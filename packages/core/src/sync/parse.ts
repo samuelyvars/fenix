@@ -1,5 +1,5 @@
 // Converts Garmin responses into table rows. Pure functions, tested on
-// synthetic fixtures shaped like the real responses of step 0.
+// synthetic fixtures shaped like the real responses.
 //
 // Garmin uses negative values (-1, -2) and null for "no reading": they all become null.
 
@@ -17,7 +17,7 @@ type Json = Record<string, any>;
 
 /** Number ≥ 0, otherwise null. */
 export const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
-const int = (v: unknown) => {
+export const int = (v: unknown) => {
   const n = num(v);
   return n === null ? null : Math.round(n);
 };
@@ -25,7 +25,7 @@ const minutes = (ms: unknown) => {
   const n = num(ms);
   return n === null ? null : Math.round(n / 60_000);
 };
-const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+export const str = (v: unknown) => (typeof v === "string" && v ? v : null);
 const isoUtc = (ms: unknown) => (typeof ms === "number" ? new Date(ms).toISOString() : null);
 /** Garmin's "local" timestamps are local wall-clock times encoded as if they were UTC. */
 const isoLocal = (ms: unknown) => (typeof ms === "number" ? new Date(ms).toISOString().slice(0, 19) : null);

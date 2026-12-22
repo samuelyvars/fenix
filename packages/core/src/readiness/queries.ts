@@ -4,7 +4,7 @@ import { and, desc, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { activity, sleep } from "../db/schema.ts";
 import { loadHealthDays } from "../health/days.ts";
-import { clockMinutes } from "../health/stats.ts";
+import { clockMinutes, median } from "../health/stats.ts";
 import type { LoadDay } from "../metrics/load.ts";
 import { loadDays } from "../metrics/summary.ts";
 import { addDays, daysBetween } from "../sync/dates.ts";
@@ -13,11 +13,6 @@ import { BASELINE_DAYS, DEFAULT_NEED_MIN, readiness, type Readiness } from "./sc
 
 /** Recorded nights behind the usual wake-up time. */
 const WAKE_NIGHTS = 30;
-
-const median = (v: number[]) => {
-  const s = [...v].sort((a, b) => a - b);
-  return s.length ? (s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2) : null;
-};
 
 /** Readiness of each day from `start` to `end`, with the load days of the same dates. */
 export async function loadReadiness(db: Db, start: string, end: string): Promise<{ days: Readiness[]; load: LoadDay[] }> {

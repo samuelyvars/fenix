@@ -188,7 +188,6 @@
     0 12px 32px rgb(0 0 0 / 0.4);
 }
 
-/* Buttons: white for the main action of a form, glass for the others. */
 /* Text field: inputs, the search box, text areas (round by default, rounded-2xl for text areas). */
 @utility field {
   border-radius: 999px;
@@ -205,6 +204,7 @@
   }
 }
 
+/* Buttons: white for the main action of a form (btn-main), glass for the others. */
 @utility btn {
   flex-shrink: 0;
   border-radius: 999px;

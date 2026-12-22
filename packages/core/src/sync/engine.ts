@@ -15,10 +15,10 @@
 
 import { and, eq, gte, lte, min, sql } from "drizzle-orm";
 import { writeAll, type Db, type Write } from "../db/driver.ts";
-import { rawPayload, syncState } from "../db/schema.ts";
+import { dailySummary, rawPayload, syncState } from "../db/schema.ts";
 import { getSetting, setSetting } from "../db/settings.ts";
 import { describeGarminError, type GarminClient } from "../garmin/client.ts";
-import { addDays, localToday, maxDate } from "./dates.ts";
+import { addDays, localToday, maxDate, minDate } from "./dates.ts";
 import { DATASETS, type Dataset, type DatasetId } from "./datasets.ts";
 import { parseHeartRateZones } from "./parse.ts";
 import { activitiesToFetch, fetchActivityFile, syncActivityList } from "../activities/sync.ts";
@@ -99,123 +99,156 @@ async function store(db: Db, ds: Dataset, start: string, end: string, items: { d
   return rows.length;
 }
 
+/** What the steps of one sync share. */
+type Run = {
+  db: Db;
+  client: SyncOptions["client"];
+  today: string;
+  result: SyncResult;
+  progress: (p: Omit<SyncProgress, "requests">) => void;
+  checkAbort: () => void;
+};
+
+/** Runs the sync of one dataset and keeps its state row: running, then idle with what `work` returns, or the error. */
+async function tracked(
+  { db }: Run,
+  dataset: DatasetId | "activities",
+  work: (before: SyncStateRow | undefined) => Promise<Pick<SyncStateRow, "backfilledFrom" | "syncedThrough">>,
+) {
+  const before = (await db.select().from(syncState).where(eq(syncState.dataset, dataset)))[0];
+  await saveState(db, dataset, { status: "running", error: null });
+  try {
+    const reached = await work(before);
+    await saveState(db, dataset, { status: "idle", ...reached, lastRunAt: new Date().toISOString() });
+  } catch (e) {
+    await saveState(db, dataset, { status: "error", error: describeGarminError(e), lastRunAt: new Date().toISOString() });
+    throw e;
+  }
+}
+
+/** Max, threshold and resting heart rate, with the zones: once a week. */
+async function syncHeartRateProfile({ db, client, today, result, progress }: Run) {
+  const profile = await getSetting(db, "heartRateProfile");
+  if (profile && Date.now() - Date.parse(profile.fetchedAt) <= HR_ZONES_MAX_AGE_MS) return;
+  progress({ dataset: "heart_rate_zones", label: "Heart rate zones", phase: "recent", start: today, end: today });
+  result.requests++;
+  const zones = parseHeartRateZones((await client.get(HR_ZONES_PATH)).data, new Date().toISOString());
+  if (zones) await setSetting(db, "heartRateProfile", zones);
+}
+
+/** One request: replaces [start, end] with Garmin's answer. Returns the number of days it held. */
+async function fetchChunk(run: Run, ds: Dataset, phase: SyncProgress["phase"], start: string, end: string) {
+  run.checkAbort();
+  run.progress({ dataset: ds.id, label: ds.label, phase, start, end });
+  run.result.requests++;
+  const items = await ds.fetch(run.client, start, end);
+  run.result.rows[ds.id] += await store(run.db, ds, start, end, items);
+  return items.length;
+}
+
+/** Goes back year by year from `from` until two empty years, which sets where the history starts. */
+async function backfillDailySummaries(run: Run, ds: Dataset, from: string | null) {
+  const { db, today, result } = run;
+  let emptyInARow = 0;
+  while (from === null || result.historyStart === null || from > result.historyStart) {
+    const end = from ? addDays(from, -1) : today;
+    const start = addDays(end, 1 - ds.maxDays);
+    const count = await fetchChunk(run, ds, "history", start, end);
+    from = start;
+    await saveState(db, ds.id, { backfilledFrom: from, syncedThrough: today });
+    emptyInARow = count ? 0 : emptyInARow + 1;
+    if (emptyInARow < EMPTY_CHUNKS_TO_STOP) continue;
+    const first = (await db.select({ d: min(dailySummary.date) }).from(dailySummary))[0]?.d;
+    // No data at all: history starts today, so the other datasets stop right away.
+    result.historyStart = first ?? today;
+    await setSetting(db, "historyStart", result.historyStart);
+  }
+  return from;
+}
+
+/** Goes back from `from` to `historyStart`. Returns how far it got: day by day datasets take several syncs. */
+async function backfill(run: Run, ds: Dataset, from: string | null, historyStart: string, wanted: Set<string> | null) {
+  let emptyInARow = 0;
+  let requests = 0;
+  for (let end = from ? addDays(from, -1) : run.today; end >= historyStart; end = addDays(from, -1)) {
+    const start = maxDate(addDays(end, 1 - ds.maxDays), historyStart);
+    if (wanted && !wanted.has(start)) {
+      from = start; // nothing to fetch that day: saved with the next request or at the end
+      continue;
+    }
+    if (ds.dayByDay && requests++ >= ds.dayByDay.historyPerSync) break;
+    const count = await fetchChunk(run, ds, "history", start, end);
+    from = start;
+    await saveState(run.db, ds.id, { backfilledFrom: from, syncedThrough: run.today });
+    emptyInARow = count ? 0 : emptyInARow + 1;
+    if (ds.dayByDay && emptyInARow >= ds.dayByDay.stopAfterEmpty) return historyStart; // Garmin has no older data
+  }
+  return from;
+}
+
+async function syncDataset(run: Run, ds: Dataset) {
+  const { db, today, result } = run;
+  await tracked(run, ds.id, async (before) => {
+    const wanted = ds.dayByDay ? await ds.dayByDay.wanted(db) : null;
+    if (before?.syncedThrough) {
+      for (let start = addDays(before.syncedThrough, 1 - RECENT_DAYS); start <= today; start = addDays(start, ds.maxDays)) {
+        if (wanted && !wanted.has(start)) continue;
+        await fetchChunk(run, ds, "recent", start, minDate(addDays(start, ds.maxDays - 1), today));
+      }
+      await saveState(db, ds.id, { syncedThrough: today });
+    }
+    let backfilledFrom = before?.backfilledFrom ?? null;
+    if (ds.id === "daily_summary") backfilledFrom = await backfillDailySummaries(run, ds, backfilledFrom);
+    else if (result.historyStart) backfilledFrom = await backfill(run, ds, backfilledFrom, result.historyStart, wanted);
+    return { backfilledFrom, syncedThrough: today };
+  });
+}
+
+/** The list of activities, then the FIT file of each one not stored yet. */
+async function syncActivities(run: Run) {
+  const { db, client, today, result, progress } = run;
+  await tracked(run, "activities", async (before) => {
+    result.requests += await syncActivityList(db, client, () =>
+      progress({ dataset: "activities", label: "Activities", phase: "recent", start: today, end: today }),
+    );
+    const todo = await activitiesToFetch(db);
+    const phase = before?.backfilledFrom ? "recent" : "history";
+    for (const a of todo) {
+      run.checkAbort();
+      progress({ dataset: "activities", label: "Activities", phase, start: a.date, end: a.date });
+      await fetchActivityFile(db, client, a.id);
+      result.requests++;
+      result.rows.activities++;
+    }
+    const oldest = todo.at(-1)?.date ?? today;
+    return { backfilledFrom: before?.backfilledFrom ? minDate(before.backfilledFrom, oldest) : oldest, syncedThrough: today };
+  });
+}
+
 export async function runSync(opts: SyncOptions): Promise<SyncResult> {
   const { db, client } = opts;
-  const today = opts.today ?? localToday();
   const result: SyncResult = {
     requests: 0,
     rows: { daily_summary: 0, sleep: 0, hrv: 0, body_battery: 0, vo2max: 0, heart_rate: 0, activities: 0 },
     historyStart: await getSetting(db, "historyStart"),
   };
-  const progress = (p: Omit<SyncProgress, "requests">) => opts.onProgress?.({ ...p, requests: result.requests });
-  const checkAbort = () => {
-    if (opts.signal?.aborted) throw new Error("Sync cancelled.");
+  const run: Run = {
+    db,
+    client,
+    today: opts.today ?? localToday(),
+    result,
+    progress: (p) => opts.onProgress?.({ ...p, requests: result.requests }),
+    checkAbort: () => {
+      if (opts.signal?.aborted) throw new Error("Sync cancelled.");
+    },
   };
+  const finish = (ok: boolean, message: string) =>
+    setSetting(db, "lastSync", { at: new Date().toISOString(), ok, message, requests: result.requests });
 
-  let current: DatasetId | "activities" | null = null;
   try {
-    // Heart rate profile: once a week.
-    const profile = await getSetting(db, "heartRateProfile");
-    if (!profile || Date.now() - Date.parse(profile.fetchedAt) > HR_ZONES_MAX_AGE_MS) {
-      progress({ dataset: "heart_rate_zones", label: "Heart rate zones", phase: "recent", start: today, end: today });
-      result.requests++;
-      const zones = parseHeartRateZones((await client.get(HR_ZONES_PATH)).data, new Date().toISOString());
-      if (zones) await setSetting(db, "heartRateProfile", zones);
-    }
-
-    for (const ds of DATASETS) {
-      current = ds.id;
-      const state = (await db.select().from(syncState).where(eq(syncState.dataset, ds.id)))[0];
-      await saveState(db, ds.id, { status: "running", error: null });
-
-      const fetchChunk = async (phase: SyncProgress["phase"], start: string, end: string) => {
-        checkAbort();
-        progress({ dataset: ds.id, label: ds.label, phase, start, end });
-        result.requests++;
-        const items = await ds.fetch(client, start, end);
-        result.rows[ds.id] += await store(db, ds, start, end, items);
-        return items.length;
-      };
-
-      const wanted = ds.dayByDay ? await ds.dayByDay.wanted(db) : null;
-
-      // 1. Recent days.
-      let syncedThrough = state?.syncedThrough ?? null;
-      if (syncedThrough) {
-        for (let start = addDays(syncedThrough, -(RECENT_DAYS - 1)); start <= today; start = addDays(start, ds.maxDays)) {
-          if (wanted && !wanted.has(start)) continue;
-          const end = addDays(start, ds.maxDays - 1);
-          await fetchChunk("recent", start, end < today ? end : today);
-        }
-        syncedThrough = today;
-        await saveState(db, ds.id, { syncedThrough });
-      }
-
-      // 2. History, backwards.
-      const isDaily = ds.id === "daily_summary";
-      const floor = isDaily ? null : result.historyStart;
-      let backfilledFrom = state?.backfilledFrom ?? null;
-      const historyDone = () =>
-        backfilledFrom !== null && result.historyStart !== null && backfilledFrom <= result.historyStart;
-      if (isDaily || floor) {
-        let emptyInARow = 0;
-        let requests = 0;
-        while (!historyDone()) {
-          const end = backfilledFrom ? addDays(backfilledFrom, -1) : today;
-          if (floor && end < floor) break;
-          const start = floor ? maxDate(addDays(end, -(ds.maxDays - 1)), floor) : addDays(end, -(ds.maxDays - 1));
-          if (!syncedThrough) syncedThrough = today; // the first chunk ends today
-          if (wanted && !wanted.has(start)) {
-            backfilledFrom = start; // nothing to fetch that day: saved with the next request or at the end
-            continue;
-          }
-          if (ds.dayByDay && requests++ >= ds.dayByDay.historyPerSync) break;
-          const count = await fetchChunk("history", start, end);
-          backfilledFrom = start;
-          await saveState(db, ds.id, { backfilledFrom, syncedThrough });
-          if (ds.dayByDay) {
-            emptyInARow = count ? 0 : emptyInARow + 1;
-            if (emptyInARow >= ds.dayByDay.stopAfterEmpty && floor) backfilledFrom = floor; // Garmin has no older data
-            continue;
-          }
-          if (isDaily) {
-            emptyInARow = count ? 0 : emptyInARow + 1;
-            if (emptyInARow >= EMPTY_CHUNKS_TO_STOP) {
-              const first = (await db.select({ d: min((ds.table as any).date) }).from(ds.table))[0]?.d as string | null;
-              // No data at all: history starts today, so the other datasets stop right away.
-              result.historyStart = first ?? today;
-              await setSetting(db, "historyStart", result.historyStart);
-            }
-          }
-        }
-      }
-      await saveState(db, ds.id, { status: "idle", backfilledFrom, syncedThrough, lastRunAt: new Date().toISOString() });
-    }
-
-    // Activities: list, then the FIT file of each one not stored yet.
-    current = "activities";
-    const actState = (await db.select().from(syncState).where(eq(syncState.dataset, "activities")))[0];
-    await saveState(db, "activities", { status: "running", error: null });
-    result.requests += await syncActivityList(db, client, () =>
-      progress({ dataset: "activities", label: "Activities", phase: "recent", start: today, end: today }),
-    );
-    const todo = await activitiesToFetch(db);
-    const firstImport = !actState?.backfilledFrom;
-    for (const a of todo) {
-      checkAbort();
-      progress({ dataset: "activities", label: "Activities", phase: firstImport ? "history" : "recent", start: a.date, end: a.date });
-      await fetchActivityFile(db, client, a.id);
-      result.requests++;
-      result.rows.activities++;
-    }
-    const oldest = todo.at(-1)?.date ?? actState?.backfilledFrom ?? today;
-    await saveState(db, "activities", {
-      status: "idle",
-      syncedThrough: today,
-      backfilledFrom: actState?.backfilledFrom && actState.backfilledFrom < oldest ? actState.backfilledFrom : oldest,
-      lastRunAt: new Date().toISOString(),
-    });
-    current = null;
+    await syncHeartRateProfile(run);
+    for (const ds of DATASETS) await syncDataset(run, ds);
+    await syncActivities(run);
 
     // Local work, no request: tracks stored before packing existed, then the metrics missing or outdated.
     await packTracks(db);
@@ -223,17 +256,10 @@ export async function runSync(opts: SyncOptions): Promise<SyncResult> {
 
     // Recent days are fetched again every time, so rows written say little: new activities do.
     const fresh = result.rows.activities;
-    await setSetting(db, "lastSync", {
-      at: new Date().toISOString(),
-      ok: true,
-      message: fresh ? `${fresh} new ${fresh === 1 ? "activity" : "activities"}.` : "Up to date.",
-      requests: result.requests,
-    });
+    await finish(true, fresh ? `${fresh} new ${fresh === 1 ? "activity" : "activities"}.` : "Up to date.");
     return result;
   } catch (e) {
-    const message = describeGarminError(e);
-    if (current) await saveState(db, current, { status: "error", error: message, lastRunAt: new Date().toISOString() });
-    await setSetting(db, "lastSync", { at: new Date().toISOString(), ok: false, message, requests: result.requests });
+    await finish(false, describeGarminError(e));
     throw e;
   }
 }

@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { COLORS } from "./palette";
+  import { niceStep, ticksBetween } from "./scale";
 
   type Props = {
     /** Position of each point (ascending), in `xUnit`. */
@@ -81,15 +82,7 @@
     return `M${sx(pts[0]!.x)},${base}` + pts.map((p) => `L${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join("") + `L${sx(pts.at(-1)!.x)},${base}Z`;
   });
 
-  function niceTicks(lo: number, hi: number, target: number) {
-    const raw = (hi - lo) / target;
-    const pow = 10 ** Math.floor(Math.log10(raw || 1));
-    const f = raw / pow;
-    const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * pow;
-    const out: number[] = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) out.push(Number(v.toFixed(6)));
-    return out;
-  }
+  const niceTicks = (lo: number, hi: number, target: number) => ticksBetween(lo, hi, niceStep(hi - lo, target));
   const yTicks = $derived(fixedTicks ?? niceTicks(domain[0], domain[1], 3));
   const xTicks = $derived(niceTicks(0, xMax, Math.max(2, Math.floor(plotW / 90))));
 

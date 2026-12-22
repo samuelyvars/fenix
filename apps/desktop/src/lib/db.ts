@@ -8,9 +8,9 @@ import Database from "@tauri-apps/plugin-sql";
 import { createDb, migrate, pendingMigrations, type Db, type SqlDriver } from "@fenix/core";
 import { backUp } from "./backup.svelte";
 
-export const DB_FILE = "fenix.db";
+const DB_FILE = "fenix.db";
 
-export type AppDb = { driver: SqlDriver; db: Db; path: string };
+type AppDb = { driver: SqlDriver; db: Db; path: string };
 
 let ready: Promise<AppDb> | null = null;
 

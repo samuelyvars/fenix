@@ -170,7 +170,7 @@ export function resultView(r: SessionResult, readiness?: Readiness | null) {
 }
 
 /** Estimated finish at today's form, and what it starts from. */
-export function estimateView(e: RaceEstimate | undefined) {
+function estimateView(e: RaceEstimate | undefined) {
   if (!e) return undefined;
   const from = `${BEST_EFFORT_LABELS[e.from.distanceM] ?? `${e.from.distanceM / 1000} km`} in ${hms(e.from.timeS)} on ${e.from.date} (best road effort of the last 6 months), carried to the race's effort-km (km + climbing / 100) with Riegel's formula`;
   const vo2 = e.vo2max && e.vo2max.then !== e.vo2max.now ? `; VO2 max ${e.vo2max.then} → ${e.vo2max.now} since` : "";

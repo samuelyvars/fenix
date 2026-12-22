@@ -93,7 +93,7 @@ export function createGarminClient(opts: GarminClientOptions) {
 
   /**
    * Request with retries on transient errors: 429 (too many requests),
-   * 502 / 503 / 504 (Garmin server unavailable, seen on 2026-12-11) and network errors.
+   * 502 / 503 / 504 (Garmin server unavailable) and network errors.
    * 3 retries, waiting 2 s, 4 s, 8 s (or Retry-After).
    */
   async function fetchWithRetry(url: string, init: { method?: string; headers?: Record<string, string> }) {
@@ -179,7 +179,7 @@ export type GarminProfileSettings = {
 /**
  * Checks the connection: reads the profile with the cached token (or a new one if needed).
  * We do not force a new token: Garmin's token service is sometimes unavailable
- * (504s seen on 2026-12-11) while the data API responds.
+ * (504) while the data API responds.
  */
 export async function checkConnection(client: GarminClient) {
   const token = await client.getToken();

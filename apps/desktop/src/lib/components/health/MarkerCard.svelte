@@ -1,5 +1,6 @@
 <!-- One health marker: the last 7 days against the runner's normal range, and its course over the period. -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { MARKERS, type HealthMarker } from "@fenix/core";
   import TimeChart from "$lib/charts/TimeChart.svelte";
   import { COLORS } from "$lib/charts/palette";
@@ -7,7 +8,6 @@
   import RangeBar from "../RangeBar.svelte";
   import { MARKER_FORMAT, STATUS_WORD, toneClass } from "./markers";
 
-  import type { Snippet } from "svelte";
   /** `children`: more about the marker, under its chart (the stress levels), so the charts of a row line up. */
   let { marker: m, dates, children }: { marker: HealthMarker; dates: string[]; children?: Snippet } = $props();
   const info = $derived(MARKERS[m.id]);

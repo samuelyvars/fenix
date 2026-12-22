@@ -1,4 +1,4 @@
-export type Values = (number | null)[];
+type Values = (number | null)[];
 
 export type ChartLayer =
   /** Columns from the baseline; several series stack in order. */

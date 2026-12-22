@@ -5,7 +5,7 @@
 // - Stress and Body Battery describe the day only if the watch was worn most of it:
 //   kept from FULL_DAY_WEAR_MIN minutes of wear.
 
-import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { bodyBattery, dailySummary, heartRateDay, hrv, sleep } from "../db/schema.ts";
 import { addDays } from "../sync/dates.ts";
@@ -71,12 +71,6 @@ export async function lastNight(db: Db, date: string): Promise<Sleep | null> {
   return (await db.select().from(sleep).where(lte(sleep.date, date)).orderBy(desc(sleep.date)).limit(1))[0] ?? null;
 }
 
-/** Most recent night with an HRV reading on or before `date`. */
-export async function lastHrvReading(db: Db, date: string): Promise<Hrv | null> {
-  const rows = await db.select().from(hrv).where(lte(hrv.date, date)).orderBy(desc(hrv.date)).limit(30);
-  return rows.find((r) => r.lastNightAvg !== null) ?? null;
-}
-
 export type BodyBatteryDay = { date: string; /** [epoch ms, level 0-100], oldest first. */ samples: [number, number][] };
 
 /** Body Battery through each day from start to end (inclusive); days without a level are left out. */
@@ -114,16 +108,4 @@ export async function heartRateOn(db: Db, date: string): Promise<HeartRateDay | 
 /** First day with data (history start), or null if the database is empty. */
 export async function firstDataDay(db: Db): Promise<string | null> {
   return (await db.select({ d: dailySummary.date }).from(dailySummary).orderBy(asc(dailySummary.date)).limit(1))[0]?.d ?? null;
-}
-
-/** Reliable resting HR readings (days with a recorded night) on or before `until`, most recent first. */
-export async function restingHrReadings(db: Db, until: string, limit: number): Promise<{ date: string; value: number }[]> {
-  const rows = await db
-    .select({ date: dailySummary.date, value: dailySummary.hrResting })
-    .from(dailySummary)
-    .innerJoin(sleep, eq(sleep.date, dailySummary.date))
-    .where(and(lte(dailySummary.date, until), isNotNull(dailySummary.hrResting)))
-    .orderBy(desc(dailySummary.date))
-    .limit(limit);
-  return rows as { date: string; value: number }[];
 }

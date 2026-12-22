@@ -8,6 +8,7 @@ import {
   SESSION_KINDS,
   addDays,
   createSessions,
+  daysBetween,
   deleteGoalRace,
   deleteSessions,
   getActivity,
@@ -40,7 +41,7 @@ import {
 import { compact, hms, km, pace, parseHms, round } from "./format.ts";
 import { KINDS_HELP, activitySummary, detailsView, lapView, loadView, metricsView, raceView, readinessView, resultView, sessionView, sportView } from "./views.ts";
 
-export type ToolOptions = {
+type ToolOptions = {
   today: () => string;
   /** Throws when the database no longer matches this server's code (the app was updated meanwhile). */
   check?: () => Promise<void>;
@@ -168,7 +169,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       const latestVo2 = vo2.at(-1);
       const vo2Before = [...vo2].reverse().find((v) => v.date <= addDays(today, -84));
       const floors = profile?.zoneFloors ?? [];
-      const rec_ = (r: (typeof rec)["longest"], value: unknown) => (r ? { value, date: r.activity.date, activityId: r.activity.id, name: r.activity.name } : null);
+      const recordView = (r: (typeof rec)["longest"], value: unknown) => (r ? { value, date: r.activity.date, activityId: r.activity.id, name: r.activity.name } : null);
       return compact({
         date: today,
         heartRate: profile
@@ -188,10 +189,10 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
           [...rec.efforts].map(([d, r]) => [BEST_EFFORT_LABELS[d as keyof typeof BEST_EFFORT_LABELS] ?? `${d} m`, { time: hms(r.value), pace: pace(d / r.value), date: r.activity.date, activityId: r.activity.id }]),
         ),
         trailRecords: compact({
-          longest: rec_(rec.longest, `${km(rec.longest?.value)} km`),
-          mostAscent: rec_(rec.mostAscent, `${round(rec.mostAscent?.value)} m`),
-          fastestClimbing: rec_(rec.bestClimb, `${round(rec.bestClimb?.value)} m/h`),
-          fastestDescent: rec_(rec.bestDescent, pace(rec.bestDescent?.value)),
+          longest: recordView(rec.longest, `${km(rec.longest?.value)} km`),
+          mostAscent: recordView(rec.mostAscent, `${round(rec.mostAscent?.value)} m`),
+          fastestClimbing: recordView(rec.bestClimb, `${round(rec.bestClimb?.value)} m/h`),
+          fastestDescent: recordView(rec.bestDescent, pace(rec.bestDescent?.value)),
         }),
         history: { activities: acts.length, firstActivity: acts[0]?.date ?? null },
       });
@@ -233,7 +234,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       description:
         "Day by day: readiness score, sleep (duration, Garmin score and need, bedtime, wake-up), HRV, resting HR, " +
         "stress and Body Battery. Resting HR only counts with a recorded night; stress and Body Battery only when the watch was worn 12 h or more. " +
-        "The runner often does not wear the watch at night: missing nights are normal.",
+        "Nights are missing when the watch was not worn: that is normal.",
       inputSchema: { days: z.number().int().min(1).max(90).default(14).describe("Days back from today") },
       annotations: READ,
     },
@@ -338,14 +339,14 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       const end = addDays(start, 6);
       const [planned, acts, { readiness }] = await Promise.all([listPlanned(db, start, end), listActivities(db, start, end), loadTodayReadiness(db, today)]);
       const { results, unplanned } = matchPlan(planned, [...acts].reverse(), today);
-      const runs = planned.filter((s) => s.kind !== "rest");
+      const toDo = planned.filter((s) => s.kind !== "rest");
       const done = results.filter((r) => r.status === "done" || r.status === "partial");
       return {
         week: { start, end },
         sessions: results.map((r) => resultView(r, r.session.date === today ? readiness : null)),
         unplannedActivities: unplanned.map(activitySummary),
         totals: {
-          planned: { sessions: runs.length, distanceKm: round(runs.reduce((a, s) => a + (s.distanceM ?? 0), 0) / 1000, 1), ascentM: round(runs.reduce((a, s) => a + (s.elevationGainM ?? 0), 0)) },
+          planned: { sessions: toDo.length, distanceKm: round(toDo.reduce((a, s) => a + (s.distanceM ?? 0), 0) / 1000, 1), ascentM: round(toDo.reduce((a, s) => a + (s.elevationGainM ?? 0), 0)) },
           done: { sessions: done.length, activities: acts.length, distanceKm: round(acts.reduce((a, x) => a + (x.distanceM ?? 0), 0) / 1000, 1), ascentM: round(acts.reduce((a, x) => a + (x.elevationGainM ?? 0), 0)) },
         },
       };
@@ -366,8 +367,7 @@ export function registerTools(server: McpServer, db: Db, opts: ToolOptions) {
       const today = opts.today();
       const races = await listGoalRaces(db, include_past ? undefined : today);
       const estimates = await raceEstimates(db, races.filter((r) => r.date >= today), today);
-      const days = (d: string) => Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-      return races.map((r) => raceView(r, days(r.date), estimates.get(r.id)));
+      return races.map((r) => raceView(r, daysBetween(today, r.date), estimates.get(r.id)));
     }),
   );
 

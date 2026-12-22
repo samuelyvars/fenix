@@ -1,6 +1,7 @@
 // The facts Claude reads to write the day's messages: one compact object, the runner's own usual values
 // next to today's, and what changed since the last messages (the basis).
 
+import { and, asc, desc, gte, lt, lte, notLike } from "drizzle-orm";
 import type { Db } from "../db/driver.ts";
 import { insight, sleep } from "../db/schema.ts";
 import type { Sleep } from "../health/days.ts";
@@ -13,16 +14,19 @@ import { KIND_INFO } from "../plan/kinds.ts";
 import { listPlanned, nextGoalRace } from "../plan/queries.ts";
 import type { Advice } from "../readiness/advice.ts";
 import { adviceOf } from "../readiness/queries.ts";
+import { DEFAULT_NEED_MIN } from "../readiness/score.ts";
 import { addDays } from "../sync/dates.ts";
 import { loadDay, type DayView, type Trend } from "../day/view.ts";
-import { and, asc, desc, gte, lt, lte, notLike } from "drizzle-orm";
 import { byClaude } from "./claude.ts";
 import { debriefFacts, weekFacts, type DebriefFacts, type WeekFacts } from "./training.ts";
+import { hoursMinutes, km, minutes, round, zonesMin } from "./units.ts";
 
 /** Days of activities and nights, of earlier messages and of the plan ahead Claude sees. */
 const ACTIVITY_DAYS = 7;
 const PREVIOUS_DAYS = 3;
 const AHEAD_DAYS = 3;
+/** Period the health facts count nights over. */
+const HEALTH_DAYS = 90;
 
 /** A measure against the runner's usual value and range (8 readings out of 10 fall in it). */
 type Measure = { value: number; usual: number | null; usualRange: [number, number] | null; vs: "above usual range" | "below usual range" | "in usual range" | null };
@@ -85,10 +89,7 @@ export type DayFacts = {
   previousMessages: { date: string; place: string; title: string; text: string }[];
 };
 
-const round = (v: number | null | undefined, digits = 0) => (v == null ? null : Number(v.toFixed(digits)));
 const clock = (local: string | null) => local?.slice(11, 16) ?? null;
-const minutes = (s: number | null | undefined) => (s == null ? null : Math.round(s / 60));
-const hm = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`;
 
 function measure(value: number | null | undefined, t: Trend | null, digits = 0): Measure | null {
   if (value == null) return null;
@@ -118,24 +119,15 @@ const activityFacts = (a: Activity) => ({
   date: a.date,
   name: a.name,
   sport: a.typeKey,
-  km: round(a.distanceM && a.distanceM / 1000, 1),
+  km: km(a.distanceM),
   minutes: minutes(a.movingS ?? a.durationS) ?? 0,
   ascentM: round(a.elevationGainM),
   avgHr: a.avgHr,
   load: round(a.trainingLoad),
   strain: a.trainingLoad == null ? null : round(strain(a.trainingLoad), 1),
   /** Minutes in heart rate zones 1 to 5. */
-  zonesMin: zones(a.hrZonesS),
+  zonesMin: zonesMin(a.hrZonesS),
 });
-
-function zones(json: string | null): number[] | null {
-  try {
-    const z = json ? (JSON.parse(json) as number[]) : null;
-    return Array.isArray(z) ? z.map((s) => Math.round(s / 60)) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Everything about `date` (today) Claude needs, from the database. */
 export async function dayFacts(db: Db, date: string, aboutRunner: string): Promise<DayFacts> {
@@ -160,7 +152,7 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
     recent,
     nights,
     ahead: ahead.filter((p) => KIND_INFO[p.kind].demand !== "rest"),
-    race: race && { ...race, estimatedFinish: estimate ? hm(estimate.timeS) : null },
+    race: race && { ...race, estimatedFinish: estimate ? hoursMinutes(estimate.timeS) : null },
     previous: previous.filter(byClaude),
     week,
     toDebrief,
@@ -168,9 +160,6 @@ export async function dayFacts(db: Db, date: string, aboutRunner: string): Promi
     health,
   });
 }
-
-/** Period the health facts count nights over. */
-const HEALTH_DAYS = 90;
 
 type HealthFacts = ReturnType<typeof healthFacts>;
 function healthFacts(o: HealthOverview) {
@@ -248,8 +237,8 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
     lastNight: last && {
       date: last.date,
       asleepMin: minutes(last.sleepS)!,
-      needMin: last.needMin ?? v.sleep?.needMin ?? 480,
-      shareOfNeed: v.sleep?.performance ?? Math.round((last.sleepS / 60 / (last.needMin ?? 480)) * 100),
+      needMin: last.needMin ?? v.sleep?.needMin ?? DEFAULT_NEED_MIN,
+      shareOfNeed: v.sleep?.performance ?? Math.round((last.sleepS / 60 / (last.needMin ?? DEFAULT_NEED_MIN)) * 100),
       bed: clock(last.startLocal),
       wake: clock(last.endLocal),
       deepMin: minutes(last.deepS),
@@ -283,7 +272,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
         id: r.session.id,
         title: r.session.title,
         kind: KIND_INFO[r.session.kind].label,
-        km: round(r.session.distanceM && r.session.distanceM / 1000, 1),
+        km: km(r.session.distanceM),
         minutes: minutes(r.session.durationS),
         target: r.session.target,
         status: r.status,
@@ -293,7 +282,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
         date: p.date,
         title: p.title,
         kind: KIND_INFO[p.kind].label,
-        km: round(p.distanceM && p.distanceM / 1000, 1),
+        km: km(p.distanceM),
         minutes: minutes(p.durationS),
         target: p.target,
       })),
@@ -302,7 +291,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
       name: x.race.name,
       date: x.race.date,
       daysLeft: x.race.daysLeft,
-      km: round(x.race.distanceM && x.race.distanceM / 1000, 1),
+      km: km(x.race.distanceM),
       ascentM: x.race.elevationGainM,
       estimatedFinish: x.race.estimatedFinish,
     },

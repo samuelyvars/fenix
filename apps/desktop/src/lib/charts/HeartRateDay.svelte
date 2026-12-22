@@ -1,6 +1,7 @@
 <!-- Heart rate through one day, every 2 minutes while the watch was worn; activities shaded behind. -->
 <script lang="ts">
   import { HR_GAP_MS, type Activity, type HeartRateDay } from "@fenix/core";
+  import { formatTime } from "$lib/format";
   import { COLORS } from "./palette";
 
   let { day, activities = [], restingHr = null, height = 200 }: { day: HeartRateDay; activities?: Activity[]; restingHr?: number | null; height?: number } = $props();
@@ -38,7 +39,6 @@
     }),
   );
 
-  const clock = (at: number) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   const shown = $derived(hover === null ? undefined : day.samples[hover]);
 
   function onMove(e: PointerEvent) {
@@ -50,7 +50,7 @@
 </script>
 
 <!-- The reading under the pointer; the line keeps its height so the chart does not move. -->
-<p class="mb-1 h-4 text-right text-xs text-muted tabular-nums">{shown ? `${shown[1]} bpm at ${clock(shown[0])}` : ""}</p>
+<p class="mb-1 h-4 text-right text-xs text-muted tabular-nums">{shown ? `${shown[1]} bpm at ${formatTime(shown[0])}` : ""}</p>
 <div class="w-full" bind:clientWidth={width}>
   {#if width > 0}
     <svg {width} {height} role="img" aria-label="Heart rate on {day.date}, from {day.minHr ?? lo} to {day.maxHr ?? hi} bpm" class="block" onpointermove={onMove} onpointerleave={() => (hover = null)}>

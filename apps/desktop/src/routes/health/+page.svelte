@@ -12,7 +12,7 @@
   import MarkerCard from "$lib/components/health/MarkerCard.svelte";
   import { count } from "$lib/aggregate";
   import { getDb } from "$lib/db";
-  import { errorMessage, formatDuration } from "$lib/format";
+  import { errorMessage, formatDuration, formatSigned } from "$lib/format";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
 
@@ -49,7 +49,6 @@
   ] as const;
   const stressTotal = $derived(o?.stress ? STRESS.reduce((a, s) => a + o!.stress![s.key], 0) : 0);
   const leverMax = $derived(Math.max(10, ...(o?.levers ?? []).map((l) => Math.abs(l.effectPct))));
-  const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
 </script>
 
 <PageHeader title="Health" subtitle="The last 7 days against your usual">
@@ -117,7 +116,7 @@
           <p class="figures text-[34px] leading-none">{o.vo2max.value.toFixed(1)}</p>
           {#if o.vo2max.change12w != null}
             <p class="mt-2 text-sm {o.vo2max.change12w > 0 ? 'text-good' : o.vo2max.change12w < 0 ? 'text-warn' : 'text-muted'}">
-              {signed(Number(o.vo2max.change12w.toFixed(1)))} in 12 weeks
+              {formatSigned(o.vo2max.change12w, 1)} in 12 weeks
             </p>
           {/if}
           <p class="mt-4 text-xs text-faint">Garmin's estimate from your runs with heart rate. It moves slowly: a change of 1 is real progress.</p>
@@ -139,7 +138,7 @@
                 style:width="{(Math.abs(l.effectPct) / leverMax) * 50}%"
               ></div>
             </div>
-            <span class="text-right tabular-nums {l.effectPct > 0 ? 'text-good' : l.effectPct < 0 ? 'text-warn' : 'text-muted'}">{signed(l.effectPct)} %</span>
+            <span class="text-right tabular-nums {l.effectPct > 0 ? 'text-good' : l.effectPct < 0 ? 'text-warn' : 'text-muted'}">{formatSigned(l.effectPct)} %</span>
           {/each}
         </div>
         <p class="mt-4 text-xs text-faint">

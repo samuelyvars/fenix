@@ -9,23 +9,15 @@ const TIMEOUT: Duration = Duration::from_secs(300);
 
 pub(crate) fn find(home: &Path) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    [
-        ".local/bin/claude",
-        ".claude/local/claude",
-        "/opt/homebrew/bin/claude",
-        "/usr/local/bin/claude",
-    ]
-    .iter()
-    .map(|p| home.join(p))
-    .chain(std::env::split_paths(&path).map(|p| p.join("claude")))
-    .find(|p| p.is_file())
+    [".local/bin/claude", ".claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+        .iter()
+        .map(|p| home.join(p))
+        .chain(std::env::split_paths(&path).map(|p| p.join("claude")))
+        .find(|p| p.is_file())
 }
 
 pub(crate) fn signed_in(bin: &Path) -> bool {
-    Command::new(bin)
-        .args(["auth", "status"])
-        .output()
-        .is_ok_and(|r| r.status.success())
+    Command::new(bin).args(["auth", "status"]).output().is_ok_and(|r| r.status.success())
 }
 
 #[tauri::command]
@@ -63,15 +55,17 @@ pub async fn run_claude(
             }
             return Err("Claude Code could not write messages. Check your connection, account and CLI version, then try again.".into());
         }
-        value.get("structured_output").filter(|v| v.is_object()).map(|v| v.to_string())
+        value
+            .get("structured_output")
+            .filter(|v| v.is_object())
+            .map(|v| v.to_string())
             .ok_or("Claude Code did not return a structured answer. Update Claude Code and try again.".into())
-    }).await.map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
-fn run_process(
-    mut child: std::process::Child,
-    request: String,
-) -> Result<(std::process::ExitStatus, String, String), String> {
+fn run_process(mut child: std::process::Child, request: String) -> Result<(std::process::ExitStatus, String, String), String> {
     // Drain both streams while Claude Code runs. They may contain personal data, so never log them.
     let reader = |mut r: Box<dyn Read + Send>| {
         std::thread::spawn(move || {
@@ -80,18 +74,8 @@ fn run_process(
             s
         })
     };
-    let out = reader(Box::new(
-        child
-            .stdout
-            .take()
-            .ok_or("No output from Claude Code")?,
-    ));
-    let err = reader(Box::new(
-        child
-            .stderr
-            .take()
-            .ok_or("No error stream from Claude Code")?,
-    ));
+    let out = reader(Box::new(child.stdout.take().ok_or("No output from Claude Code")?));
+    let err = reader(Box::new(child.stderr.take().ok_or("No error stream from Claude Code")?));
     let mut input = child.stdin.take().ok_or("No input to Claude Code")?;
     let writer = std::thread::spawn(move || input.write_all(request.as_bytes()));
 
@@ -107,13 +91,8 @@ fn run_process(
         }
         std::thread::sleep(Duration::from_millis(200));
     };
-    let input_result = writer
-        .join()
-        .map_err(|_| "Could not write the request to Claude Code")?;
-    let (out, err) = (
-        out.join().unwrap_or_default(),
-        err.join().unwrap_or_default(),
-    );
+    let input_result = writer.join().map_err(|_| "Could not write the request to Claude Code")?;
+    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
     // The CLI can exit before consuming stdin (for example if its login expired).
     if status.success() {
         input_result.map_err(|e| format!("Could not send the request to Claude Code: {e}"))?;

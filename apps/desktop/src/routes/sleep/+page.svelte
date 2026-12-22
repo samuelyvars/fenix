@@ -1,12 +1,11 @@
 <script lang="ts">
-  import MoreRows from "$lib/components/MoreRows.svelte";
-  import { Rows } from "$lib/rows.svelte";
   import { isTauri } from "@tauri-apps/api/core";
   import { addDays, clockLabel, clockMinutes, loadHealthDays, mean, rollingMean, sleepHabits, type HealthDay, type SleepHabits } from "@fenix/core";
   import { AlarmClock, Clock, Hourglass, Moon, Percent, Star, Wind } from "@lucide/svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import Card from "$lib/components/Card.svelte";
   import Glow from "$lib/components/Glow.svelte";
+  import MoreRows from "$lib/components/MoreRows.svelte";
   import MetricRow from "$lib/components/MetricRow.svelte";
   import Ring from "$lib/components/Ring.svelte";
   import Tip from "$lib/components/Tip.svelte";
@@ -17,10 +16,11 @@
   import { showDay, viewedDate, watchDay } from "$lib/day.svelte";
   import { getDb } from "$lib/db";
   import { loadRange, period } from "$lib/health.svelte";
+  import { Rows } from "$lib/rows.svelte";
   import { appState } from "$lib/state.svelte";
   import { syncStatus } from "$lib/sync.svelte";
   import { count, per, slots } from "$lib/aggregate";
-  import { errorMessage, formatClock, formatDuration, formatShortDay } from "$lib/format";
+  import { errorMessage, formatClock, formatDuration, formatHoursMinutes, formatShortDay } from "$lib/format";
 
   const native = isTauri();
   // Bedtimes and wake-ups are measured from 18:00 so that times around midnight stay in order.
@@ -91,7 +91,6 @@
   const day = watchDay();
   const v = $derived(day.view);
   const night = $derived(v?.health.sleep ?? null);
-  const hm = (seconds: number) => `${Math.floor(seconds / 3600)}:${String(Math.floor((seconds % 3600) / 60)).padStart(2, "0")}`;
   const stages = $derived(
     night
       ? [
@@ -123,14 +122,14 @@
     {#if night && v.sleep}
       <Card>
         <div class="-mt-3">
-          <MetricRow icon={Moon} label="Asleep" value={hm(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} format={hm} />
-          <MetricRow icon={AlarmClock} label="Needed" value={hm(v.sleep.needMin * 60)} detail={night.needMin ? "Garmin's estimate for that night" : "8 h by default"} />
+          <MetricRow icon={Moon} label="Asleep" value={formatHoursMinutes(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} format={formatHoursMinutes} />
+          <MetricRow icon={AlarmClock} label="Needed" value={formatHoursMinutes(v.sleep.needMin * 60)} detail={night.needMin ? "Garmin's estimate for that night" : "8 h by default"} />
           <MetricRow icon={Star} label="Garmin score" value={night.score == null ? "N/A" : String(night.score)} trend={v.trends.sleepScore} />
           <MetricRow icon={Percent} label="Efficiency" value={v.sleep.efficiency == null ? "N/A" : String(v.sleep.efficiency)} unit="%" detail="Time asleep out of time in bed" trend={v.trends.efficiency} />
           <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "N/A"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
           {#if habits}
             <MetricRow icon={Hourglass} label="Sleep debt" detail="Your need minus your sleep, {habits.nights === 7 ? 'over the last 7 nights' : `${count(habits.nights, 'night')} recorded in the last 7`}"
-              value={habits.debtMin == null ? "N/A" : habits.debtMin <= 0 ? "none" : hm(habits.debtMin * 60)} />
+              value={habits.debtMin == null ? "N/A" : habits.debtMin <= 0 ? "none" : formatHoursMinutes(habits.debtMin * 60)} />
             <MetricRow icon={Clock} label="Bedtime" value={habits.bed?.usual ?? "N/A"}
               detail={habits.bed ? `± ${habits.bed.spreadMin} min over your last nights${habits.wake ? `, up at ${habits.wake.usual} ± ${habits.wake.spreadMin}` : ""}` : "Needs 4 nights in the last 60 days"} />
           {/if}
@@ -161,7 +160,7 @@
             <span class="h-2 overflow-hidden rounded-full bg-white/10">
               <span class="block h-full animate-grow-x rounded-full transition-[width] duration-500 ease-soft" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
             </span>
-            <span class="figures text-right text-[17px]">{x.s == null ? "N/A" : hm(x.s)}</span>
+            <span class="figures text-right text-[17px]">{x.s == null ? "N/A" : formatHoursMinutes(x.s)}</span>
             <span class="text-right text-xs text-faint">{x.awake || x.s == null ? "" : `${Math.round((x.s / night.sleepS) * 100)} %`}</span>
           </div>
         {/each}
@@ -254,42 +253,40 @@
 
     <Card title="Nights">
       {#if nights.length}
-        <div>
-          <table class="data-table w-full text-sm">
-            <thead class="text-left text-[11px] text-muted">
-              <tr>
-                <th class="py-2 font-medium">Night ending</th>
-                <th class="py-2 font-medium">Bedtime</th>
-                <th class="py-2 font-medium">Wake-up</th>
-                <th class="py-2 text-right font-medium">Asleep</th>
-                {#each STAGES as st (st.key)}
-                  <th class="py-2 text-right font-medium">
-                    <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px]" style="background: {st.color}"></span>{st.label}</span>
-                  </th>
-                {/each}
-                <th class="py-2 text-right font-medium">Score</th>
-                <th class="py-2 text-right font-medium">Breaths/min</th>
-              </tr>
-            </thead>
-            <tbody class="tabular-nums">
-              {#each nightRows.shown as n (n.date)}
-                <tr>
-                  <td class="py-1.5 text-muted">{formatShortDay(n.date)}</td>
-                  <td class="py-1.5">{formatClock(n.startLocal)}</td>
-                  <td class="py-1.5">{formatClock(n.endLocal)}</td>
-                  <td class="py-1.5 text-right font-medium">{formatDuration(n.sleepS)}</td>
-                  <td class="py-1.5 text-right text-muted">{formatDuration(n.deepS)}</td>
-                  <td class="py-1.5 text-right text-muted">{formatDuration(n.lightS)}</td>
-                  <td class="py-1.5 text-right text-muted">{formatDuration(n.remS)}</td>
-                  <td class="py-1.5 text-right text-muted">{formatDuration(n.awakeS)}</td>
-                  <td class="py-1.5 text-right">{n.score ?? "N/A"}</td>
-                  <td class="py-1.5 text-right text-muted">{n.respirationAvg ?? "N/A"}</td>
-                </tr>
+        <table class="data-table w-full text-sm">
+          <thead class="text-left text-[11px] text-muted">
+            <tr>
+              <th class="py-2 font-medium">Night ending</th>
+              <th class="py-2 font-medium">Bedtime</th>
+              <th class="py-2 font-medium">Wake-up</th>
+              <th class="py-2 text-right font-medium">Asleep</th>
+              {#each STAGES as st (st.key)}
+                <th class="py-2 text-right font-medium">
+                  <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-[2px]" style="background: {st.color}"></span>{st.label}</span>
+                </th>
               {/each}
-            </tbody>
-          </table>
-          <MoreRows rows={nightRows} />
-        </div>
+              <th class="py-2 text-right font-medium">Score</th>
+              <th class="py-2 text-right font-medium">Breaths/min</th>
+            </tr>
+          </thead>
+          <tbody class="tabular-nums">
+            {#each nightRows.shown as n (n.date)}
+              <tr>
+                <td class="py-1.5 text-muted">{formatShortDay(n.date)}</td>
+                <td class="py-1.5">{formatClock(n.startLocal)}</td>
+                <td class="py-1.5">{formatClock(n.endLocal)}</td>
+                <td class="py-1.5 text-right font-medium">{formatDuration(n.sleepS)}</td>
+                <td class="py-1.5 text-right text-muted">{formatDuration(n.deepS)}</td>
+                <td class="py-1.5 text-right text-muted">{formatDuration(n.lightS)}</td>
+                <td class="py-1.5 text-right text-muted">{formatDuration(n.remS)}</td>
+                <td class="py-1.5 text-right text-muted">{formatDuration(n.awakeS)}</td>
+                <td class="py-1.5 text-right">{n.score ?? "N/A"}</td>
+                <td class="py-1.5 text-right text-muted">{n.respirationAvg ?? "N/A"}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <MoreRows rows={nightRows} />
       {:else}
         <p class="text-sm text-muted">No night in this period.</p>
       {/if}

@@ -8,8 +8,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { count } from "drizzle-orm";
-import { createDb, createGarminClient, getSyncStates, migrate, runSync, schema } from "@fenix/core";
+import { createDb, createGarminClient, getSyncStates, migrate, runSync, tableCounts } from "@fenix/core";
 import { nodeSqliteDriver } from "@fenix/core/db/node";
 
 const dbPath = process.argv[2] ?? join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db");
@@ -42,7 +41,6 @@ const result = await runSync({
 });
 console.log(`\nDone in ${Math.round((Date.now() - t0) / 1000)} s, ${result.requests} requests. History starts on ${result.historyStart}.`);
 console.log("Rows written:", result.rows);
-for (const [name, table] of Object.entries({ daily_summary: schema.dailySummary, sleep: schema.sleep, hrv: schema.hrv, body_battery: schema.bodyBattery, vo2max: schema.vo2max }))
-  console.log(`  ${name.padEnd(14)} ${(await db.select({ n: count() }).from(table))[0]!.n} rows`);
+console.table(await tableCounts(driver));
 console.table(await getSyncStates(db));
 driver.close();

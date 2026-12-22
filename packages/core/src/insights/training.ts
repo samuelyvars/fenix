@@ -6,12 +6,14 @@ import type { Db } from "../db/driver.ts";
 import { activityTrack } from "../db/schema.ts";
 import type { Lap } from "../activities/fit.ts";
 import { paceSecPerKm } from "../activities/queries.ts";
+import { mean } from "../health/stats.ts";
 import { strain } from "../metrics/strain.ts";
-import { efficiency, loadActivityStats, totals, weekStart, type ActivityStats, type Totals } from "../metrics/summary.ts";
+import { efficiency, loadActivityStats, totals, type ActivityStats, type Totals } from "../metrics/summary.ts";
 import { KIND_INFO } from "../plan/kinds.ts";
 import { matchPlan } from "../plan/match.ts";
 import { listPlanned } from "../plan/queries.ts";
-import { addDays } from "../sync/dates.ts";
+import { addDays, weekStart } from "../sync/dates.ts";
+import { km, minutes, round, zonesMin } from "./units.ts";
 
 /** Activities of today and yesterday get a debrief (an evening run may sync after midnight). */
 export const DEBRIEF_DAYS = 2;
@@ -20,17 +22,10 @@ const SIMILAR_DAYS = 90;
 const SIMILAR_MAX = 10;
 const LAPS_MAX = 25;
 
-const round = (v: number | null | undefined, digits = 0) => (v == null ? null : Number(v.toFixed(digits)));
-const minutes = (s: number | null | undefined) => (s == null ? null : Math.round(s / 60));
-const km = (m: number | null | undefined) => round(m == null ? null : m / 1000, 1);
-const mean = (v: (number | null)[]) => {
-  const x = v.filter((n): n is number => n != null);
-  return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null;
-};
 /** "5:12" per km. */
 export function paceLabel(speed: number | null | undefined): string | null {
-  const s = paceSecPerKm(speed);
-  return s == null || s > 1200 ? null : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+  const s = Math.round(paceSecPerKm(speed) ?? Infinity);
+  return s > 1200 ? null : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 const sums = (t: Totals, share = 1) => ({
   runs: round(t.runs * share, 1),
@@ -108,7 +103,7 @@ export async function debriefFacts(db: Db, date: string) {
       garminEffect: a.effectLabel,
       aerobicEffect: a.aerobicEffect,
       anaerobicEffect: a.anaerobicEffect,
-      zonesMin: a.hrZonesS ? (JSON.parse(a.hrZonesS) as number[]).map((x) => Math.round(x / 60)) : null,
+      zonesMin: zonesMin(a.hrZonesS),
       metresPerHeartbeat: round(efficiency(a), 2),
       hrDriftPct: round(a.metrics?.decouplingPct, 1),
       climbingMetresPerHour: round(a.metrics?.climbVam),

@@ -11,7 +11,7 @@
   let { href, icon: RowIcon, value, color, title, detail, aside, note = null, action }: Props = $props();
 </script>
 
-<div class="border-t border-line py-3.5 first:border-0">
+<div class="py-3.5">
   <div class="flex items-center gap-4">
     <a {href} class="group flex min-w-0 flex-1 items-center gap-4">
       <span class="grid size-10 shrink-0 place-items-center rounded-full {color ? '' : 'bg-white/[0.06] text-muted'}"

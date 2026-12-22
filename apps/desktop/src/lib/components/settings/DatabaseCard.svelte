@@ -25,20 +25,20 @@
     <div class="flex items-center justify-between gap-4">
       <div>
         <p class="figures text-2xl">{(info.bytes / 1e6).toFixed(1)} <span class="text-sm font-normal text-muted">MB</span></p>
-        <p class="mt-0.5 text-xs text-faint">SQLite · schema {info.version ?? "empty"}</p>
+        <p class="mt-0.5 text-xs text-faint">SQLite schema {info.version ?? "empty"}</p>
       </div>
       <button class="btn" onclick={() => revealItemInDir(info!.path)}>Show file</button>
     </div>
     <p class="mt-3 font-mono text-[11px] break-all text-faint selectable">{info.path}</p>
-    <details class="group mt-4 border-t border-line pt-4">
+    <details class="group mt-5">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
         <span>Database tables</span>
         <ChevronDown size={15} class="shrink-0 transition-transform group-open:rotate-180" />
       </summary>
-      <table class="mt-2 w-full text-sm">
+      <table class="data-table mt-2 w-full text-sm">
         <tbody>
           {#each info.tables as t (t.table)}
-            <tr class="border-t border-line">
+            <tr>
               <td class="py-1.5 font-mono text-[12px] text-muted">{t.table}</td>
               <td class="py-1.5 text-right tabular-nums">{t.rows}</td>
             </tr>

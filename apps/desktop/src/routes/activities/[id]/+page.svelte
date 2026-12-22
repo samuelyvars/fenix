@@ -104,11 +104,11 @@
     <div class="min-w-0">
       <p class="mb-2 text-[13px] text-muted flex items-center gap-2">
         <span class="size-2 rounded-full" style="background: {SPORT_COLORS[a.sport]}"></span>
-        {SPORT_LABELS[a.sport]} · {typeLabel(a.typeKey)}
+        {SPORT_LABELS[a.sport]}, {typeLabel(a.typeKey)}
       </p>
       <h1 class="text-[24px] leading-tight font-semibold">{a.name ?? "Activity"}</h1>
       <p class="mt-1 text-sm text-muted">
-        {formatShortDay(a.date)} at {formatClock(a.startLocal)}{a.location ? ` · ${a.location}` : ""}
+        {formatShortDay(a.date)} at {formatClock(a.startLocal)}{a.location ? `, ${a.location}` : ""}
       </p>
     </div>
     <Segmented options={TABS} bind:value={tab} label="View" />

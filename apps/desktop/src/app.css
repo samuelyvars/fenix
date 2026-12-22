@@ -145,6 +145,32 @@
     inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 
+/* Data rows are separated by quiet alternating surfaces and a little space. */
+@layer components {
+  .data-table {
+    border-collapse: separate;
+    border-spacing: 0 3px;
+  }
+  .data-table :is(th, td):first-child {
+    padding-left: 10px;
+  }
+  .data-table :is(th, td):last-child {
+    padding-right: 10px;
+  }
+  .data-table tbody tr:nth-child(odd) > td {
+    background: rgb(255 255 255 / 0.035);
+  }
+  .data-table tbody td:first-child {
+    border-radius: 7px 0 0 7px;
+  }
+  .data-table tbody td:last-child {
+    border-radius: 0 7px 7px 0;
+  }
+  .data-table tbody tr.cursor-pointer:hover > td {
+    background: rgb(255 255 255 / 0.065);
+  }
+}
+
 /* Glass that floats over other content: it blurs what is behind. */
 @utility glass {
   background: rgb(16 19 21 / 0.75);

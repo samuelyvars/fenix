@@ -18,7 +18,7 @@
   const facts = $derived(
     [sessions.planned ? `${sessions.done} of ${sessions.planned} ${sessions.planned === 1 ? "session" : "sessions"} done` : null, totals.ascentM ? `+${formatInt(totals.ascentM)} m` : null, totals.timeS ? formatDuration(totals.timeS) : null]
       .filter(Boolean)
-      .join(" · "),
+      .join(", "),
   );
 </script>
 
@@ -36,7 +36,7 @@
     <ul class="flex flex-col">
       {#each upcoming as s (s.id)}
         <li>
-          <a href="/plan" class="group flex items-center gap-2.5 border-t border-line py-2 text-sm first:border-0">
+          <a href="/plan" class="group flex items-center gap-2.5 py-2 text-sm">
             <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[s.sport]}"></span>
             <span class="w-[78px] shrink-0 text-xs text-muted">{formatShortDay(s.date)}</span>
             <span class="min-w-0 flex-1 truncate transition-colors group-hover:text-accent">{s.title}</span>

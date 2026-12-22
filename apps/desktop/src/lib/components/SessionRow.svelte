@@ -26,7 +26,7 @@
       s.durationS ? formatDuration(s.durationS) : null,
       s.elevationGainM ? `+${formatInt(s.elevationGainM)} m` : null,
       s.target,
-    ].filter(Boolean).join(" · "),
+    ].filter(Boolean).join(", "),
   );
 </script>
 
@@ -40,7 +40,7 @@
     <span class="flex shrink-0 items-center gap-2">
       {#if st}
         <span class="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] {st.cls}">
-          {st.label}{#if result.completion != null} · {Math.round(result.completion * 100)} %{/if}
+          {st.label}{#if result.completion != null} ({Math.round(result.completion * 100)} %){/if}
         </span>
       {/if}
       <DoneToggle {result} />
@@ -55,7 +55,7 @@
   {/if}
   {#if a}
     <a href="/activities/{a.id}" class="mt-0.5 text-xs text-muted hover:text-accent">
-      ↳ {a.name ?? "Activity"}: {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)}{a.sport !== "other" ? ` · ${formatPace(paceSecPerKm(a.avgSpeed))} /km` : ""}
+      ↳ {a.name ?? "Activity"}: {formatKm(a.distanceM, 1)} km, {formatDuration(a.movingS ?? a.durationS)}{a.sport !== "other" ? `, ${formatPace(paceSecPerKm(a.avgSpeed))} /km` : ""}
     </a>
   {/if}
 </div>

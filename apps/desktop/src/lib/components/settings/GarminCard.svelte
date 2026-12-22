@@ -139,7 +139,7 @@
   </form>
 
   <div class="mt-auto pt-5">
-    <div class="flex flex-wrap items-end gap-x-4 gap-y-2 border-t border-line pt-4">
+    <div class="flex flex-wrap items-end gap-x-4 gap-y-2 pt-2">
       <div>
         <label for="key-expiry" class="text-[13px] text-muted">Key expiry</label>
         <input

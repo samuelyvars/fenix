@@ -48,7 +48,7 @@ test("a bad night (low HRV, high resting HR, short sleep) scores low", () => {
   assert.equal(f.hrv!.score, 0);
   assert.equal(f.rhr!.score, 6); // 70 − 8 × 8 bpm
   assert.match(f.hrv!.detail, /45 ms, usual 8\d ms \(−4\d %\)/);
-  assert.match(f.sleep!.detail, /5 h 00 of 8 h 00 needed · Garmin score 45/);
+  assert.match(f.sleep!.detail, /5 h 00 of 8 h 00 needed, Garmin score 45/);
 });
 
 test("without a night the score rests on load and stress, and says so", () => {

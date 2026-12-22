@@ -78,7 +78,7 @@
       a.distanceM ? `${formatKm(a.distanceM, 1)} km` : formatDuration(a.movingS ?? a.durationS),
       isRun(a) && a.elevationGainM ? `${formatInt(a.elevationGainM)} m up` : null,
       sessionOf(a) ? "as planned" : null,
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join(", ");
   const endClock = (a: Activity) => formatClock(new Date(Date.parse(`${a.startLocal.slice(0, 19)}Z`) + (a.durationS ?? 0) * 1000).toISOString());
 
   const weekday = (date: string) => (date === appState.today ? "Today" : formatShortDay(date).slice(0, 3));
@@ -102,7 +102,7 @@
     {#snippet dial(href: string, name: string, note: string, props: Omit<import("svelte").ComponentProps<typeof Ring>, "size">)}
       <a {href} class="group grid justify-items-center gap-4 rounded-2xl">
         <Ring {...props} size={176} />
-        <p class="eyebrow transition-colors group-hover:text-accent">{name}{#if note}<span class="ml-1.5 text-faint">· {note}</span>{/if}</p>
+        <p class="eyebrow transition-colors group-hover:text-accent">{name}{#if note}<span class="ml-1.5 text-faint">{note}</span>{/if}</p>
       </a>
     {/snippet}
     {@render dial("/sleep", "Sleep", "", {
@@ -148,7 +148,7 @@
           {#each open as r (r.session.id)}
             {@const done = r.status === "done"}
             <DayRow href="/plan" icon={!done ? CalendarDays : r.session.sport === "other" ? Dumbbell : Footprints} color={done ? COLORS.strain : undefined} title={r.session.title}
-              detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(" · ") || "Planned"}
+              detail={[r.session.distanceM ? `${formatKm(r.session.distanceM, 1)} km` : null, r.session.durationS ? formatDuration(r.session.durationS) : null, r.session.target].filter(Boolean).join(", ") || "Planned"}
               aside={r.status === "missed" ? "Missed" : undefined}
               note={r.status === "today" ? v.messages.sessions[r.session.id] : null}>
               {#snippet action()}<DoneToggle result={r} />{/snippet}
@@ -186,11 +186,11 @@
         {#if race}
           <p class="text-[17px] font-semibold">{race.name}</p>
           <p class="mt-0.5 text-sm text-muted">
-            {[race.distanceM && `${formatKm(race.distanceM, race.distanceM % 1000 ? 1 : 0)} km`, race.elevationGainM && `${formatInt(race.elevationGainM)} m up`, formatShortDay(race.date)].filter(Boolean).join(" · ")}
+            {[race.distanceM && `${formatKm(race.distanceM, race.distanceM % 1000 ? 1 : 0)} km`, race.elevationGainM && `${formatInt(race.elevationGainM)} m up`, formatShortDay(race.date)].filter(Boolean).join(", ")}
           </p>
           <p class="mt-auto pt-6"><span class="figures text-[54px] leading-none">{race.daysLeft}</span> <span class="text-sm text-muted">{race.daysLeft === 1 ? "day" : "days"} left</span></p>
           {#if race.estimate}
-            <p class="mt-3 border-t border-line pt-3 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures ml-1 text-lg text-ink">{estimateLabel(race.estimate)}</span></p>
+            <p class="mt-5 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures ml-1 text-lg text-ink">{estimateLabel(race.estimate)}</span></p>
           {/if}
         {:else}
           <p class="text-sm text-muted">No goal race yet. Ask the Coach in ChatGPT (Codex) to add one.</p>

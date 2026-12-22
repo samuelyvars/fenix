@@ -21,7 +21,7 @@
     <div>
       {#if backups.list[0]}
         <p class="figures text-2xl">{backups.list.length}<span class="ml-1 text-sm font-normal text-muted"> kept</span></p>
-        <p class="mt-0.5 text-xs text-faint">Last backup {formatAgo(new Date(backups.list[0].at).toISOString())} · {Math.round(backups.list.reduce((a, b) => a + b.bytes, 0) / 1e6)} MB</p>
+        <p class="mt-0.5 text-xs text-faint">Last backup {formatAgo(new Date(backups.list[0].at).toISOString())}, {Math.round(backups.list.reduce((a, b) => a + b.bytes, 0) / 1e6)} MB</p>
       {:else}
         <p class="text-sm text-muted">No backup yet.</p>
       {/if}
@@ -36,5 +36,5 @@
     </div>
   </div>
   {#if backups.error}<p class="mt-2 text-xs text-bad selectable">{backups.error}</p>{/if}
-  <p class="mt-4 border-t border-line pt-4 text-xs leading-relaxed text-faint">One per day (the last 3 are kept), and one before each change of the database structure.</p>
+  <p class="mt-5 text-xs leading-relaxed text-faint">One per day (the last 3 are kept), and one before each change of the database structure.</p>
 </Card>

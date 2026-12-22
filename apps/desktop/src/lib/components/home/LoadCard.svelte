@@ -20,7 +20,7 @@
     </div>
     {#if message}
       <p class="mt-2 text-xs leading-relaxed text-muted">
-        <span class="mr-1 inline-block align-[-1px]" title="AI-generated from your data"><AiMark size={11} /></span>{message.text}
+        <span class="mr-1 inline-flex items-center align-middle" title="AI-generated from your data"><AiMark size={11} /></span>{message.text}
       </p>
     {/if}
     <dl class="mt-auto grid grid-cols-2 gap-x-4 gap-y-3 pt-5 text-sm">

@@ -7,9 +7,9 @@
 </script>
 
 {#if shown.length}
-  <section class="panel grid gap-x-7 gap-y-5 px-7 py-6 {shown.length > 1 ? 'md:grid-cols-2' : ''}">
-    {#each shown as t, i (t.title)}
-      <div class={i ? "md:border-l md:border-line md:pl-7" : ""}>
+  <section class="panel grid gap-x-10 gap-y-5 px-7 py-6 {shown.length > 1 ? 'md:grid-cols-2' : ''}">
+    {#each shown as t (t.title)}
+      <div>
         <h2 class="flex items-center gap-2 text-[17px] leading-snug font-semibold">
           {t.title}
           <span title="AI-generated from your data" aria-label="AI-generated"><AiMark size={14} /></span>

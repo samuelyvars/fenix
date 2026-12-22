@@ -139,10 +139,10 @@
       <div class="flex flex-col gap-1">
         {#each days as d (d.date)}
           <div class="grid min-h-[72px] grid-cols-[116px_minmax(0,1fr)] items-stretch gap-4 rounded-xl px-4 py-3.5 {d.date === today ? 'bg-accent/[0.065] ring-1 ring-inset ring-accent/20' : 'bg-white/[0.025]'}">
-            <div class="flex flex-col justify-center border-r border-line pr-3">
+            <div class="flex flex-col justify-center pr-3">
               <p class="text-sm font-semibold {d.date === today ? 'text-accent' : 'text-ink'}">{d.weekday}</p>
               <p class="mt-0.5 text-xs {d.date === today ? 'text-accent/80' : 'text-faint'}">
-                {formatShortDay(d.date, undefined, false)}{#if d.date === today} · Today{/if}
+                {formatShortDay(d.date, undefined, false)}{#if d.date === today}<span class="ml-1.5">Today</span>{/if}
               </p>
             </div>
             <div class="flex min-w-0 flex-col justify-center gap-3">
@@ -157,7 +157,7 @@
                     <span class="font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
                   </span>
                   <span class="text-xs text-muted tabular-nums">
-                    {formatKm(a.distanceM, 1)} km · {formatDuration(a.movingS ?? a.durationS)} · {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? ` · +${formatInt(a.elevationGainM)} m` : ""} · load {Math.round(a.trainingLoad ?? 0)}
+                    {formatKm(a.distanceM, 1)} km, {formatDuration(a.movingS ?? a.durationS)}, {Object.values(speedText(a.typeKey, a.avgSpeed)).join(" ")}{a.elevationGainM != null ? `, +${formatInt(a.elevationGainM)} m` : ""}, load {Math.round(a.trainingLoad ?? 0)}
                   </span>
                 </a>
               {/each}
@@ -210,7 +210,7 @@
               <p class="text-xs text-muted">{formVerdict(endForm.form).label}</p>
             </div>
           </div>
-          <p class="mt-3 text-xs text-faint">Fitness {Math.round(startForm.fitness)} → {Math.round(endForm.fitness)} · fatigue {Math.round(startForm.fatigue)} → {Math.round(endForm.fatigue)}</p>
+          <p class="mt-3 text-xs text-faint">Fitness {Math.round(startForm.fitness)} → {Math.round(endForm.fitness)}, fatigue {Math.round(startForm.fatigue)} → {Math.round(endForm.fatigue)}</p>
         {:else}
           <p class="text-sm text-muted">Before your first activity.</p>
         {/if}
@@ -223,7 +223,7 @@
               <li class="flex justify-between gap-3">
                 <span class="min-w-0">
                   <span class="block text-sm font-medium">{r.name}</span>
-                  <span class="block text-xs text-faint">{formatShortDay(r.date)}{r.distanceM ? ` · ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? ` · +${formatInt(r.elevationGainM)} m` : ""}</span>
+                  <span class="block text-xs text-faint">{formatShortDay(r.date)}{r.distanceM ? `, ${formatKm(r.distanceM, 0)} km` : ""}{r.elevationGainM ? `, +${formatInt(r.elevationGainM)} m` : ""}</span>
                 </span>
                 <span class="shrink-0 text-right">
                   {#if e}<span class="figures block text-sm" title={estimateBasis(e)}>≈ {estimateLabel(e)}</span>{/if}

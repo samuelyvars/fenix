@@ -125,7 +125,6 @@
         <text x={sx(t)} y={height - 5} text-anchor="middle" font-size="10.5" fill={COLORS.faint}>{t} {xUnit}</text>
       {/each}
       {#if areaPath}<path d={areaPath} fill={color} opacity="0.1" />{/if}
-      <path d={path} fill="none" stroke={color} stroke-width="8" stroke-linejoin="round" stroke-linecap="round" opacity="0.14" />
       <path d={path} fill="none" stroke={color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
       {#if hover !== null && hover < x.length}
         <line x1={sx(x[hover]!)} x2={sx(x[hover]!)} y1={M.top} y2={M.top + plotH} stroke={COLORS.muted} opacity="0.5" />

@@ -108,46 +108,47 @@
 
     {#each months as m (m.key)}
       <section class="panel">
-        <h2 class="eyebrow border-b border-line px-6 py-4">{m.label}</h2>
+        <h2 class="eyebrow px-6 pt-5 pb-2">{m.label}</h2>
         <!-- Fixed layout and widths: the columns line up from one month to the next. -->
-        <table class="w-full table-fixed text-sm">
-          <colgroup>
-            <col class="w-32" /><col /><col class="w-24" /><col class="w-24" /><col class="w-28" /><col class="w-24" /><col class="w-20" /><col class="w-24" />
-          </colgroup>
-          <thead class="text-left text-[11px] text-muted">
-            <tr>
-              <th class="py-2 pl-6 font-medium">Date</th>
-              <th class="py-2 font-medium">Activity</th>
-              <th class="py-2 text-right font-medium">Distance</th>
-              <th class="py-2 text-right font-medium">Time</th>
-              <th class="py-2 text-right font-medium">{sport === "other" ? "Speed" : "Pace"}</th>
-              <th class="py-2 text-right font-medium">Elev. gain</th>
-              <th class="py-2 text-right font-medium">Avg HR</th>
-              <th class="py-2 pr-6 text-right font-medium">Load</th>
-            </tr>
-          </thead>
-          <tbody class="tabular-nums">
-            {#each m.items as a (a.id)}
-              <!-- Solid line: WebKit paints the borders of positioned rows several times, a translucent one would brighten. -->
-              <tr class="group relative cursor-pointer border-t border-surface-2 hover:bg-white/[0.03]">
-                <td class="py-2.5 pl-6 text-muted">{formatShortDay(a.date)}</td>
-                <td class="py-2.5">
-                  <!-- Its ::after covers the row: a click anywhere opens the activity. -->
-                  <a href="/activities/{a.id}" class="flex items-center gap-2.5 after:absolute after:inset-0">
-                    <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
-                    <span class="truncate font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
-                  </a>
-                </td>
-                <td class="py-2.5 text-right">{formatKm(a.distanceM, 1)} <span class="text-faint">km</span></td>
-                <td class="py-2.5 text-right">{formatDuration(a.movingS ?? a.durationS)}</td>
-                <td class="py-2.5 text-right">{speedText(a.typeKey, a.avgSpeed).value} <span class="text-faint">{speedText(a.typeKey, a.avgSpeed).unit}</span></td>
-                <td class="py-2.5 text-right">{formatInt(a.elevationGainM)}{#if a.elevationGainM != null}&nbsp;<span class="text-faint">m</span>{/if}</td>
-                <td class="py-2.5 text-right">{a.avgHr ?? "N/A"}</td>
-                <td class="py-2.5 pr-6 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "N/A"}</td>
+        <div class="px-4 pb-4">
+          <table class="data-table w-full table-fixed text-sm">
+            <colgroup>
+              <col class="w-32" /><col /><col class="w-24" /><col class="w-24" /><col class="w-28" /><col class="w-24" /><col class="w-20" /><col class="w-24" />
+            </colgroup>
+            <thead class="text-left text-[11px] text-muted">
+              <tr>
+                <th class="py-2 font-medium">Date</th>
+                <th class="py-2 font-medium">Activity</th>
+                <th class="py-2 text-right font-medium">Distance</th>
+                <th class="py-2 text-right font-medium">Time</th>
+                <th class="py-2 text-right font-medium">{sport === "other" ? "Speed" : "Pace"}</th>
+                <th class="py-2 text-right font-medium">Elev. gain</th>
+                <th class="py-2 text-right font-medium">Avg HR</th>
+                <th class="py-2 text-right font-medium">Load</th>
               </tr>
-            {/each}
-          </tbody>
-        </table>
+            </thead>
+            <tbody class="tabular-nums">
+              {#each m.items as a (a.id)}
+                <tr class="group relative cursor-pointer">
+                  <td class="py-2.5 text-muted">{formatShortDay(a.date)}</td>
+                  <td class="py-2.5">
+                    <!-- Its ::after covers the row: a click anywhere opens the activity. -->
+                    <a href="/activities/{a.id}" class="flex items-center gap-2.5 after:absolute after:inset-0">
+                      <span class="size-2 shrink-0 rounded-full" style="background: {SPORT_COLORS[a.sport]}" title={SPORT_LABELS[a.sport]}></span>
+                      <span class="truncate font-medium transition-colors group-hover:text-accent">{a.name ?? "Activity"}</span>
+                    </a>
+                  </td>
+                  <td class="py-2.5 text-right">{formatKm(a.distanceM, 1)} <span class="text-faint">km</span></td>
+                  <td class="py-2.5 text-right">{formatDuration(a.movingS ?? a.durationS)}</td>
+                  <td class="py-2.5 text-right">{speedText(a.typeKey, a.avgSpeed).value} <span class="text-faint">{speedText(a.typeKey, a.avgSpeed).unit}</span></td>
+                  <td class="py-2.5 text-right">{formatInt(a.elevationGainM)}{#if a.elevationGainM != null}&nbsp;<span class="text-faint">m</span>{/if}</td>
+                  <td class="py-2.5 text-right">{a.avgHr ?? "N/A"}</td>
+                  <td class="py-2.5 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "N/A"}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
       </section>
     {/each}
     {#if limit < shown.length}<div use:more class="h-px"></div>{/if}

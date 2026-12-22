@@ -23,7 +23,7 @@
       {/each}
     </div>
     <p class="mt-4 text-xs leading-relaxed text-faint">
-      Zones from {profile.zoneFloors.join(" · ")} bpm. From Garmin{profile.method ? ` (${profile.method === "HR_MAX" ? "% of max HR" : profile.method})` : ""},
+      Zones from {profile.zoneFloors.join(", ")} bpm. From Garmin{profile.method ? ` (${profile.method === "HR_MAX" ? "% of max HR" : profile.method})` : ""},
       updated {formatAgo(profile.fetchedAt)}. Used for the pace in zone 2.
     </p>
   {:else}

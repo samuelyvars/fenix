@@ -108,7 +108,7 @@
               <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">ChatGPT can understand your recovery, plan workouts and write them directly into Fenix using the built-in MCP server.</p>
               <Card>
                 <CoachConnection onStatus={(status) => (coachStatus = status)} />
-                <div class="mt-5 flex items-center justify-between gap-4 border-t border-line pt-5">
+                <div class="mt-5 flex items-center justify-between gap-4 pt-1">
                   <div>
                     <p class="text-sm font-medium" id="onboarding-messages">Daily GPT messages</p>
                     <p class="mt-1 text-xs leading-relaxed text-faint">Use GPT-6.1 Terra to generate coaching advice from new Garmin data. Relevant facts are sent to OpenAI.</p>
@@ -123,7 +123,7 @@
               <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">{garminConnected ? 'Your Garmin history will begin importing when you open the dashboard.' : 'You can start exploring Fenix and connect Garmin later in Settings.'}</p>
               <Card>
                 {#each [{ label: 'Garmin', active: garminConnected, inactive: 'Set up later' }, { label: 'ChatGPT coach', active: !!coachStatus?.connected && !!coachStatus.signedIn, inactive: 'Set up later' }, { label: 'Daily GPT messages', active: messagesEnabled, inactive: 'Off' }] as item (item.label)}
-                  <div class="flex items-center justify-between gap-4 border-t border-line py-3.5 first:border-0 first:pt-0 last:pb-0">
+                  <div class="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
                     <p class="text-sm font-medium">{item.label}</p>
                     <p class="flex items-center gap-1.5 text-xs {item.active ? 'text-good' : 'text-faint'}">{#if item.active}<Check size={14} /> Ready{:else}{item.inactive}{/if}</p>
                   </div>
@@ -133,7 +133,7 @@
           </div>
         {/key}
         {#if error}<p class="mt-3 text-xs text-bad selectable" role="alert">{error}</p>{/if}
-        <div class="mt-7 flex items-center justify-between gap-3 border-t border-line pt-5">
+        <div class="mt-7 flex items-center justify-between gap-3 pt-1">
           {#if step > 0}
             <button class="btn flex items-center gap-2" disabled={finishing} onclick={() => step--}><ArrowLeft size={15} /> Back</button>
           {:else}

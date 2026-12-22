@@ -139,7 +139,7 @@
   <Tip items={[v?.messages.recovery]} />
   {#if v.heartRate}
     {@const hr = v.heartRate}
-    <Card title="Heart rate" aside="{hr.minHr ?? 'N/A'} to {hr.maxHr ?? 'N/A'} bpm · watch worn {formatDuration(hr.wornS)}" class="mt-4">
+    <Card title="Heart rate" aside="{hr.minHr ?? 'N/A'} to {hr.maxHr ?? 'N/A'} bpm, watch worn {formatDuration(hr.wornS)}" class="mt-4">
       <HeartRateDayChart day={hr} activities={v.activities} restingHr={v.health.restingHr} />
       <p class="mt-3 text-xs text-faint">Every 2 minutes while the watch was worn, nothing while it was off{v.activities.length ? ". Activities are shaded in blue" : ""}.</p>
     </Card>
@@ -282,7 +282,7 @@
     <Card title="Days" aside="{count(fullDays.length, 'day')} worn 12 h or more, of {days.length}">
       {#if tableDays.length}
         <div>
-          <table class="w-full text-sm">
+          <table class="data-table w-full text-sm">
             <thead class="text-left text-[11px] text-muted">
               <tr>
                 <th class="py-2 font-medium">Day</th>
@@ -296,7 +296,7 @@
             </thead>
             <tbody class="tabular-nums">
               {#each dayRows.shown as d (d.date)}
-                <tr class="border-t border-line">
+                <tr>
                   <td class="py-1.5 text-muted">{formatShortDay(d.date)}</td>
                   <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "N/A"}</td>
                   <td class="py-1.5 text-right text-muted">{d.hrv?.weeklyAvg ?? "N/A"}</td>

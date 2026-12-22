@@ -56,7 +56,7 @@
         {syncStatus.progress ? `${syncStatus.progress.label}: ${formatDay(syncStatus.progress.start)} → ${formatDay(syncStatus.progress.end)}` : "Starting…"}
       {:else if syncStatus.last}
         {syncStatus.last.message}
-        <span class="text-faint">· {formatDateTime(syncStatus.last.at)}</span>
+        <span class="ml-1 text-faint">{formatDateTime(syncStatus.last.at)}</span>
       {:else}
         Not synced yet.
       {/if}
@@ -69,7 +69,7 @@
     On launch, then every 30 minutes, even with the window closed: Fenix stays in the menu bar until you quit it.
     The last 3 days are always fetched again: Garmin finalises sleep and HRV after you wake up.
   </p>
-  <div class="mt-4 flex items-center justify-between gap-4 border-t border-line pt-4">
+  <div class="mt-4 flex items-center justify-between gap-4 pt-2">
     <div>
       <p class="text-sm" id="at-login">Open at login</p>
       <p class="mt-0.5 text-xs text-faint">Starts in the menu bar, without opening the window.</p>
@@ -77,15 +77,15 @@
     <Switch on={atLogin === true} labelledby="at-login" disabled={atLogin === null} onclick={toggleLogin} />
   </div>
   {#if loginError}<p class="mt-2 text-xs text-bad selectable">{loginError}</p>{/if}
-  <details class="group mt-4 border-t border-line pt-4">
+  <details class="group mt-5">
     <summary class="flex cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
-      <span>Import details {#if datasetErrors}<span class="ml-1 text-xs text-bad">· {datasetErrors} {datasetErrors === 1 ? "error" : "errors"}</span>{/if}</span>
+      <span>Import details {#if datasetErrors}<span class="ml-1 text-xs text-bad">({datasetErrors} {datasetErrors === 1 ? "error" : "errors"})</span>{/if}</span>
       <ChevronDown size={15} class="shrink-0 transition-transform group-open:rotate-180" />
     </summary>
-    <table class="mt-2 w-full text-sm">
+    <table class="data-table mt-2 w-full text-sm">
       <tbody>
         {#each rows as d (d.id)}
-          <tr class="border-t border-line">
+          <tr>
             <td class="py-1.5 text-muted">{d.label}</td>
             <td class="py-1.5 text-right text-xs text-faint">
               {#if d.state?.status === "error"}

@@ -32,7 +32,7 @@
       <span class="grid size-10 shrink-0 place-items-center rounded-full bg-white/[0.06]"><AiMark size={24} /></span>
       <div class="min-w-0">
         <p class="text-sm font-semibold" id="insights-on">GPT-6.1 Terra</p>
-        <p class="mt-0.5 text-xs text-muted">High reasoning · Codex</p>
+        <p class="mt-0.5 text-xs text-muted">High reasoning (Codex)</p>
       </div>
     </div>
     <Switch on={insights.enabled} labelledby="insights-on" disabled={!native} onclick={() => save({ ...insights, enabled: !insights.enabled })} />
@@ -52,13 +52,13 @@
     class="field mt-2 w-full resize-none rounded-2xl py-3 leading-relaxed"
   ></textarea>
   <div class="mt-auto pt-5">
-    <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
+    <div class="flex items-center justify-between gap-3 pt-2">
       <div class="min-w-0">
         <p class="text-sm font-medium {insightStatus.last && !insightStatus.last.ok && insights.enabled && !insightStatus.writing ? 'text-bad' : ''}">
           {#if insightStatus.writing}Writing messages…{:else if !insights.enabled}Automatic messages off{:else if insightStatus.last?.ok}Messages up to date{:else if insightStatus.last}Could not write messages{:else}Ready to generate{/if}
         </p>
         <p class="mt-0.5 text-xs leading-relaxed text-faint selectable">
-          {#if insightStatus.writing}GPT is working…{:else if insightStatus.last}{insightStatus.last.message} · {formatDateTime(insightStatus.last.at)}{:else}Write your first daily messages.{/if}
+          {#if insightStatus.writing}GPT is working…{:else if insightStatus.last}{insightStatus.last.message} <span class="text-faint">{formatDateTime(insightStatus.last.at)}</span>{:else}Write your first daily messages.{/if}
         </p>
       </div>
       <button class="btn" onclick={() => writeInsights(true)} disabled={!native || insightStatus.writing || !insights.enabled}>

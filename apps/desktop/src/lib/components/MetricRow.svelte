@@ -18,7 +18,7 @@
   const missing = $derived(value === "N/A");
 </script>
 
-<div class="flex items-center gap-3.5 border-t border-line py-3.5 first:border-0">
+<div class="flex items-center gap-3.5 py-3.5">
   <RowIcon size={18} strokeWidth={1.7} class="shrink-0 text-faint" />
   <div class="min-w-0 flex-1">
     <p class="text-sm {missing ? 'text-muted' : ''}">{label}</p>

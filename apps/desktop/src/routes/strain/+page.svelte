@@ -178,7 +178,7 @@
     <RangeTabs bind:value={period.range} />
   </div>
   <div class="flex flex-col gap-4">
-    <Card title={unit === "week" ? "Strain · weekly average of training days" : "Daily strain"} aside="from your activities, 0 to {STRAIN_MAX}">
+    <Card title={unit === "week" ? "Strain (weekly average of training days)" : "Daily strain"} aside="from your activities, 0 to {STRAIN_MAX}">
       <TimeChart
         {dates}
         {unit}
@@ -287,7 +287,7 @@
           ]}
         />
         <p class="mt-3 text-xs text-faint">
-          {formatInt(rangeTotals.ascentM)} m in this period · {formatInt(rangeTotals.effortKm)} effort-km (km + elevation gain ÷ 100).
+          {formatInt(rangeTotals.ascentM)} m in this period, {formatInt(rangeTotals.effortKm)} effort-km (km + elevation gain ÷ 100).
         </p>
       </Card>
 
@@ -320,11 +320,11 @@
     <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <Card title="Road records">
         {#if rec.efforts.size}
-          <table class="w-full text-sm">
+          <table class="data-table w-full text-sm">
             <tbody class="tabular-nums">
               {#each BEST_EFFORT_DISTANCES.filter((m) => rec.efforts.has(m)) as m (m)}
                 {@const r = rec.efforts.get(m)!}
-                <tr class="border-t border-line first:border-0">
+                <tr>
                   <td class="py-2 text-muted">{BEST_EFFORT_LABELS[m]}</td>
                   <td class="py-2 text-right font-semibold">{formatHms(r.value)}</td>
                   <td class="py-2 text-right text-muted">{formatPace(r.value / (m / 1000))} <span class="text-faint">/km</span></td>
@@ -339,7 +339,7 @@
         {/if}
       </Card>
       <Card title="Trail records">
-        <table class="w-full text-sm">
+        <table class="data-table w-full text-sm">
           <tbody class="tabular-nums">
             {#each [
               { label: "Longest", r: rec.longest, v: (x: number) => `${formatKm(x, 1)} km` },
@@ -347,7 +347,7 @@
               { label: "Fastest climbing", r: rec.bestClimb, v: (x: number) => `${formatInt(x)} m/h` },
               { label: "Fastest descending", r: rec.bestDescent, v: (x: number) => `${formatPace(paceSecPerKm(x))} /km` },
             ] as row (row.label)}
-              <tr class="border-t border-line first:border-0">
+              <tr>
                 <td class="py-2 text-muted">{row.label}</td>
                 <td class="py-2 text-right font-semibold">{row.r ? row.v(row.r.value) : "N/A"}</td>
                 <td class="py-2 pl-4 text-right">
@@ -362,29 +362,29 @@
     </div>
 
     <Card title="Compared with before">
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {#each comparisons as c, i (c.title)}
-          <div class={i > 0 ? "border-t border-white/12 pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" : "min-w-0"}>
-          <table class="w-full text-sm">
-            <thead class="text-left text-[11px] text-muted">
-              <tr>
-                <th class="pb-2 font-medium"></th>
-                <th class="pb-2 text-right font-medium text-ink">{c.title}</th>
-                <th class="pb-2 text-right font-medium">{c.vs}</th>
-                <th class="w-16 pb-2 text-right font-medium">Change</th>
-              </tr>
-            </thead>
-            <tbody class="tabular-nums">
-              {#each compareRows as row (row.label)}
-                <tr class="border-t border-line">
-                  <td class="py-1.5 text-muted">{row.label}</td>
-                  <td class="py-1.5 text-right font-medium">{row.fmt(row.pick(c.a))}</td>
-                  <td class="py-1.5 text-right text-muted">{row.fmt(row.pick(c.b))}</td>
-                  <td class="py-1.5 text-right text-muted">{delta(row.pick(c.a), row.pick(c.b))}</td>
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {#each comparisons as c (c.title)}
+          <div class="min-w-0 rounded-2xl bg-black/20 p-3.5">
+            <table class="data-table w-full text-sm">
+              <thead class="text-left text-[11px] text-muted">
+                <tr>
+                  <th class="pb-2 font-medium"></th>
+                  <th class="pb-2 text-right font-medium text-ink">{c.title}</th>
+                  <th class="pb-2 text-right font-medium">{c.vs}</th>
+                  <th class="w-16 pb-2 text-right font-medium">Change</th>
                 </tr>
-              {/each}
-            </tbody>
-          </table>
+              </thead>
+              <tbody class="tabular-nums">
+                {#each compareRows as row (row.label)}
+                  <tr>
+                    <td class="py-1.5 text-muted">{row.label}</td>
+                    <td class="py-1.5 text-right font-medium">{row.fmt(row.pick(c.a))}</td>
+                    <td class="py-1.5 text-right text-muted">{row.fmt(row.pick(c.b))}</td>
+                    <td class="py-1.5 text-right text-muted">{delta(row.pick(c.a), row.pick(c.b))}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
           </div>
         {/each}
       </div>

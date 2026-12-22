@@ -26,7 +26,7 @@
         <Card title={g.title}>
           <dl class="text-sm">
             {#each g.rows as r (r.label)}
-              <div class="border-t border-line py-2 first:border-0 first:pt-0 last:pb-0">
+              <div class="py-2 first:pt-0 last:pb-0">
                 <div class="flex items-baseline justify-between gap-4">
                   <dt class="text-muted">{r.label}</dt>
                   <dd class="font-semibold whitespace-nowrap tabular-nums">{r.value}{#if r.unit}<span class="ml-1 text-xs font-normal text-faint">{r.unit}</span>{/if}</dd>
@@ -35,17 +35,17 @@
               </div>
             {/each}
           </dl>
-          {#if g.zones}<div class="mt-4 border-t border-line pt-4"><TimeBars zones={g.zones} /></div>{/if}
+          {#if g.zones}<div class="mt-5"><TimeBars zones={g.zones} /></div>{/if}
         </Card>
       </div>
     {/each}
     {#if efforts.length}
       <div class="break-inside-avoid pb-4">
         <Card title="Best efforts">
-          <table class="w-full text-sm">
+          <table class="data-table w-full text-sm">
             <tbody class="tabular-nums">
               {#each efforts as e (e.m)}
-                <tr class="border-t border-line first:border-0">
+                <tr>
                   <td class="py-1.5 text-muted">{BEST_EFFORT_LABELS[e.m]}</td>
                   <td class="py-1.5 text-right font-semibold">{formatHms(e.s)}</td>
                   <td class="py-1.5 text-right text-muted">{formatPace(e.s / (e.m / 1000))} <span class="text-faint">/km</span></td>
@@ -61,7 +61,7 @@
 
   {#if runs.length}
     <Card title="Runs">
-      <table class="w-full text-sm">
+      <table class="data-table w-full text-sm">
         <thead class="text-left text-[11px] text-muted">
           <tr>
             <th class="py-2 font-medium">Run</th>
@@ -74,7 +74,7 @@
         </thead>
         <tbody class="tabular-nums">
           {#each runs as r, i (r.startS)}
-            <tr class="border-t border-line">
+            <tr>
               <td class="py-1.5 text-muted">{i + 1}</td>
               <td class="py-1.5 text-right">{formatInt(r.dropM)} <span class="text-faint">m</span></td>
               <td class="py-1.5 text-right">{formatKm(r.distanceM)} <span class="text-faint">km</span></td>
@@ -88,7 +88,7 @@
     </Card>
   {:else if data.laps.length > 1}
     <Card title="Laps">
-      <table class="w-full text-sm">
+      <table class="data-table w-full text-sm">
         <thead class="text-left text-[11px] text-muted">
           <tr>
             <th class="py-2 font-medium">Lap</th>
@@ -104,7 +104,7 @@
         </thead>
         <tbody class="tabular-nums">
           {#each data.laps as l (l.index)}
-            <tr class="border-t border-line">
+            <tr>
               <td class="py-1.5 text-muted">{l.index}</td>
               <td class="py-1.5 text-right">{formatKm(l.distanceM)} <span class="text-faint">km</span></td>
               <td class="py-1.5 text-right">{formatHms(l.timerS)}</td>

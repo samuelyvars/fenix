@@ -191,7 +191,7 @@
       </div>
     {/if}
 
-    <Card title={s.unit === "week" ? "Sleep per night · weekly average" : "Sleep per night"} aside="{count(nights.length, 'night')} out of {data.days.length}{nights.length ? `, average ${formatDuration(mean(nights.map((n) => n.sleepS)))}` : ''}">
+    <Card title={s.unit === "week" ? "Sleep per night (weekly average)" : "Sleep per night"} aside="{count(nights.length, 'night')} out of {data.days.length}{nights.length ? `, average ${formatDuration(mean(nights.map((n) => n.sleepS)))}` : ''}">
       <TimeChart
         dates={s.dates}
         unit={s.unit}
@@ -204,7 +204,7 @@
           if (!nightsIn(i)) return [];
           const total = stack.reduce((a, st) => a + (st.values[i] ?? 0), 0) - (stack[3].values[i] ?? 0);
           return [
-            { label: s.unit === "week" ? `asleep · ${count(nightsIn(i), "night")}` : "asleep", value: formatDuration(total * 3600) },
+            { label: s.unit === "week" ? `asleep, ${count(nightsIn(i), "night")}` : "asleep", value: formatDuration(total * 3600) },
             ...stack.map((st) => ({ label: st.label, value: formatDuration((st.values[i] ?? 0) * 3600), color: st.color, key: "rect" as const })),
           ];
         }}
@@ -255,7 +255,7 @@
     <Card title="Nights">
       {#if nights.length}
         <div>
-          <table class="w-full text-sm">
+          <table class="data-table w-full text-sm">
             <thead class="text-left text-[11px] text-muted">
               <tr>
                 <th class="py-2 font-medium">Night ending</th>
@@ -273,7 +273,7 @@
             </thead>
             <tbody class="tabular-nums">
               {#each nightRows.shown as n (n.date)}
-                <tr class="border-t border-line">
+                <tr>
                   <td class="py-1.5 text-muted">{formatShortDay(n.date)}</td>
                   <td class="py-1.5">{formatClock(n.startLocal)}</td>
                   <td class="py-1.5">{formatClock(n.endLocal)}</td>

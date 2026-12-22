@@ -78,7 +78,7 @@ export function hrvFactor(days: HealthDay[], day: HealthDay | undefined): Pick<F
   if (!v) return { score: null, detail: day?.sleep ? "No HRV reading last night" : "No night recorded" };
   const base = before(days, day.date, (d) => d.hrv?.lastNightAvg).filter((x) => x > 0);
   if (base.length < MIN_BASELINE.hrv)
-    return { score: null, detail: `${v} ms · your usual needs ${MIN_BASELINE.hrv} nights in ${BASELINE_DAYS} days (${base.length} so far)` };
+    return { score: null, detail: `${v} ms, your usual needs ${MIN_BASELINE.hrv} nights in ${BASELINE_DAYS} days (${base.length} so far)` };
   const logs = base.map(Math.log);
   const m = mean(logs)!;
   // A floor on the spread: a few very similar nights must not turn 3 ms into an alarm.
@@ -92,7 +92,7 @@ export function rhrFactor(days: HealthDay[], day: HealthDay | undefined): Pick<F
   if (v == null) return { score: null, detail: "Needs a recorded night" };
   const base = before(days, day!.date, (d) => d.restingHr);
   if (base.length < MIN_BASELINE.rhr)
-    return { score: null, detail: `${v} bpm · your usual needs ${MIN_BASELINE.rhr} nights in ${BASELINE_DAYS} days (${base.length} so far)` };
+    return { score: null, detail: `${v} bpm, your usual needs ${MIN_BASELINE.rhr} nights in ${BASELINE_DAYS} days (${base.length} so far)` };
   const usual = mean(base)!;
   const delta = v - usual;
   return { score: clamp(70 - 8 * delta), detail: `${v} bpm, usual ${Math.round(usual)} (${signed(delta)} bpm)` };
@@ -105,7 +105,7 @@ export function sleepFactor(day: HealthDay | undefined): Pick<Factor, "score" | 
   const slept = s.sleepS / 60;
   const duration = clamp(((slept / need - 0.5) / 0.5) * 100);
   const score = s.score != null ? (duration + s.score) / 2 : duration;
-  return { score, detail: `${hm(slept)} of ${hm(need)} needed${s.score != null ? ` · Garmin score ${s.score}` : ""}` };
+  return { score, detail: `${hm(slept)} of ${hm(need)} needed${s.score != null ? `, Garmin score ${s.score}` : ""}` };
 }
 
 export function loadFactor(load: LoadDay | undefined): Pick<Factor, "score" | "detail"> {
@@ -117,7 +117,7 @@ export function loadFactor(load: LoadDay | undefined): Pick<Factor, "score" | "d
   let score = g >= -20 ? 80 + 1.5 * g : 50 + (g + 20);
   if (load.ratio != null && load.ratio > 1.5) score -= 10;
   else if (load.ratio != null && load.ratio > 1.3) score -= 5;
-  const ratio = load.ratio != null ? ` · load ratio ${load.ratio.toFixed(2)}` : "";
+  const ratio = load.ratio != null ? `, load ratio ${load.ratio.toFixed(2)}` : "";
   return { score: Math.max(LOAD_FLOOR, clamp(score)), detail: `Form ${signed(Math.round(f))} (${formVerdict(f).label})${ratio}` };
 }
 
@@ -126,7 +126,7 @@ export function stressFactor(days: HealthDay[], yesterday: HealthDay | undefined
   if (v == null) return { score: null, detail: "Watch not worn all day yesterday" };
   const base = before(days, yesterday!.date, (d) => (d.fullDay ? d.daily?.stressAvg : null));
   if (base.length < MIN_BASELINE.stress)
-    return { score: null, detail: `Average ${v} · your usual needs ${MIN_BASELINE.stress} full days in ${BASELINE_DAYS} (${base.length} so far)` };
+    return { score: null, detail: `Average ${v}, your usual needs ${MIN_BASELINE.stress} full days in ${BASELINE_DAYS} (${base.length} so far)` };
   const usual = mean(base)!;
   return { score: clamp(70 - 2 * (v - usual)), detail: `Average ${v}, usual ${Math.round(usual)}` };
 }

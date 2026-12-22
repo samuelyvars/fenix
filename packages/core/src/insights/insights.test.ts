@@ -93,8 +93,8 @@ test("an activity: strain, zones, and a debrief against similar runs", async () 
 
 test("GPT's structured output is checked before it is saved", () => {
   assert.deepEqual(readOpenAIOutput(gptSays(ANSWER)), ANSWER);
-  const punctuation = readOpenAIOutput(gptSays({ ...ANSWER, today: { title: "Easy \u2014 steady", text: "Run 4\u20135 km \u2014 keep it easy." } }));
-  assert.deepEqual(punctuation.today, { title: "Easy, steady", text: "Run 4 to 5 km, keep it easy." });
+  const punctuation = readOpenAIOutput(gptSays({ ...ANSWER, today: { title: "Easy \u2014 steady", text: "Run 4\u20135 km \u2014 keep it easy \u00b7 finish relaxed." } }));
+  assert.deepEqual(punctuation.today, { title: "Easy, steady", text: "Run 4 to 5 km, keep it easy, finish relaxed." });
   assert.throws(() => readOpenAIOutput(gptSays({ today: ANSWER.today })), /missing a message/);
   assert.throws(() => readOpenAIOutput("oops"), /unexpected/);
   assert.throws(() => readOpenAIOutput("null"), /missing a message/);

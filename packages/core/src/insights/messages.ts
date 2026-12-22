@@ -62,7 +62,7 @@ How to write:
 - If recovery is partial (no night recorded), say so only where it changes the advice.
 - Each text: one or two sentences, at most ${TEXT_MAX} characters, except debriefs. Each title: two to five words that already say the point (not "Training" or "Sleep").
 - Each message says something of its own: do not repeat across them.
-- Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists, and no em dashes or en dashes.
+- Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists, no em dashes, en dashes or decorative dot separators.
 - appRules is what simple fixed rules would say: a baseline to agree with, refine or contradict. The runner never sees them: never mention them, nor "the app's" advice or session type.
 - previousMessages are what you wrote the last days: follow on from them when it helps, never repeat them.
 - aboutRunner is what the runner wrote about themself: take it into account.
@@ -114,7 +114,7 @@ export function readOpenAIOutput(stdout: string): Answer {
 }
 
 // Keep the display punctuation consistent, including in advice saved by earlier versions.
-const prose = (s: string) => s.replace(/[ \t]*\u2014[ \t]*/g, ", ").replace(/(\d)\s*\u2013\s*(?=\d)/g, "$1 to ").replace(/[ \t]+\u2013[ \t]+/g, ", ");
+const prose = (s: string) => s.replace(/[ \t]*\u2014[ \t]*/g, ", ").replace(/(\d)\s*\u2013\s*(?=\d)/g, "$1 to ").replace(/[ \t]+\u2013[ \t]+/g, ", ").replace(/[ \t]*\u00b7[ \t]*/g, ", ");
 const clean = (s: unknown, max: number) => (typeof s === "string" ? prose(s).trim().slice(0, max) : "");
 const cleanMessage = (m: unknown, max = TEXT_MAX): Message => {
   const v = m as Partial<Message> | null | undefined;

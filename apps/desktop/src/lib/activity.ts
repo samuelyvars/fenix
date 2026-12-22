@@ -86,7 +86,7 @@ export function statGroups(d: ActivityData, profile: HeartRateProfile | null): S
     {
       title: "Training effect",
       rows: rows(
-        ["Load", a.trainingLoad, formatInt, a.effectLabel ? `· ${benefit(a.effectLabel)}` : undefined],
+        ["Load", a.trainingLoad, formatInt, a.effectLabel ? benefit(a.effectLabel) : undefined],
         ["Aerobic effect", a.aerobicEffect, (v) => v.toFixed(1), "/ 5"],
         ["Anaerobic effect", a.anaerobicEffect, (v) => v.toFixed(1), "/ 5"],
         ["VO2 max", a.vo2max, formatInt],

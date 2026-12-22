@@ -6,7 +6,6 @@
 
 **Sleep, recovery and strain from your Garmin watch, in one dark and simple Mac app.**
 
-[![CI](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml/badge.svg)](https://github.com/samuelyvars/fenix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-17d39a)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](apps/desktop/package.json)
 [![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#install)

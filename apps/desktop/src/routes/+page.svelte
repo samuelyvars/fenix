@@ -69,7 +69,7 @@
   });
 
 
-  const n = (x: number | null | undefined) => (x == null ? "–" : String(Math.round(x)));
+  const n = (x: number | null | undefined) => (x == null ? "N/A" : String(Math.round(x)));
   const sessionOf = (a: Activity) => v?.plan.find((r) => r.activity?.id === a.id)?.session;
   const open = $derived(v?.plan.filter((r) => !r.activity && r.status !== "rest") ?? []);
   const rest = $derived(v?.plan.find((r) => r.status === "rest"));
@@ -164,11 +164,11 @@
         <div class="-mt-2 -mb-3">
           <MetricRow icon={Pulse} label="HRV" value={n(v.health.hrv?.lastNightAvg)} unit="ms" trend={v.trends.hrv} />
           <MetricRow icon={HeartPulse} label="Resting HR" value={n(v.health.restingHr)} unit="bpm" trend={v.trends.restingHr} />
-          <MetricRow icon={Wind} label="Breathing" value={v.health.sleep?.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
-          <MetricRow icon={Gauge} label="Stress" value={v.health.fullDay ? n(bb?.stressAvg) : "–"} trend={v.trends.stress} />
-          <MetricRow icon={BatteryMedium} label="Body Battery" value={bb?.bodyBatteryMin == null ? "–" : `${bb.bodyBatteryMin}–${bb.bodyBatteryMax}`} />
-          <MetricRow icon={Heart} label="Heart rate" value={v.heartRate?.minHr == null ? "–" : `${v.heartRate.minHr}–${v.heartRate.maxHr}`} unit="bpm" />
-          <MetricRow icon={Footprints} label="Steps" value={bb?.steps == null ? "–" : formatInt(bb.steps)} trend={v.trends.steps} />
+          <MetricRow icon={Wind} label="Breathing" value={v.health.sleep?.respirationAvg?.toFixed(1) ?? "N/A"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
+          <MetricRow icon={Gauge} label="Stress" value={v.health.fullDay ? n(bb?.stressAvg) : "N/A"} trend={v.trends.stress} />
+          <MetricRow icon={BatteryMedium} label="Body Battery" value={bb?.bodyBatteryMin == null ? "N/A" : `${bb.bodyBatteryMin} to ${bb.bodyBatteryMax}`} />
+          <MetricRow icon={Heart} label="Heart rate" value={v.heartRate?.minHr == null ? "N/A" : `${v.heartRate.minHr} to ${v.heartRate.maxHr}`} unit="bpm" />
+          <MetricRow icon={Footprints} label="Steps" value={bb?.steps == null ? "N/A" : formatInt(bb.steps)} trend={v.trends.steps} />
         </div>
         <div class="flex items-end justify-between gap-4">
           <TrendKey />
@@ -216,7 +216,7 @@
         <div>
           <p class="mb-3 text-xs text-faint">Strain, 0 to {STRAIN_MAX}</p>
           <MiniBars max={STRAIN_MAX} ariaLabel="Strain over 7 days" bars={v.week.map((d) => ({
-            key: d.date, label: weekday(d.date), value: d.strain || null, text: d.strain ? d.strain.toFixed(1) : "–", color: COLORS.strain,
+            key: d.date, label: weekday(d.date), value: d.strain || null, text: d.strain ? d.strain.toFixed(1) : "N/A", color: COLORS.strain,
           }))} />
         </div>
       </div>

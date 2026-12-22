@@ -29,7 +29,7 @@
   const x = (hour: number) => M.left + (hour / 24) * plotW;
   const y = (level: number) => 8 + (1 - level / 100) * (LANE.top - 18);
 
-  const night = $derived(sleep?.startLocal && sleep.endLocal ? { from: hourOf(localMs(sleep.startLocal)), to: hourOf(localMs(sleep.endLocal)), label: `${sleep.startLocal.slice(11, 16)} – ${sleep.endLocal.slice(11, 16)}` } : null);
+  const night = $derived(sleep?.startLocal && sleep.endLocal ? { from: hourOf(localMs(sleep.startLocal)), to: hourOf(localMs(sleep.endLocal)), label: `${sleep.startLocal.slice(11, 16)} to ${sleep.endLocal.slice(11, 16)}` } : null);
   const blocks = $derived(
     activities.map((a) => {
       const start = localMs(a.startLocal);

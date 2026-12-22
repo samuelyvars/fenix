@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "targets": ["app"],
+    "externalBin": [
+      "binaries/fenix-mcp"
+    ]
+  }
+}

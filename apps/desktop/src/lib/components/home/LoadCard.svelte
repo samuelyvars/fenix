@@ -28,11 +28,11 @@
       <div><dt class="text-[11px] text-faint">Fatigue</dt><dd class="figures text-lg">{Math.round(load.fatigue)}</dd></div>
       <div title={ratio?.text}>
         <dt class="text-[11px] text-faint">Load ratio</dt>
-        <dd class="figures text-lg">{load.ratio?.toFixed(2) ?? "–"}{#if ratio}<span class="ml-1.5 font-sans text-xs {TONES[ratio.tone]}">{ratio.label}</span>{/if}</dd>
+        <dd class="figures text-lg">{load.ratio?.toFixed(2) ?? "N/A"}{#if ratio}<span class="ml-1.5 font-sans text-xs {TONES[ratio.tone]}">{ratio.label}</span>{/if}</dd>
       </div>
       <div title="Garmin's running estimate{vo2max?.change != null ? ', against 30 days ago' : ''}">
         <dt class="text-[11px] text-faint">VO2 max</dt>
-        <dd class="figures text-lg">{vo2max ? vo2max.value.toFixed(1) : "–"}{#if vo2max?.change != null && Math.abs(vo2max.change) >= 0.1}<span class="ml-1.5 font-sans text-xs text-muted">{vo2max.change > 0 ? "+" : "−"}{Math.abs(vo2max.change).toFixed(1)}</span>{/if}</dd>
+        <dd class="figures text-lg">{vo2max ? vo2max.value.toFixed(1) : "N/A"}{#if vo2max?.change != null && Math.abs(vo2max.change) >= 0.1}<span class="ml-1.5 font-sans text-xs text-muted">{vo2max.change > 0 ? "+" : "−"}{Math.abs(vo2max.change).toFixed(1)}</span>{/if}</dd>
       </div>
     </dl>
   {:else}

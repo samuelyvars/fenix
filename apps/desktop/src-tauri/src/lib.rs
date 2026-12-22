@@ -4,6 +4,7 @@
 //   ~/.config/garmin/connect-personal-api-key (mode 600)
 
 mod backup;
+mod coach;
 mod openai;
 mod db;
 mod tray;
@@ -107,6 +108,10 @@ pub fn run() {
             backup::backup_finish,
             backup::backup_list,
             openai::run_openai,
+            coach::coach_status,
+            coach::connect_coach,
+            coach::disconnect_coach,
+            coach::open_chatgpt,
             db::db_batch,
         ])
         .setup(|app| {

@@ -15,7 +15,7 @@
     format?: (v: number) => string;
   };
   let { icon: RowIcon, label, value, unit, detail, trend = null, format }: Props = $props();
-  const missing = $derived(value === "–");
+  const missing = $derived(value === "N/A");
 </script>
 
 <div class="flex items-center gap-3.5 border-t border-line py-3.5 first:border-0">
@@ -27,5 +27,5 @@
   <div class="w-20 shrink-0">
     {#if trend}<RangeBar value={trend.value} low={trend.low} high={trend.high} tone={trend.tone} {format} />{/if}
   </div>
-  <p class="figures min-w-[5.5rem] shrink-0 text-right whitespace-nowrap text-[21px] leading-none {missing ? 'text-faint' : ''}">{value}{#if unit && !missing}<span class="ml-1 font-sans text-xs font-medium text-faint">{unit}</span>{/if}</p>
+  <p class="figures min-w-[5.5rem] shrink-0 text-right whitespace-nowrap leading-none {missing ? 'text-sm text-faint' : 'text-[21px]'}">{value}{#if unit && !missing}<span class="ml-1 font-sans text-xs font-medium text-faint">{unit}</span>{/if}</p>
 </div>

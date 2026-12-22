@@ -50,8 +50,8 @@ export function overviewTiles(d: ActivityData): Tile[] {
   if (ski) tiles.push({ label: "Vertical drop", value: formatInt(ski.dropM), unit: "m", detail: a.maxElevationM != null ? `from ${formatInt(a.maxElevationM)} m at the highest` : null });
   else if (field) tiles.push({ label: "Sprints", value: String(field.sprints), detail: `above ${SPRINT_KMH} km/h` });
   else if (a.elevationGainM != null) tiles.push({ label: "Elevation", value: `+${formatInt(a.elevationGainM)}`, unit: "m", detail: a.elevationLossM != null ? `−${formatInt(a.elevationLossM)} m` : null });
-  tiles.push({ label: "Heart rate", value: a.avgHr != null ? String(a.avgHr) : "–", unit: "bpm", detail: a.maxHr ? `max ${a.maxHr}` : null });
-  tiles.push({ label: "Load", value: a.trainingLoad != null ? String(Math.round(a.trainingLoad)) : "–", detail: a.aerobicEffect != null ? `Aerobic effect ${a.aerobicEffect.toFixed(1)}` : null });
+  tiles.push({ label: "Heart rate", value: a.avgHr != null ? String(a.avgHr) : "N/A", unit: "bpm", detail: a.maxHr ? `max ${a.maxHr}` : null });
+  tiles.push({ label: "Load", value: a.trainingLoad != null ? String(Math.round(a.trainingLoad)) : "N/A", detail: a.aerobicEffect != null ? `Aerobic effect ${a.aerobicEffect.toFixed(1)}` : null });
   return tiles;
 }
 
@@ -61,7 +61,7 @@ export function hrZones(a: Activity, profile: HeartRateProfile | null): Zone[] |
   const floors = profile?.zoneFloors ?? [];
   return (JSON.parse(a.hrZonesS) as number[]).map((secs, i) => {
     const from = floors[i], next = floors[i + 1];
-    return { label: `Zone ${i + 1}`, secs, range: from == null ? undefined : i < 4 && next != null ? `${from}–${next - 1} bpm` : `${from}+ bpm` };
+    return { label: `Zone ${i + 1}`, secs, range: from == null ? undefined : i < 4 && next != null ? `${from} to ${next - 1} bpm` : `${from}+ bpm` };
   });
 }
 
@@ -171,7 +171,7 @@ function speedGroup(d: ActivityData): StatGroup {
         ["Distance per minute", field.metresPerMin, formatInt, "m", "Breaks included. Compare it between matches."],
       ),
     ],
-    zones: field.bandsS.map((secs, i) => ({ label: names[i]!, secs, range: SPEED_BANDS[i + 1] ? `${SPEED_BANDS[i]}–${SPEED_BANDS[i + 1]} km/h` : `${SPEED_BANDS[i]}+ km/h` })),
+    zones: field.bandsS.map((secs, i) => ({ label: names[i]!, secs, range: SPEED_BANDS[i + 1] ? `${SPEED_BANDS[i]} to ${SPEED_BANDS[i + 1]} km/h` : `${SPEED_BANDS[i]}+ km/h` })),
   };
 }
 
@@ -215,7 +215,7 @@ function analysisRows(a: Activity, m: ActivityMetrics | null): StatRow[] {
     : (drift ?? 0) < 5
       ? "Under 5 %: heart rate held steady for the pace, the aerobic base carried the run."
       : "Over 5 %: heart rate crept up for the same pace (heat, fatigue, or a run beyond your current endurance).";
-  const zone2 = m?.z2Zone ? (JSON.parse(m.z2Zone) as number[]).join("–") : "";
+  const zone2 = m?.z2Zone ? (JSON.parse(m.z2Zone) as number[]).join(" to ") : "";
   return rows(
     ["Speed per heartbeat", a.sport === "other" ? null : efficiency(stats), (v) => v.toFixed(2), "m", "Grade-adjusted pace ÷ average heart rate. Compare it between similar runs: higher is fitter."],
     ["Cardiac drift", drift, (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}`, "%", driftNote],

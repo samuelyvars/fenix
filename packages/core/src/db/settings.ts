@@ -7,6 +7,8 @@ import { settings } from "./schema.ts";
 
 /** Known settings and their types. */
 export type Settings = {
+  /** Whether the first-launch setup has been completed or skipped. */
+  onboardingComplete: boolean;
   /** Expiry date of the Personal API key (YYYY-MM-DD), entered by the user. */
   apiKeyExpiresOn: string;
   /** Last Garmin token obtained (JWT, valid 24 h). */

@@ -97,7 +97,7 @@
               {:else if d.state?.backfilledFrom}
                 back to {formatDay(d.state.backfilledFrom)}…
               {:else}
-                –
+                N/A
               {/if}
             </td>
             <td class="w-16 py-1.5 text-right tabular-nums">{d.rows}</td>

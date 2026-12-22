@@ -19,7 +19,7 @@ const PLACES: [&str; 7] = [
 ];
 const TIMEOUT: Duration = Duration::from_secs(300);
 
-fn find(home: &Path) -> Option<PathBuf> {
+pub(crate) fn find(home: &Path) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     PLACES
         .iter()

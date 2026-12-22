@@ -112,13 +112,13 @@
     { label: "Effort-km", pick: (t: ReturnType<typeof totals>) => t.effortKm, fmt: (v: number) => formatInt(v) },
     { label: "Load", pick: (t: ReturnType<typeof totals>) => t.load, fmt: (v: number) => formatInt(v) },
   ];
-  const delta = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : "−"}${Math.round((Math.abs(a - b) / b) * 100)} %` : a > 0 ? "new" : "–");
+  const delta = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : "−"}${Math.round((Math.abs(a - b) / b) * 100)} %` : a > 0 ? "new" : "N/A");
 
   const fv = $derived(now ? formVerdict(now.form) : null);
   const rv = $derived(now ? ratioVerdict(now.ratio) : null);
   const toneClass = (v: Verdict | null) => (!v ? "text-muted" : v.tone === "good" ? "text-good" : v.tone === "warn" ? "text-warn" : v.tone === "bad" ? "text-bad" : "text-ink");
-  const r0 = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
-  const signed = (v: number | null | undefined) => (v == null ? "–" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
+  const r0 = (v: number | null | undefined) => (v == null ? "N/A" : String(Math.round(v)));
+  const signed = (v: number | null | undefined) => (v == null ? "N/A" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
 
   // ---- the day shown ----
   const day = watchDay();
@@ -155,10 +155,10 @@
     {:else}
     <Card>
       <div class="-mt-3">
-        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "–"} trend={v.trends.lowZones} format={hm} />
-        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "–"} trend={v.trends.highZones} format={hm} />
-        <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "–"} trend={v.trends.load} />
-        <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "–"} unit="m" trend={v.trends.ascent} />
+        <MetricRow icon={HeartPulse} label="Zones 1 to 3" value={e.lowZonesS ? hm(e.lowZonesS) : "N/A"} trend={v.trends.lowZones} format={hm} />
+        <MetricRow icon={Zap} label="Zones 4 and 5" value={e.highZonesS ? hm(e.highZonesS) : "N/A"} trend={v.trends.highZones} format={hm} />
+        <MetricRow icon={Flame} label="Training load" value={e.load ? String(Math.round(e.load)) : "N/A"} trend={v.trends.load} />
+        <MetricRow icon={Mountain} label="Elevation gain" value={e.ascentM ? formatInt(e.ascentM) : "N/A"} unit="m" trend={v.trends.ascent} />
         <MetricRow icon={Footprints} label="Steps" value={formatInt(d?.steps)}
           detail={d?.intensityModerateMin != null || d?.intensityVigorousMin != null ? `${(d.intensityModerateMin ?? 0) + (d.intensityVigorousMin ?? 0)} intensity minutes, ${d.intensityVigorousMin ?? 0} vigorous` : undefined} trend={v.trends.steps} />
       </div>
@@ -200,7 +200,7 @@
       </div>
       <div class="panel px-6 py-5">
         <p class="text-[13px] text-muted">Load ratio</p>
-        <p class="figures mt-2 text-[28px] leading-none">{now.ratio != null ? now.ratio.toFixed(2) : "–"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
+        <p class="figures mt-2 text-[28px] leading-none">{now.ratio != null ? now.ratio.toFixed(2) : "N/A"}<span class="ml-2 text-sm font-medium {toneClass(rv)}">{rv?.label ?? ""}</span></p>
         <p class="mt-2 text-xs text-muted">{rv?.text ?? "Needs at least 4 sessions in the last 4 weeks."}</p>
       </div>
     </div>
@@ -248,7 +248,7 @@
             { kind: "band", label: "Steady (0.8 to 1.3)", color: COLORS.context, lo: constant(0.8), hi: constant(1.3) },
             { kind: "line", label: "Load ratio", color: COLORS.strain, values: ratio },
           ]}
-          tooltip={(i) => [{ label: ratio[i] != null ? ratioVerdict(ratio[i])!.label : "", value: ratio[i] != null ? ratio[i]!.toFixed(2) : "–", color: COLORS.strain }]}
+          tooltip={(i) => [{ label: ratio[i] != null ? ratioVerdict(ratio[i])!.label : "", value: ratio[i] != null ? ratio[i]!.toFixed(2) : "N/A", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Last 7 days ÷ weekly average of the last 4 weeks, shown from 4 sessions in those weeks. Above 1.5: injury risk rises.</p>
       </Card>
@@ -298,7 +298,7 @@
           ariaLabel="Speed per heartbeat on steady road runs"
           yFormat={(v) => v.toFixed(2)}
           layers={[{ kind: "line", label: "Metres per heartbeat", color: COLORS.strain, values: eff, bridge: dates.length }]}
-          tooltip={(i) => [{ label: "m per heartbeat", value: eff[i] != null ? eff[i]!.toFixed(2) : "–", color: COLORS.strain }]}
+          tooltip={(i) => [{ label: "m per heartbeat", value: eff[i] != null ? eff[i]!.toFixed(2) : "N/A", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">
           Steady road runs: grade-adjusted pace ÷ heart rate ({steadyRoad.length} runs). Going up means the same heart rate carries you further: aerobic fitness improves.
@@ -311,7 +311,7 @@
           ariaLabel="VO2 max"
           yFormat={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
           layers={[{ kind: "line", label: "VO2 max", color: COLORS.strain, values: vo2Slots, bridge: dates.length }]}
-          tooltip={(i) => [{ label: "VO2 max", value: vo2Slots[i] != null ? vo2Slots[i]!.toFixed(1) : "–", color: COLORS.strain }]}
+          tooltip={(i) => [{ label: "VO2 max", value: vo2Slots[i] != null ? vo2Slots[i]!.toFixed(1) : "N/A", color: COLORS.strain }]}
         />
         <p class="mt-3 text-xs text-faint">Garmin's running estimate{vo2Latest ? `: ${vo2Latest.value.toFixed(1)} on ${formatShortDay(vo2Latest.date)}` : ""}.</p>
       </Card>
@@ -349,7 +349,7 @@
             ] as row (row.label)}
               <tr class="border-t border-line first:border-0">
                 <td class="py-2 text-muted">{row.label}</td>
-                <td class="py-2 text-right font-semibold">{row.r ? row.v(row.r.value) : "–"}</td>
+                <td class="py-2 text-right font-semibold">{row.r ? row.v(row.r.value) : "N/A"}</td>
                 <td class="py-2 pl-4 text-right">
                   {#if row.r}<a href="/activities/{row.r.activity.id}" class="text-muted hover:text-accent">{formatShortDay(row.r.activity.date)}</a>{/if}
                 </td>
@@ -362,8 +362,9 @@
     </div>
 
     <Card title="Compared with before">
-      <div class="grid grid-cols-1 gap-8 lg:grid-cols-2">
-        {#each comparisons as c (c.title)}
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {#each comparisons as c, i (c.title)}
+          <div class={i > 0 ? "border-t border-white/12 pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6" : "min-w-0"}>
           <table class="w-full text-sm">
             <thead class="text-left text-[11px] text-muted">
               <tr>
@@ -384,6 +385,7 @@
               {/each}
             </tbody>
           </table>
+          </div>
         {/each}
       </div>
     </Card>

@@ -95,16 +95,16 @@
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-muted">Sleep debt</dt>
             <dd class="figures text-[22px]">
-              {#if s.debtMin == null}–{:else if s.debtMin <= 0}<span class="text-good">none</span>{:else}{formatDuration(s.debtMin * 60)}{/if}
+              {#if s.debtMin == null}N/A{:else if s.debtMin <= 0}<span class="text-good">none</span>{:else}{formatDuration(s.debtMin * 60)}{/if}
             </dd>
           </div>
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-muted">Bedtime</dt>
-            <dd class="figures text-[22px]">{s.bed ? s.bed.usual : "–"}{#if s.bed}<span class="ml-1.5 font-sans text-xs text-faint">± {s.bed.spreadMin} min</span>{/if}</dd>
+            <dd class="figures text-[22px]">{s.bed ? s.bed.usual : "N/A"}{#if s.bed}<span class="ml-1.5 font-sans text-xs text-faint">± {s.bed.spreadMin} min</span>{/if}</dd>
           </div>
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-muted">Wake-up</dt>
-            <dd class="figures text-[22px]">{s.wake ? s.wake.usual : "–"}{#if s.wake}<span class="ml-1.5 font-sans text-xs text-faint">± {s.wake.spreadMin} min</span>{/if}</dd>
+            <dd class="figures text-[22px]">{s.wake ? s.wake.usual : "N/A"}{#if s.wake}<span class="ml-1.5 font-sans text-xs text-faint">± {s.wake.spreadMin} min</span>{/if}</dd>
           </div>
         </dl>
         <p class="mt-4 text-xs text-faint">

@@ -93,11 +93,11 @@
     { label: "Load", value: formatInt(t.load), unit: "", now: t.load, avg: avg((x) => x.load), fmt: (v: number) => formatInt(v), extra: "" },
   ]);
   const change = (now: number, avg: number) => (avg > 0 ? `${now >= avg ? "+" : "−"}${Math.round((Math.abs(now - avg) / avg) * 100)} %` : "");
-  const signed = (v: number | null | undefined) => (v == null ? "–" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
+  const signed = (v: number | null | undefined) => (v == null ? "N/A" : `${v > 0.5 ? "+" : ""}${Math.round(v)}`);
   const title = $derived(week === thisWeek ? "This week" : week === addDays(thisWeek, -7) ? "Last week" : week === addDays(thisWeek, 7) ? "Next week" : `Week of ${formatShortDay(week)}`);
 </script>
 
-<PageHeader title={title} subtitle="{formatShortDay(week)} – {formatShortDay(end)}">
+<PageHeader title={title} subtitle="{formatShortDay(week)} to {formatShortDay(end)}">
   <div class="flex items-center gap-1">
     <button class="rounded-full bg-white/[0.06] p-2 text-muted hover:text-ink" aria-label="Previous week" onclick={() => (week = addDays(week, -7))}>
       <ChevronLeft size={16} />
@@ -163,7 +163,6 @@
               {/each}
               {#if !d.sessions.length && !d.acts.length}
                 <div class="flex items-center gap-2 text-sm text-faint">
-                  <span class="h-px w-3 shrink-0 bg-white/25"></span>
                   {d.date < today ? "No activity recorded" : "No session planned"}
                 </div>
               {/if}
@@ -173,7 +172,7 @@
       </div>
     </Card>
 
-    <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 {races.length ? '' : 'xl:grid-cols-3'}">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 {races.length ? '' : 'xl:grid-cols-3'}">
       <Card title="Plan">
         {#if work.length}
           <div class="grid grid-cols-2 gap-4">

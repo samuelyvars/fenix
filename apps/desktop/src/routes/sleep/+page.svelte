@@ -117,7 +117,7 @@
   <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
       <Ring size={280} label={v.sleep ? "Of your need" : "No night"} fill={v.sleep ? v.sleep.performance / 100 : null} color={COLORS.sleep}
-        value={v.sleep ? String(v.sleep.performance) : "–"} unit={v.sleep ? "%" : undefined}
+        value={v.sleep ? String(v.sleep.performance) : "N/A"} unit={v.sleep ? "%" : undefined}
         ariaLabel={v.sleep ? `Slept ${v.sleep.performance} % of the need` : "No night recorded"} />
     </div>
     {#if night && v.sleep}
@@ -125,13 +125,13 @@
         <div class="-mt-3">
           <MetricRow icon={Moon} label="Asleep" value={hm(night.sleepS)} detail="{formatClock(night.startLocal)} to {formatClock(night.endLocal)}" trend={v.trends.asleep} format={hm} />
           <MetricRow icon={AlarmClock} label="Needed" value={hm(v.sleep.needMin * 60)} detail={night.needMin ? "Garmin's estimate for that night" : "8 h by default"} />
-          <MetricRow icon={Star} label="Garmin score" value={night.score == null ? "–" : String(night.score)} trend={v.trends.sleepScore} />
-          <MetricRow icon={Percent} label="Efficiency" value={v.sleep.efficiency == null ? "–" : String(v.sleep.efficiency)} unit="%" detail="Time asleep out of time in bed" trend={v.trends.efficiency} />
-          <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "–"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
+          <MetricRow icon={Star} label="Garmin score" value={night.score == null ? "N/A" : String(night.score)} trend={v.trends.sleepScore} />
+          <MetricRow icon={Percent} label="Efficiency" value={v.sleep.efficiency == null ? "N/A" : String(v.sleep.efficiency)} unit="%" detail="Time asleep out of time in bed" trend={v.trends.efficiency} />
+          <MetricRow icon={Wind} label="Breathing" value={night.respirationAvg?.toFixed(1) ?? "N/A"} unit="/min" trend={v.trends.respiration} format={(x) => x.toFixed(1)} />
           {#if habits}
             <MetricRow icon={Hourglass} label="Sleep debt" detail="Your need minus your sleep, {habits.nights === 7 ? 'over the last 7 nights' : `${count(habits.nights, 'night')} recorded in the last 7`}"
-              value={habits.debtMin == null ? "–" : habits.debtMin <= 0 ? "none" : hm(habits.debtMin * 60)} />
-            <MetricRow icon={Clock} label="Bedtime" value={habits.bed?.usual ?? "–"}
+              value={habits.debtMin == null ? "N/A" : habits.debtMin <= 0 ? "none" : hm(habits.debtMin * 60)} />
+            <MetricRow icon={Clock} label="Bedtime" value={habits.bed?.usual ?? "N/A"}
               detail={habits.bed ? `± ${habits.bed.spreadMin} min over your last nights${habits.wake ? `, up at ${habits.wake.usual} ± ${habits.wake.spreadMin}` : ""}` : "Needs 4 nights in the last 60 days"} />
           {/if}
         </div>
@@ -161,7 +161,7 @@
             <span class="h-2 overflow-hidden rounded-full bg-white/10">
               <span class="block h-full animate-grow-x rounded-full transition-[width] duration-500 ease-soft" style="width: {((x.s ?? 0) / longest) * 100}%; background: {x.awake ? COLORS.faint : COLORS.sleep}"></span>
             </span>
-            <span class="figures text-right text-[17px]">{x.s == null ? "–" : hm(x.s)}</span>
+            <span class="figures text-right text-[17px]">{x.s == null ? "N/A" : hm(x.s)}</span>
             <span class="text-right text-xs text-faint">{x.awake || x.s == null ? "" : `${Math.round((x.s / night.sleepS) * 100)} %`}</span>
           </div>
         {/each}
@@ -282,8 +282,8 @@
                   <td class="py-1.5 text-right text-muted">{formatDuration(n.lightS)}</td>
                   <td class="py-1.5 text-right text-muted">{formatDuration(n.remS)}</td>
                   <td class="py-1.5 text-right text-muted">{formatDuration(n.awakeS)}</td>
-                  <td class="py-1.5 text-right">{n.score ?? "–"}</td>
-                  <td class="py-1.5 text-right text-muted">{n.respirationAvg ?? "–"}</td>
+                  <td class="py-1.5 text-right">{n.score ?? "N/A"}</td>
+                  <td class="py-1.5 text-right text-muted">{n.respirationAvg ?? "N/A"}</td>
                 </tr>
               {/each}
             </tbody>

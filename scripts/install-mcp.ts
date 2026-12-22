@@ -22,7 +22,11 @@ if (!codex) {
   process.exit(1);
 }
 
-const result = spawnSync(codex, ["mcp", "add", "fenix", "--", node, server], { stdio: "inherit" });
+const bundled = "/Applications/Fenix.app/Contents/MacOS/fenix-mcp";
+const args = existsSync(bundled)
+  ? ["mcp", "add", "fenix", "--env", `FENIX_DB=${join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db")}`, "--", bundled]
+  : ["mcp", "add", "fenix", "--", node, server];
+const result = spawnSync(codex, args, { stdio: "inherit" });
 if (result.error || result.status !== 0) {
   console.error(result.error?.message ?? "Could not register the Fenix MCP server.");
   process.exit(result.status ?? 1);

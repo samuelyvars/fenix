@@ -47,7 +47,7 @@
     {/if}
   </svg>
   <div class="absolute inset-0 grid place-content-center text-center">
-    <p class="figures leading-none {fill === null ? 'text-faint' : ''}" style="font-size: {size * 0.27}px">
+    <p class="figures leading-none {fill === null ? 'text-faint' : ''}" style="font-size: {size * (fill === null && value === "N/A" ? 0.16 : 0.27)}px">
       {value}{#if unit}<span style="font-size: 0.5em; margin-left: 0.04em">{unit}</span>{/if}
     </p>
     {#if label}<p class="eyebrow mt-2.5 text-muted">{label}</p>{/if}

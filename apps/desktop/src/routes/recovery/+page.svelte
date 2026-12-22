@@ -96,7 +96,7 @@
   const leftOutRhr = $derived(days.filter((d) => d.daily?.hrResting != null && d.restingHr == null).length);
 
   const slotLabel = $derived(s?.unit === "week" ? "weekly avg" : "");
-  const r = (v: number | null | undefined) => (v == null ? "–" : String(Math.round(v)));
+  const r = (v: number | null | undefined) => (v == null ? "N/A" : String(Math.round(v)));
 
   // ---- the day shown ----
   const day = watchDay();
@@ -119,7 +119,7 @@
   <Glow lights={[{ color, x: 24, strength: today == null ? 0 : v.recovery.night ? 1 : 0.6 }]} />
   <section class="mb-4 grid items-center gap-10 lg:grid-cols-[5fr_6fr]">
     <div class="grid justify-items-center py-2">
-      <Ring size={280} label="Recovery" fill={today == null ? null : today / 100} {color} value={today == null ? "–" : String(today)} unit={today == null ? undefined : "%"}
+      <Ring size={280} label="Recovery" fill={today == null ? null : today / 100} {color} value={today == null ? "N/A" : String(today)} unit={today == null ? undefined : "%"}
         partial={!v.recovery.night} ariaLabel={today == null ? "No recovery score" : `Recovery ${today} %, ${v.recovery.band!.label}`} />
       {#if partialNote(v.recovery)}
         <p class="mt-3 max-w-[34ch] text-center text-xs text-faint">Partial score, {partialNote(v.recovery)}: the other measures carry it.</p>
@@ -130,8 +130,8 @@
         <MetricRow icon={Activity} label="HRV" value={r(v.health.hrv?.lastNightAvg)} unit="ms" detail={factor("hrv").detail} trend={v.trends.hrv} />
         <MetricRow icon={HeartPulse} label="Resting HR" value={r(v.health.restingHr)} unit="bpm" detail={factor("rhr").detail} trend={v.trends.restingHr} />
         <MetricRow icon={Moon} label="Sleep" value={r(v.sleep?.performance)} unit="%" detail={factor("sleep").detail} trend={v.trends.sleepPerformance} />
-        <MetricRow icon={Dumbbell} label="Training load" value={v.load?.ratio?.toFixed(2) ?? "–"} detail={factor("load").detail} />
-        <MetricRow icon={Gauge} label="Stress, day before" value={factor("stress").score == null ? "–" : factor("stress").detail.match(/\d+/)![0]} detail={factor("stress").detail} />
+        <MetricRow icon={Dumbbell} label="Training load" value={v.load?.ratio?.toFixed(2) ?? "N/A"} detail={factor("load").detail} />
+        <MetricRow icon={Gauge} label="Stress, day before" value={factor("stress").score == null ? "N/A" : factor("stress").detail.match(/\d+/)![0]} detail={factor("stress").detail} />
       </div>
       <TrendKey />
     </Card>
@@ -139,7 +139,7 @@
   <Tip items={[v?.messages.recovery]} />
   {#if v.heartRate}
     {@const hr = v.heartRate}
-    <Card title="Heart rate" aside="{hr.minHr ?? '–'} to {hr.maxHr ?? '–'} bpm · watch worn {formatDuration(hr.wornS)}" class="mt-4">
+    <Card title="Heart rate" aside="{hr.minHr ?? 'N/A'} to {hr.maxHr ?? 'N/A'} bpm · watch worn {formatDuration(hr.wornS)}" class="mt-4">
       <HeartRateDayChart day={hr} activities={v.activities} restingHr={v.health.restingHr} />
       <p class="mt-3 text-xs text-faint">Every 2 minutes while the watch was worn, nothing while it was off{v.activities.length ? ". Activities are shaded in blue" : ""}.</p>
     </Card>
@@ -194,7 +194,7 @@
           [
             hrvNight[i] != null && { label: `nightly ${slotLabel}`.trim(), value: `${r(hrvNight[i])} ms`, color: COLORS.vital },
             hrvWeek[i] != null && { label: "7-night avg", value: `${r(hrvWeek[i])} ms`, color: COLORS.vital },
-            bandLo[i] != null && { label: "balanced range", value: `${r(bandLo[i])}–${r(bandHi[i])}`, color: COLORS.faint, key: "rect" as const },
+            bandLo[i] != null && { label: "balanced range", value: `${r(bandLo[i])} to ${r(bandHi[i])}`, color: COLORS.faint, key: "rect" as const },
           ].filter((x) => !!x)}
       />
       <p class="mt-3 text-xs text-faint">Milliseconds, measured during sleep. Garmin sets the balanced range after about 3 weeks of nights.</p>
@@ -208,7 +208,7 @@
           height={200}
           ariaLabel="Resting heart rate on days with a recorded night"
           layers={[
-            ...(rhrRange ? [{ kind: "band" as const, label: `Usual ${r(rhrRange.low)}–${r(rhrRange.high)}`, color: COLORS.muted, lo: rhr.map(() => rhrRange.low), hi: rhr.map(() => rhrRange.high) }] : []),
+            ...(rhrRange ? [{ kind: "band" as const, label: `Usual ${r(rhrRange.low)} to ${r(rhrRange.high)}`, color: COLORS.muted, lo: rhr.map(() => rhrRange.low), hi: rhr.map(() => rhrRange.high) }] : []),
             ...(s.unit === "day" ? [{ kind: "line" as const, label: "Morning", color: COLORS.vital, values: rhr, dots: true }] : []),
             { kind: "line" as const, label: s.unit === "day" ? "7-day average" : "Weekly average", color: COLORS.vital, values: s.unit === "day" ? rhrAvg7 : rhr, bridge: 3 },
           ]}
@@ -258,7 +258,7 @@
           layers={[{ kind: "stack", fade: true, series: [{ label: "Average stress", color: COLORS.vital, values: stress }] }]}
           tooltip={(i) => (stress[i] == null ? [] : [{ label: `average stress ${slotLabel}`.trim(), value: r(stress[i]) }])}
         />
-        <p class="mt-3 text-xs text-faint">Garmin stress level (0–100) averaged over the day, on days worn 12 h or more.</p>
+        <p class="mt-3 text-xs text-faint">Garmin stress level (0 to 100) averaged over the day, on days worn 12 h or more.</p>
       </Card>
 
       <Card title="Watch wear">
@@ -298,12 +298,12 @@
               {#each dayRows.shown as d (d.date)}
                 <tr class="border-t border-line">
                   <td class="py-1.5 text-muted">{formatShortDay(d.date)}</td>
-                  <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "–"}</td>
-                  <td class="py-1.5 text-right text-muted">{d.hrv?.weeklyAvg ?? "–"}</td>
-                  <td class="py-1.5 text-right">{d.restingHr ?? "–"}</td>
-                  <td class="py-1.5 text-right">{d.fullDay && d.daily?.bodyBatteryMin != null ? `${d.daily.bodyBatteryMin}–${d.daily.bodyBatteryMax}` : "–"}</td>
-                  <td class="py-1.5 text-right">{d.fullDay ? (d.daily?.stressAvg ?? "–") : "–"}</td>
-                  <td class="py-1.5 text-right text-muted">{d.wornMin != null ? formatDuration(d.wornMin * 60) : "–"}</td>
+                  <td class="py-1.5 text-right font-medium">{d.hrv?.lastNightAvg ?? "N/A"}</td>
+                  <td class="py-1.5 text-right text-muted">{d.hrv?.weeklyAvg ?? "N/A"}</td>
+                  <td class="py-1.5 text-right">{d.restingHr ?? "N/A"}</td>
+                  <td class="py-1.5 text-right">{d.fullDay && d.daily?.bodyBatteryMin != null ? `${d.daily.bodyBatteryMin} to ${d.daily.bodyBatteryMax}` : "N/A"}</td>
+                  <td class="py-1.5 text-right">{d.fullDay ? (d.daily?.stressAvg ?? "N/A") : "N/A"}</td>
+                  <td class="py-1.5 text-right text-muted">{d.wornMin != null ? formatDuration(d.wornMin * 60) : "N/A"}</td>
                 </tr>
               {/each}
             </tbody>

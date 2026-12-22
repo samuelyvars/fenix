@@ -3,19 +3,28 @@
   import { onMount, type Snippet } from "svelte";
   import { page } from "$app/state";
   import { isTauri } from "@tauri-apps/api/core";
-  import { getSetting } from "@fenix/core";
+  import { getSetting, setSetting } from "@fenix/core";
   import { NAV, SETTINGS_NAV } from "$lib/nav";
   import { getDb } from "$lib/db";
-  import { appState } from "$lib/state.svelte";
+  import { appState, DEMO } from "$lib/state.svelte";
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
   import { startBackground } from "$lib/background.svelte";
   import { log, logUncaught } from "$lib/log";
   import { syncNow, syncStatus } from "$lib/sync.svelte";
+  import Onboarding from "$lib/components/Onboarding.svelte";
   import Pill from "$lib/components/Pill.svelte";
   import { RefreshCw } from "@lucide/svelte";
 
   let { children }: { children: Snippet } = $props();
   const native = isTauri();
+  let startupReady = $state(!native);
+
+  async function finishSetup() {
+    const { db } = await getDb();
+    await setSetting(db, "onboardingComplete", true);
+    appState.showOnboarding = false;
+    void startBackground().catch((e) => (appState.dbError = errorMessage(e)));
+  }
 
   // Any database error a screen shows goes in the log as well.
   $effect(() => {
@@ -28,9 +37,18 @@
     try {
       const { db } = await getDb();
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");
-      await startBackground();
+      const complete = await getSetting(db, "onboardingComplete");
+      const previousSync = await getSetting(db, "lastSync");
+      if (!DEMO && complete !== true && !previousSync?.ok) {
+        appState.showOnboarding = true;
+      } else {
+        if (!DEMO && complete !== true) await setSetting(db, "onboardingComplete", true);
+        void startBackground().catch((e) => (appState.dbError = errorMessage(e)));
+      }
     } catch (e) {
       appState.dbError = errorMessage(e);
+    } finally {
+      startupReady = true;
     }
   });
 
@@ -80,6 +98,11 @@
   </a>
 {/snippet}
 
+{#if !startupReady}
+  <div class="grid h-screen place-items-center text-sm text-muted">Opening Fenix…</div>
+{:else if appState.showOnboarding}
+  <Onboarding onFinish={finishSetup} />
+{:else}
 <div class="flex h-screen">
   <!-- Rail -->
   <nav class="panel relative mt-11 mb-3 ml-3 flex w-[80px] shrink-0 flex-col gap-1 py-3" data-tauri-drag-region>
@@ -135,3 +158,5 @@
     </div>
   </main>
 </div>
+
+{/if}

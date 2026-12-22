@@ -33,7 +33,7 @@ export function formatAgo(iso: string, now = Date.now()): string {
 
 /** Seconds → "7 h 12", or "48 min" under an hour. */
 export function formatDuration(seconds: number | null | undefined): string {
-  if (seconds == null) return "–";
+  if (seconds == null) return "N/A";
   const min = Math.round(seconds / 60);
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
@@ -50,14 +50,14 @@ export function formatShortDay(isoDate: string, now = new Date(), withWeekday = 
 }
 
 /** Local time "YYYY-MM-DDTHH:MM:SS" → "23:40". */
-export const formatClock = (local: string | null | undefined) => (local ? local.slice(11, 16) : "–");
+export const formatClock = (local: string | null | undefined) => (local ? local.slice(11, 16) : "N/A");
 
 /** Integer with thousands separator: 12,840. */
-export const formatInt = (v: number | null | undefined) => (v == null ? "–" : Math.round(v).toLocaleString("en-GB"));
+export const formatInt = (v: number | null | undefined) => (v == null ? "N/A" : Math.round(v).toLocaleString("en-GB"));
 
 /** Seconds → "1:02:15", or "48:10" under an hour. */
 export function formatHms(seconds: number | null | undefined): string {
-  if (seconds == null) return "–";
+  if (seconds == null) return "N/A";
   const s = Math.round(seconds);
   const [h, m, sec] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60];
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
@@ -65,16 +65,16 @@ export function formatHms(seconds: number | null | undefined): string {
 
 /** Seconds per km → "5:12" */
 export function formatPace(secPerKm: number | null | undefined): string {
-  if (secPerKm == null || !Number.isFinite(secPerKm)) return "–";
+  if (secPerKm == null || !Number.isFinite(secPerKm)) return "N/A";
   const s = Math.round(secPerKm);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 /** m/s → "26.8" (km/h). */
-export const formatSpeed = (mps: number | null | undefined) => (mps == null ? "–" : (mps * 3.6).toFixed(1));
+export const formatSpeed = (mps: number | null | undefined) => (mps == null ? "N/A" : (mps * 3.6).toFixed(1));
 
 /** Metres → "10.24" (km, 2 decimals under 100 km). */
-export const formatKm = (m: number | null | undefined, digits = 2) => (m == null ? "–" : (m / 1000).toFixed(digits));
+export const formatKm = (m: number | null | undefined, digits = 2) => (m == null ? "N/A" : (m / 1000).toFixed(digits));
 
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;

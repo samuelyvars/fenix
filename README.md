@@ -73,7 +73,9 @@ Every figure is compared with **your own normal range**, where 8 of your last re
 
 The formulas are in [How Fenix works](docs/how-it-works.md).
 
-## Requirements
+## Build requirements
+
+These are needed when compiling from source. The installed Mac app includes the MCP server and its Node runtime.
 
 | Component | Minimum version | Notes |
 | --------- | --------------- | ----- |
@@ -92,21 +94,23 @@ npm install
 npm run app:install
 ```
 
-The script builds the app and installs it in `/Applications/Fenix.app`.
+The script builds the app (including the standalone MCP executable) and installs it in `/Applications/Fenix.app`.
 
 ### First launch
 
-1. Create your key on [Garmin Connect → Personal API](https://connect.garmin.com/app/settings/personalApiToken)
-2. Paste it in **Settings**, with its expiry date to be reminded 10 days before
-3. Wait a few minutes while Fenix imports your whole history
+Fenix opens a setup assistant when you start it for the first time:
+
+1. Create your [Garmin Personal API key](https://connect.garmin.com/app/settings/personalApiToken), paste it in Fenix, and test the connection. Add its expiry date if you want a renewal reminder.
+2. Optionally install/sign in to ChatGPT for Mac, connect the built-in coach, and enable daily GPT messages.
+3. Open the dashboard and let Fenix import your Garmin history.
+
+You can revisit the assistant from **Settings → Setup assistant** at any time.
 
 ### Connect the coach (optional)
 
-```bash
-npm run mcp:install
-```
+Open Fenix **Settings → OpenAI & coach → Connect**. The app registers the server embedded in Fenix.app with Codex. The Mac app ships with its own local MCP runtime, so the coach works without a Node installation or source checkout.
 
-In the ChatGPT desktop app, open **Settings → MCP servers**, check that `fenix` is enabled, and select **Restart**. Start a local Codex chat and ask *"How am I doing today?"* or *"Plan my week"*. The same server is available in the Codex CLI.
+In the ChatGPT desktop app, open **Settings → MCP servers**, check that `fenix` is enabled, and select **Restart** if needed. Start a local Codex chat and ask *"How am I doing today?"* or *"Plan my week"*. The same server is available in the Codex CLI.
 See [the coach's tools](docs/coach.md).
 
 ## Your data

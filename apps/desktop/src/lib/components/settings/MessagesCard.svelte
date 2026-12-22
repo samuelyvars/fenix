@@ -4,6 +4,7 @@
   import { getSetting, setSetting, type Settings } from "@fenix/core";
   import Card from "../Card.svelte";
   import AiMark from "../AiMark.svelte";
+  import CoachConnection from "./CoachConnection.svelte";
   import Switch from "../Switch.svelte";
   import { getDb } from "$lib/db";
   import { formatDateTime } from "$lib/format";
@@ -24,8 +25,9 @@
   }
 </script>
 
-<Card title="OpenAI messages" class="flex min-w-0 flex-col">
-  <div class="flex items-center justify-between gap-3 rounded-2xl bg-black/20 px-3 py-3">
+<Card title="OpenAI & coach" class="flex min-w-0 flex-col">
+  <CoachConnection />
+  <div class="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-black/20 px-3 py-3">
     <div class="flex min-w-0 items-center gap-1.5">
       <span class="grid size-10 shrink-0 place-items-center rounded-full bg-white/[0.06]"><AiMark size={24} /></span>
       <div class="min-w-0">

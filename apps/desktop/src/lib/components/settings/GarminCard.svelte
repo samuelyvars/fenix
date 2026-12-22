@@ -10,6 +10,8 @@
   import { daysUntil, dmyToIso, errorMessage, formatDateTime, isoToDmy } from "$lib/format";
   import { reloadOnSync } from "./reload.svelte";
 
+  let { onConnection }: { onConnection?: (connected: boolean) => void } = $props();
+
   const KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken";
   const native = isTauri();
   const TONES = { good: "bg-good", warn: "bg-warn", bad: "bg-bad" } as const;
@@ -36,6 +38,7 @@
     lastCheck = await getSetting(db, "lastConnectionCheck");
     expiresOn = (await getSetting(db, "apiKeyExpiresOn")) ?? "";
     expiresInput = isoToDmy(expiresOn);
+    onConnection?.(keyStatus.exists && !!lastCheck?.ok);
   }
   reloadOnSync(load);
 

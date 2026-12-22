@@ -26,7 +26,7 @@
     {/if}
   </div>
   <p class="figures mt-3 text-[30px] leading-none {m.recent == null ? 'text-faint' : ''}">
-    {m.recent == null ? "–" : fmt(m.recent)}{#if info.unit && m.recent != null && m.id !== "asleep"}<span class="ml-1 font-sans text-xs font-medium text-faint">{info.unit}</span>{/if}
+    {m.recent == null ? "N/A" : fmt(m.recent)}{#if info.unit && m.recent != null && m.id !== "asleep"}<span class="ml-1 font-sans text-xs font-medium text-faint">{info.unit}</span>{/if}
   </p>
   <p class="mt-1 text-xs text-faint">
     {m.recent == null ? "No reading in the last 7 days" : m.recentCount === 7 ? "7-day average" : `Average of ${m.recentCount} reading${m.recentCount > 1 ? "s" : ""} this week`}
@@ -35,7 +35,7 @@
     <RangeBar class="mt-4" value={m.recent} low={m.range.low} high={m.range.high} tone={m.tone} format={fmt} />
   {/if}
   <p class="mt-2 text-xs text-faint">
-    {#if m.range}Usual {fmt(m.range.low)} – {fmt(m.range.high)}, from your last {m.range.count} readings{:else}Not enough readings yet for a usual range{/if}
+    {#if m.range}Usual {fmt(m.range.low)} to {fmt(m.range.high)}, from your last {m.range.count} readings{:else}Not enough readings yet for a usual range{/if}
   </p>
   <div class="pt-4">
     {#if readings}

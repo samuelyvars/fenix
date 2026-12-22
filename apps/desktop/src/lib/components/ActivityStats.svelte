@@ -110,10 +110,10 @@
               <td class="py-1.5 text-right">{formatHms(l.timerS)}</td>
               <td class="py-1.5 text-right font-medium">{speedText(a.typeKey, l.avgSpeed).value}</td>
               {#if inPace}<td class="py-1.5 text-right text-muted">{formatPace(paceSecPerKm(l.gapSpeed))}</td>{/if}
-              <td class="py-1.5 text-right">{l.avgHr ?? "–"}</td>
-              <td class="py-1.5 text-right text-muted">{l.maxHr ?? "–"}</td>
+              <td class="py-1.5 text-right">{l.avgHr ?? "N/A"}</td>
+              <td class="py-1.5 text-right text-muted">{l.maxHr ?? "N/A"}</td>
               <td class="py-1.5 text-right text-muted">+{l.ascentM ?? 0} / −{l.descentM ?? 0}</td>
-              <td class="py-1.5 text-right text-muted">{l.avgCadence ?? "–"}</td>
+              <td class="py-1.5 text-right text-muted">{l.avgCadence ?? "N/A"}</td>
             </tr>
           {/each}
         </tbody>

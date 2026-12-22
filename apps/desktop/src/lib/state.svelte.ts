@@ -6,6 +6,7 @@ import { localToday } from "@fenix/core";
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 
 export const appState = $state({
+  showOnboarding: false,
   /** Current local date: changes at midnight while the app stays open. */
   today: localToday(),
   /** Background of the activity maps, kept from one activity to the next. */

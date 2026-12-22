@@ -62,7 +62,7 @@ How to write:
 - If recovery is partial (no night recorded), say so only where it changes the advice.
 - Each text: one or two sentences, at most ${TEXT_MAX} characters, except debriefs. Each title: two to five words that already say the point (not "Training" or "Sleep").
 - Each message says something of its own: do not repeat across them.
-- Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists.
+- Plain, warm and direct, like a coach who knows them; second person; English. No jargon (say form, fitness, fatigue), no emoji, no lists, and no em dashes or en dashes.
 - appRules is what simple fixed rules would say: a baseline to agree with, refine or contradict. The runner never sees them: never mention them, nor "the app's" advice or session type.
 - previousMessages are what you wrote the last days: follow on from them when it helps, never repeat them.
 - aboutRunner is what the runner wrote about themself: take it into account.
@@ -113,7 +113,9 @@ export function readOpenAIOutput(stdout: string): Answer {
   return checkAnswer(answer);
 }
 
-const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
+// Keep the display punctuation consistent, including in advice saved by earlier versions.
+const prose = (s: string) => s.replace(/[ \t]*\u2014[ \t]*/g, ", ").replace(/(\d)\s*\u2013\s*(?=\d)/g, "$1 to ").replace(/[ \t]+\u2013[ \t]+/g, ", ");
+const clean = (s: unknown, max: number) => (typeof s === "string" ? prose(s).trim().slice(0, max) : "");
 const cleanMessage = (m: unknown, max = TEXT_MAX): Message => {
   const v = m as Partial<Message> | null | undefined;
   return { title: clean(v?.title, TITLE_MAX), text: clean(v?.text, max) };
@@ -192,8 +194,8 @@ export async function messagesOn(db: Db, date: string): Promise<DayMessages> {
   const rows = await db.select().from(insight).where(eq(insight.date, date));
   const out: DayMessages = { sessions: {} };
   for (const r of rows) {
-    if (r.place.startsWith("session:")) out.sessions[Number(r.place.slice(8))] = r.text;
-    else if (r.place === "alert" || (PLACES as readonly string[]).includes(r.place)) out[r.place as Place | "alert"] = { title: r.title, text: r.text };
+    if (r.place.startsWith("session:")) out.sessions[Number(r.place.slice(8))] = prose(r.text);
+    else if (r.place === "alert" || (PLACES as readonly string[]).includes(r.place)) out[r.place as Place | "alert"] = { title: prose(r.title), text: prose(r.text) };
   }
   return out;
 }
@@ -203,15 +205,15 @@ export async function weekMessages(db: Db, start: string): Promise<{ week: Messa
   const rows = await db.select().from(insight).where(and(gte(insight.date, start), lte(insight.date, addDays(start, 6))));
   const week = rows.find((r) => r.date === start && r.place === "week");
   return {
-    week: week ? { title: week.title, text: week.text } : null,
-    sessions: Object.fromEntries(rows.filter((r) => r.place.startsWith("session:")).map((r) => [Number(r.place.slice(8)), r.text])),
+    week: week ? { title: prose(week.title), text: prose(week.text) } : null,
+    sessions: Object.fromEntries(rows.filter((r) => r.place.startsWith("session:")).map((r) => [Number(r.place.slice(8)), prose(r.text)])),
   };
 }
 
 /** GPT's debrief of an activity, if it wrote one. */
 export async function activityMessage(db: Db, id: number): Promise<Message | null> {
   const r = (await db.select().from(insight).where(eq(insight.place, `activity:${id}`)).limit(1))[0];
-  return r ? { title: r.title, text: r.text } : null;
+  return r ? { title: prose(r.title), text: prose(r.text) } : null;
 }
 
 /** After a failed try, wait this long before trying again with the same facts. */

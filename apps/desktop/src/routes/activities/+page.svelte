@@ -142,8 +142,8 @@
                 <td class="py-2.5 text-right">{formatDuration(a.movingS ?? a.durationS)}</td>
                 <td class="py-2.5 text-right">{speedText(a.typeKey, a.avgSpeed).value} <span class="text-faint">{speedText(a.typeKey, a.avgSpeed).unit}</span></td>
                 <td class="py-2.5 text-right">{formatInt(a.elevationGainM)}{#if a.elevationGainM != null}&nbsp;<span class="text-faint">m</span>{/if}</td>
-                <td class="py-2.5 text-right">{a.avgHr ?? "–"}</td>
-                <td class="py-2.5 pr-6 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "–"}</td>
+                <td class="py-2.5 text-right">{a.avgHr ?? "N/A"}</td>
+                <td class="py-2.5 pr-6 text-right">{a.trainingLoad != null ? Math.round(a.trainingLoad) : "N/A"}</td>
               </tr>
             {/each}
           </tbody>

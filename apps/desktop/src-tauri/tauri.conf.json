@@ -4,9 +4,9 @@
   "version": "0.9.0",
   "identifier": "fr.fenix.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run mcp:bundle && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run mcp:bundle && npm run build",
     "frontendDist": "../build"
   },
   "app": {

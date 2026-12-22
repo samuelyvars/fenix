@@ -2,10 +2,10 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { LucideIcon } from "@lucide/svelte";
-  import ClaudeMark from "./ClaudeMark.svelte";
+  import AiMark from "./AiMark.svelte";
   type Props = {
     href: string; icon: LucideIcon; value?: string; color?: string; title: string; detail: string; aside?: string;
-    /** Claude's advice under the row. */
+    /** GPT's advice under the row. */
     note?: string | null; action?: Snippet;
   };
   let { href, icon: RowIcon, value, color, title, detail, aside, note = null, action }: Props = $props();
@@ -29,7 +29,7 @@
   </div>
   {#if note}
     <p class="mt-2.5 ml-14 flex gap-2 text-xs leading-relaxed text-warn">
-      <span class="mt-0.5 shrink-0" title="Written by Claude from your data"><ClaudeMark size={12} /></span>{note}
+      <span class="mt-0.5 shrink-0" title="AI-generated from your data"><AiMark size={12} /></span>{note}
     </p>
   {/if}
 </div>

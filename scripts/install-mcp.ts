@@ -1,27 +1,30 @@
-// Adds the Fenix MCP server to Claude Desktop's configuration (macOS), keeping everything else.
-// Usage: npm run mcp:install. Restart Claude Desktop afterwards.
+// Registers the local Fenix server with Codex, keeping the rest of the user's settings.
+// Usage: npm run mcp:install. The ChatGPT desktop app shares Codex's MCP configuration.
 
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, join, resolve } from "node:path";
 
-/** Name shown in Claude. */
-const NAME = "Fenix";
-
-const config = join(homedir(), "Library/Application Support/Claude/claude_desktop_config.json");
 const server = resolve(import.meta.dirname, "../packages/mcp/src/server.ts");
+const path = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+const findOnPath = (name: string) => path.map((d) => resolve(d, name)).find(existsSync);
+// Absolute paths since GUI apps do not inherit the user's shell PATH. Use a stable Node link when available.
+const node = findOnPath("node") ?? process.execPath;
+const codex = findOnPath("codex") ?? [
+  join(homedir(), ".local/bin/codex"),
+  "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+  "/Applications/Codex.app/Contents/Resources/codex",
+].find(existsSync);
 
-const data = existsSync(config) ? JSON.parse(readFileSync(config, "utf8")) : {};
-if (existsSync(config)) {
-  const backup = `${config}.${new Date().toISOString().replace(/[:.]/g, "-")}.bak`;
-  copyFileSync(config, backup);
-  console.log(`Backup: ${backup}`);
+if (!codex) {
+  console.error("Codex CLI not found. Install or update ChatGPT for Mac or install the Codex CLI.");
+  process.exit(1);
 }
-data.mcpServers ??= {};
-// An absolute path to Node, since Claude Desktop does not see the shell's PATH. The first `node` on the PATH
-// (a stable link such as /opt/homebrew/bin/node) rather than process.execPath, which points into a versioned
-// folder that disappears when Node is upgraded.
-const node = (process.env.PATH ?? "").split(":").map((d) => join(d, "node")).find((p) => existsSync(p)) ?? process.execPath;
-data.mcpServers[NAME] = { command: node, args: [server] };
-writeFileSync(config, `${JSON.stringify(data, null, 2)}\n`);
-console.log(`Added "${NAME}" to ${config}:\n  ${node} ${server}\nRestart Claude Desktop to load it.`);
+
+const result = spawnSync(codex, ["mcp", "add", "fenix", "--", node, server], { stdio: "inherit" });
+if (result.error || result.status !== 0) {
+  console.error(result.error?.message ?? "Could not register the Fenix MCP server.");
+  process.exit(result.status ?? 1);
+}
+console.log("Fenix is registered in Codex. Restart the MCP servers in ChatGPT desktop Settings, then start a local chat.");

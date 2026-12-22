@@ -1,8 +1,8 @@
 # Security
 
-Fenix runs on your Mac only: it has no server, and your data stays in a local database.
+Fenix stores data in a local database on your Mac. When GPT messages or the MCP coach are used, the relevant data is sent to OpenAI through your account.
 The parts worth a careful look are the Garmin key (`~/.config/garmin/`), the local database and its backups,
-the MCP server that Claude Desktop starts, and the call to Claude Code for the messages.
+the MCP server that ChatGPT desktop or Codex starts, and the call to Codex CLI for the messages.
 
 ## Reporting a vulnerability
 

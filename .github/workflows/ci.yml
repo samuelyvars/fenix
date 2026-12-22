@@ -1,5 +1,5 @@
 # Tests and type checks on every push and pull request.
-# Synthetic data only: no Garmin key, no database, no Claude call.
+# Synthetic data only: no Garmin key, no database, no GPT call.
 name: CI
 
 on:

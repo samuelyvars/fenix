@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fenix MCP server for Claude Desktop (stdio).
+// Fenix MCP server for ChatGPT desktop (stdio).
 // Reads the app's database; writes only the plan (planned sessions, goal races).
 // Database: the app's (macOS), or FENIX_DB.
 
@@ -15,7 +15,7 @@ import { registerTools } from "./tools.ts";
 
 const path = process.env.FENIX_DB ?? join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db");
 if (!existsSync(path)) {
-  // stdout belongs to the protocol: messages go to stderr (Claude Desktop shows it in its MCP logs).
+  // stdout belongs to the protocol: messages go to stderr (ChatGPT desktop shows it in its MCP logs).
   console.error(`Fenix database not found at ${path}. Open the Fenix app once, or set FENIX_DB.`);
   process.exit(1);
 }
@@ -28,10 +28,10 @@ if (pending === null || pending.length) {
   process.exit(1);
 }
 const server = new McpServer({ name: SERVER_NAME, title: SERVER_TITLE, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
-// Claude Desktop keeps this process running: if the app is updated and changes the schema meanwhile, the
+// ChatGPT desktop keeps this process running: if the app is updated and changes the schema meanwhile, the
 // old code would misread the new tables. It then answers with this until it is restarted.
 const check = async () => {
-  if (await newerSchema(driver)) throw new Error("Fenix was updated since Claude Desktop started this server: quit and reopen Claude Desktop.");
+  if (await newerSchema(driver)) throw new Error("Fenix was updated since ChatGPT desktop started this server: quit and reopen ChatGPT desktop.");
 };
 registerTools(server, createDb(driver), { today: () => localToday(), check });
 await server.connect(new StdioServerTransport());

@@ -1,4 +1,4 @@
-<!-- Claude's messages: on or off, what the runner tells Claude about themself, and the last run. -->
+<!-- GPT messages: on or off, what the runner tells GPT about themself, and the last run. -->
 <script lang="ts">
   import { isTauri } from "@tauri-apps/api/core";
   import { getSetting, setSetting, type Settings } from "@fenix/core";
@@ -26,11 +26,11 @@
 <Card title="Messages of the day">
   <div class="flex items-start justify-between gap-4">
     <div>
-      <p class="text-sm" id="insights-on">Written by Claude</p>
+      <p class="text-sm" id="insights-on">GPT-6.1 Terra · High reasoning</p>
       <p class="mt-0.5 max-w-[60ch] text-xs leading-relaxed text-faint">
-        After a sync that brings something new (a night, an activity), Claude Code reads your figures and writes the advice
+        After a sync that brings something new (a night, an activity), GPT reads your figures through Codex and writes the advice
         across the app: your day, your week and sessions on Plan, a debrief of each activity, and an alert when something needs attention.
-        They go to Claude through your account. Off, the app shows no advice.
+        Requires a recent Codex CLI signed in to ChatGPT. The day’s facts are sent to OpenAI through your account. Turn this off to stop generating messages.
       </p>
     </div>
     <Switch on={insights.enabled} labelledby="insights-on" disabled={!native} onclick={() => save({ ...insights, enabled: !insights.enabled })} />
@@ -40,7 +40,7 @@
     id="about"
     rows="3"
     maxlength="600"
-    placeholder="What Claude should know: when you usually run, how you sleep before races, an old injury…"
+    placeholder="What GPT should know: when you usually run, how you sleep before races, an old injury…"
     value={insights.about}
     onchange={(e) => save({ ...insights, about: e.currentTarget.value })}
     class="field mt-2 w-full resize-none rounded-2xl py-3 leading-relaxed"
@@ -48,7 +48,7 @@
   <div class="mt-3 flex items-center justify-between gap-4">
     <p class="text-xs {insightStatus.last && !insightStatus.last.ok ? 'text-bad' : 'text-faint'} selectable">
       {#if insightStatus.writing}
-        Claude is writing…
+        GPT is writing…
       {:else if insightStatus.last}
         {insightStatus.last.message} · {formatDateTime(insightStatus.last.at)}
       {:else}

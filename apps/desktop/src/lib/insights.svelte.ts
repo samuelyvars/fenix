@@ -1,4 +1,4 @@
-// Messages written by Claude across the app (see packages/core/src/insights): asked after each sync, only when
+// Messages written by GPT across the app (see packages/core/src/insights): asked after each sync, only when
 // the facts changed (a new night, an activity, the plan of the day), never blocking the sync itself.
 
 import { getSetting, insightRequest, localToday, settleInsights, type Settings } from "@fenix/core";
@@ -26,16 +26,16 @@ export function writeInsights(force = false): Promise<void> {
       insightStatus.writing = true;
       let answer: { stdout: string } | { error: string };
       try {
-        const { system, prompt, schema, model } = req;
-        answer = { stdout: await invoke<string>("run_claude", { system, prompt, schema, model }) };
+        const { system, prompt, schema, model, effort } = req;
+        answer = { stdout: await invoke<string>("run_openai", { system, prompt, schema, model, effort }) };
       } catch (e) {
         answer = { error: errorMessage(e) };
       }
       insightStatus.last = await settleInsights(db, req, answer);
-      (insightStatus.last.ok ? log.info : log.error)(`Claude's messages: ${insightStatus.last.message}`);
+      (insightStatus.last.ok ? log.info : log.error)(`GPT messages: ${insightStatus.last.message}`);
       if (insightStatus.last.ok) syncStatus.version++;
     } catch (e) {
-      log.error(`Claude's messages: ${errorMessage(e)}`);
+      log.error(`GPT messages: ${errorMessage(e)}`);
     } finally {
       insightStatus.writing = false;
       current = null;

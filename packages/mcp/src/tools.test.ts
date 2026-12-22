@@ -190,9 +190,9 @@ test("a database migrated by a newer app is refused, with what to do", async () 
   assert.equal(await newerSchema(driver), true);
 
   const { call } = await setup(async () => {
-    if (await newerSchema(driver)) throw new Error("Fenix was updated: restart Claude Desktop.");
+    if (await newerSchema(driver)) throw new Error("Fenix was updated: restart ChatGPT desktop.");
   });
   const r = await call("get_today");
   assert.equal(r.error, true);
-  assert.match(r.text, /restart Claude Desktop/);
+  assert.match(r.text, /restart ChatGPT desktop/);
 });

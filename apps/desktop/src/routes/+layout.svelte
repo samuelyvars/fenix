@@ -34,7 +34,7 @@
     }
   });
 
-  // Coming back to the app reloads the screens: the Coach may have planned sessions from Claude Desktop meanwhile.
+  // Coming back to the app reloads the screens: the Coach may have planned sessions from ChatGPT (Codex) meanwhile.
   onMount(() => {
     if (!native) return;
     let last = Date.now();

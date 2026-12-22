@@ -2,11 +2,12 @@
 
 [← Back to the README](../README.md)
 
-`packages/mcp` is a local MCP server for Claude Desktop (stdio). It reads the app's database and writes only the plan:
+`packages/mcp` is a local MCP server for ChatGPT desktop and Codex (stdio). It reads the app's database and writes only the plan:
 planned sessions and goal races. Health and activity data only come from Garmin, through the app's sync.
 
-- **Install:** `npm run mcp:install` adds it to Claude Desktop's configuration (with a backup), then restart Claude Desktop.
-  It uses the absolute path of Node, since Claude Desktop does not see the shell's `PATH`.
+- **Install:** `npm run mcp:install` registers `fenix` with `codex mcp add` in the shared Codex configuration. In ChatGPT desktop, open Settings → MCP servers, check that it is enabled, and select Restart. Start a local Codex chat.
+  It uses the absolute path of Node, since GUI apps do not see the shell's `PATH`. It can also be started manually with `npm run mcp` for another local stdio MCP client.
+- **Privacy:** it runs on your Mac with no listening network port. Tool results used in a chat are sent to the model. ChatGPT web does not read the local MCP configuration.
 - **Schema:** only the app changes it (after a backup). If the server says the database is not up to date, open the app once.
 - **Database:** the app's, or `FENIX_DB`. Both processes share it (WAL mode, 5 s busy timeout); the app reloads its screens when its window gets the focus back.
 

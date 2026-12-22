@@ -1,4 +1,4 @@
-// Training facts for Claude, next to the day's (facts.ts): the week against its plan, and the latest
+// Training facts for GPT, next to the day's (facts.ts): the week against its plan, and the latest
 // activities in detail, to be debriefed against the runner's similar runs.
 
 import { inArray } from "drizzle-orm";

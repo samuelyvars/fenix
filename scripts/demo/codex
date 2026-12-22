@@ -1,13 +1,12 @@
 #!/usr/bin/env node
-// Stand-in for Claude Code in the demo app (run.sh links it where the app looks, in the demo home):
-// answers like `claude -p --output-format json --json-schema …`, with fixed fictional messages
-// that use the ids of the sessions and activities it was given. Never calls any model.
-
+// Stand-in for the Codex CLI in the demo app. Writes a fixed, fictional structured answer
+// to the same output file as codex exec, using the supplied session and activity ids.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const prompt = readFileSync(0, "utf8");
-const facts = JSON.parse(prompt.slice(prompt.indexOf("\n") + 1));
+const facts = JSON.parse(prompt.trimEnd().split("\n").at(-1));
+const output = process.argv[process.argv.indexOf("--output-last-message") + 1];
 // What the app sent, to look at while working on the prompt.
 writeFileSync(join(process.env.HOME, "last-facts.json"), JSON.stringify(facts, null, 1));
 
@@ -29,4 +28,4 @@ const answer = {
     ...m("Even reps, steady heart", "Your 400s stayed within 3 seconds of each other and your heart rate settled back to 120 between reps, faster than in your last three track sessions. The cool-down was short: give it 10 minutes next time."),
   })),
 };
-process.stdout.write(JSON.stringify({ type: "result", is_error: false, result: "", structured_output: answer }));
+writeFileSync(output, JSON.stringify(answer));

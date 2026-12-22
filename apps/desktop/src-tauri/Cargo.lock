@@ -1177,6 +1177,7 @@ dependencies = [
  "tauri-plugin-log",
  "tauri-plugin-opener",
  "tauri-plugin-sql",
+ "tempfile",
 ]
 
 [[package]]

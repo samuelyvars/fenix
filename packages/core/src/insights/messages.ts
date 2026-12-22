@@ -1,7 +1,7 @@
-// Messages Claude writes across the app, its only advice: the day (training, tonight's
+// Messages GPT writes across the app, its only advice: the day (training, tonight's
 // sleep, the last nights, recovery, strain, training load), the week against its plan, advice on the
 // sessions ahead, a debrief of each new activity, and an alert when something needs attention.
-// The app runs Claude Code (`claude -p`) with the facts (facts.ts) and this prompt; where no message
+// The app runs Codex (`codex exec`) with the facts (facts.ts) and this prompt; where no message
 // was written, nothing shows.
 //
 // Stored in the table `insight` by date and place: the day's places on the day, "week" on its Monday,
@@ -19,7 +19,7 @@ export const PLACES = ["today", "tonight", "sleep", "recovery", "strain", "load"
 export type Place = (typeof PLACES)[number];
 export type Message = { title: string; text: string };
 
-/** What Claude answers. */
+/** What GPT answers. */
 export type Answer = Record<Place, Message> & {
   week: Message;
   /** Empty unless something needs attention today. */
@@ -35,8 +35,9 @@ export type DayMessages = Partial<Record<Place | "alert", Message>> & {
   sessions: Record<number, string>;
 };
 
-/** Claude Code model alias: fast enough to run after a sync, good enough to connect the dots. */
-export const INSIGHT_MODEL = "sonnet";
+/** Model and reasoning effort for the daily coaching messages. */
+export const INSIGHT_MODEL = "gpt-6.1-terra";
+export const INSIGHT_EFFORT = "high";
 export const TITLE_MAX = 40;
 export const TEXT_MAX = 280;
 export const DEBRIEF_MAX = 420;
@@ -74,7 +75,7 @@ const message = (max = TEXT_MAX) => ({
   additionalProperties: false,
 });
 
-/** JSON Schema of the answer (Claude Code's --json-schema). */
+/** JSON Schema of the answer (Codex's --output-schema). */
 export const INSIGHT_SCHEMA = {
   type: "object",
   properties: {
@@ -101,22 +102,15 @@ export const INSIGHT_SCHEMA = {
 
 export const insightPrompt = (facts: DayFacts) => `The facts of ${facts.weekday} ${facts.date}:\n${JSON.stringify(facts)}`;
 
-/**
- * Reads what `claude -p --output-format json --json-schema …` printed: the answer, or an error in plain
- * words (not signed in, usage limit…).
- */
-export function readClaudeOutput(stdout: string): Answer {
-  let out: { is_error?: boolean; result?: string; structured_output?: unknown };
+/** Reads the structured final answer saved by Codex. Process failures are handled by the native runner. */
+export function readOpenAIOutput(stdout: string): Answer {
+  let answer: unknown;
   try {
-    out = JSON.parse(stdout);
+    answer = JSON.parse(stdout);
   } catch {
-    throw new Error(`Claude Code answered something unexpected: ${stdout.slice(0, 200)}`);
+    throw new Error("GPT answered with unexpected output.");
   }
-  if (out.is_error) {
-    const said = out.result ?? "unknown error";
-    throw new Error(/not logged in|\/login/i.test(said) ? "Claude Code is not signed in: run `claude` once in Terminal and sign in." : `Claude Code: ${said}`);
-  }
-  return checkAnswer(out.structured_output);
+  return checkAnswer(answer);
 }
 
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
@@ -131,19 +125,19 @@ function checkAnswer(value: unknown): Answer {
   const v = (value ?? {}) as Record<string, unknown>;
   const day = Object.fromEntries(PLACES.map((p) => [p, cleanMessage(v[p])])) as Record<Place, Message>;
   const week = cleanMessage(v.week);
-  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("Claude Code's answer is missing a message.");
+  if (!PLACES.every((p) => filled(day[p])) || !filled(week)) throw new Error("GPT's answer is missing a message.");
   return {
     ...day,
     week,
     alert: list(v.alert).map((m) => cleanMessage(m)).filter(filled).slice(0, 1),
     sessions: list(v.sessions)
       .map((s) => s as { id?: unknown; text?: unknown })
-      .filter((s) => Number.isInteger(s.id))
+      .filter((s) => Number.isInteger(s?.id))
       .map((s) => ({ id: s.id as number, text: clean(s.text, TEXT_MAX) }))
       .filter((s) => s.text),
     activities: list(v.activities)
       .map((a) => a as { id?: unknown })
-      .filter((a) => Number.isInteger(a.id))
+      .filter((a) => Number.isInteger(a?.id))
       .map((a) => ({ id: a.id as number, ...cleanMessage(a, DEBRIEF_MAX) }))
       .filter(filled),
   };
@@ -214,7 +208,7 @@ export async function weekMessages(db: Db, start: string): Promise<{ week: Messa
   };
 }
 
-/** Claude's debrief of an activity, if it wrote one. */
+/** GPT's debrief of an activity, if it wrote one. */
 export async function activityMessage(db: Db, id: number): Promise<Message | null> {
   const r = (await db.select().from(insight).where(eq(insight.place, `activity:${id}`)).limit(1))[0];
   return r ? { title: r.title, text: r.text } : null;
@@ -223,10 +217,10 @@ export async function activityMessage(db: Db, id: number): Promise<Message | nul
 /** After a failed try, wait this long before trying again with the same facts. */
 export const RETRY_MS = 60 * 60_000;
 
-export type InsightRequest = { basis: string; targets: Targets; system: string; prompt: string; schema: string; model: string };
+export type InsightRequest = { basis: string; targets: Targets; system: string; prompt: string; schema: string; model: string; effort: string };
 
 /**
- * What to ask Claude for `date`, or null: turned off, messages already written from these facts, or the
+ * What to ask GPT for `date`, or null: turned off, messages already written from these facts, or the
  * same facts failed less than RETRY_MS ago. `force` asks again anyway (Settings, "Write now").
  */
 export async function insightRequest(db: Db, date: string, force = false): Promise<InsightRequest | null> {
@@ -235,16 +229,16 @@ export async function insightRequest(db: Db, date: string, force = false): Promi
   const facts = await dayFacts(db, date, settings?.about ?? "");
   const basis = basisOf(facts);
   if (!force && last?.basis === basis && (last.ok || Date.now() - Date.parse(last.at) < RETRY_MS)) return null;
-  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: INSIGHT_MODEL };
+  return { basis, targets: targetsOf(facts), system: INSIGHT_SYSTEM, prompt: insightPrompt(facts), schema: JSON.stringify(INSIGHT_SCHEMA), model: INSIGHT_MODEL, effort: INSIGHT_EFFORT };
 }
 
-/** Saves Claude's answer (or the error) for a request. Returns how it went, in plain words. */
+/** Saves GPT's answer (or the error) for a request. Returns how it went, in plain words. */
 export async function settleInsights(db: Db, req: InsightRequest, answer: { stdout: string } | { error: string }): Promise<Settings["lastInsights"]> {
   const at = new Date().toISOString();
   let result: Settings["lastInsights"];
   try {
     if ("error" in answer) throw new Error(answer.error);
-    await saveAnswer(db, req.targets, readClaudeOutput(answer.stdout), req.basis);
+    await saveAnswer(db, req.targets, readOpenAIOutput(answer.stdout), req.basis);
     result = { at, ok: true, message: "Messages written.", basis: req.basis };
   } catch (e) {
     result = { at, ok: false, message: e instanceof Error ? e.message : String(e), basis: req.basis };

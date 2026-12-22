@@ -1,4 +1,4 @@
-// The facts Claude reads to write the day's messages: one compact object, the runner's own usual values
+// The facts GPT reads to write the day's messages: one compact object, the runner's own usual values
 // next to today's, and what changed since the last messages (the basis).
 
 import type { Db } from "../db/driver.ts";
@@ -18,7 +18,7 @@ import { loadDay, type DayView, type Trend } from "../day/view.ts";
 import { and, asc, desc, gte, lt, lte, notLike } from "drizzle-orm";
 import { debriefFacts, weekFacts, type DebriefFacts, type WeekFacts } from "./training.ts";
 
-/** Days of activities and nights, of earlier messages and of the plan ahead Claude sees. */
+/** Days of activities and nights, of earlier messages and of the plan ahead GPT sees. */
 const ACTIVITY_DAYS = 7;
 const PREVIOUS_DAYS = 3;
 const AHEAD_DAYS = 3;
@@ -136,7 +136,7 @@ function zones(json: string | null): number[] | null {
   }
 }
 
-/** Everything about `date` (today) Claude needs, from the database. */
+/** Everything about `date` (today) GPT needs, from the database. */
 export async function dayFacts(db: Db, date: string, aboutRunner: string): Promise<DayFacts> {
   const [v, recent, nights, ahead, race, previous, week, toDebrief, health] = await Promise.all([
     loadDay(db, date, date),
@@ -203,7 +203,7 @@ function healthFacts(o: HealthOverview) {
 
 type Extras = {
   aboutRunner: string;
-  /** What the fixed rules would say: a baseline Claude agrees with or refines. */
+  /** What the fixed rules would say: a baseline GPT agrees with or refines. */
   rules: Advice[];
   recent: Activity[];
   nights: Sleep[];
@@ -314,7 +314,7 @@ export function describeDay(v: DayView, x: Extras): DayFacts {
 }
 
 /** Changes when the prompt asks for other messages, so that they are all written again. */
-export const PROMPT_VERSION = 4;
+export const PROMPT_VERSION = 5;
 
 /**
  * The facts whose change calls for new messages: a new night, a new score, an activity, the plan of the

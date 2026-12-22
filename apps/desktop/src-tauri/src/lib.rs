@@ -1,10 +1,10 @@
 // Fenix: native side (Rust).
 // Deliberately small: wires up the plugins (SQLite, HTTP, launch at login), the menu bar icon (tray.rs), the
-// backup files (backup.rs) and Claude Code for the messages of the day (claude.rs), and manages the Personal API key file, shared with the scripts:
+// backup files (backup.rs) and Codex for the messages of the day (openai.rs), and manages the Personal API key file, shared with the scripts:
 //   ~/.config/garmin/connect-personal-api-key (mode 600)
 
 mod backup;
-mod claude;
+mod openai;
 mod db;
 mod tray;
 
@@ -106,7 +106,7 @@ pub fn run() {
             backup::backup_begin,
             backup::backup_finish,
             backup::backup_list,
-            claude::run_claude,
+            openai::run_openai,
             db::db_batch,
         ])
         .setup(|app| {

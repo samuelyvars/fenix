@@ -5,7 +5,7 @@
     vo2maxHistory, weekStart, type Activity, type GoalRace, type PlannedSession, type RaceEstimate, type Totals,
   } from "@fenix/core";
   import { BatteryMedium, CalendarDays, Dumbbell, Footprints, Gauge, Heart, HeartPulse, Activity as Pulse, Wind } from "@lucide/svelte";
-  import ClaudeMark from "$lib/components/ClaudeMark.svelte";
+  import AiMark from "$lib/components/AiMark.svelte";
   import LoadCard from "$lib/components/home/LoadCard.svelte";
   import WeekCard from "$lib/components/home/WeekCard.svelte";
   import Card from "$lib/components/Card.svelte";
@@ -123,7 +123,7 @@
   <div class="flex flex-col gap-4">
     {#if v.messages.alert}
       <section class="panel flex gap-3.5 px-7 py-5 ring-1 ring-warn/30" role="alert">
-        <span class="mt-1 shrink-0" title="Written by Claude from your data"><ClaudeMark size={15} /></span>
+        <span class="mt-1 shrink-0" title="AI-generated from your data"><AiMark size={15} /></span>
         <div>
           <h2 class="text-[15px] font-semibold text-warn">{v.messages.alert.title}</h2>
           <p class="mt-1 max-w-[90ch] text-sm leading-relaxed text-muted">{v.messages.alert.text}</p>
@@ -193,7 +193,7 @@
             <p class="mt-3 border-t border-line pt-3 text-sm text-muted" title={estimateBasis(race.estimate)}>Estimated finish <span class="figures ml-1 text-lg text-ink">{estimateLabel(race.estimate)}</span></p>
           {/if}
         {:else}
-          <p class="text-sm text-muted">No goal race yet. Ask the Coach in Claude Desktop to add one.</p>
+          <p class="text-sm text-muted">No goal race yet. Ask the Coach in ChatGPT (Codex) to add one.</p>
         {/if}
       </Card>
     </div>

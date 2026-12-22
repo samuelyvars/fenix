@@ -28,7 +28,7 @@
   let acts = $state<ActivityStats[]>([]);
   let series = $state<LoadDay[]>([]);
   let planned = $state<PlannedSession[]>([]);
-  /** Claude's word on the week, and its advice on sessions to adapt. */
+  /** GPT's word on the week, and its advice on sessions to adapt. */
   let notes = $state<{ week: Message | null; sessions: Record<number, string> }>({ week: null, sessions: {} });
   let races = $state<GoalRace[]>([]);
   let estimates = $state<Map<number, RaceEstimate>>(new Map());
@@ -182,7 +182,7 @@
             <p class="mt-3 text-xs text-faint">A session counts as done from {Math.round(DONE_RATIO * 100)} % of its planned distance (or time), or once you tick it: the gym, a run the watch did not record, a session done another day.</p>
           {:else}
             <p class="text-sm text-muted">Nothing planned this week.</p>
-            <p class="mt-2 text-xs text-faint">Ask the Coach in Claude Desktop to plan it: sessions show here, next to what you did.</p>
+            <p class="mt-2 text-xs text-faint">Ask the Coach in ChatGPT (Codex) to plan it: sessions show here, next to what you did.</p>
           {/if}
         </Card>
         <Card title="Intensity">

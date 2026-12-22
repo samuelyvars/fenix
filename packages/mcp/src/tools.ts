@@ -47,7 +47,7 @@ export type ToolOptions = {
 };
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
-// No indentation: Claude reads it just as well, for about a third fewer tokens.
+// No indentation: GPT reads it just as well, for about a third fewer tokens.
 const ok = (data: unknown): Result => ({ content: [{ type: "text", text: JSON.stringify(data) }] });
 const fail = (e: unknown): Result => ({ content: [{ type: "text", text: e instanceof Error ? e.message : String(e) }], isError: true });
 

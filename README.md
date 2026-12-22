@@ -18,7 +18,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, messages by Claude, the day on a timeline and the health markers against their usual range" width="100%" />
+  <img src="docs/screenshots/home.png" alt="Home: the Sleep, Recovery and Strain rings, AI-generated messages, the day on a timeline and the health markers against their usual range" width="100%" />
 </p>
 <p align="center">
   <img src="docs/screenshots/health.png" alt="Health: HRV, resting heart rate, breathing, sleep, stress and steps over the last 7 days against their normal range" width="49%" />
@@ -38,7 +38,7 @@
 
 Fenix turns what your Garmin watch records into three daily scores, health markers read against your own normal,
 and a training plan you can follow week by week. It is built for runners, road and trail, and runs on your Mac only:
-no account, no server, no subscription. You bring your own Garmin key, and optionally Claude for written advice.
+no Fenix account or hosted server. Bring your own Garmin key and, optionally, a ChatGPT account for written advice.
 
 > [!IMPORTANT]
 > Fenix is a personal project shared as is. It is not a medical device: its scores and messages are not medical advice.
@@ -53,10 +53,10 @@ no account, no server, no subscription. You bring your own Garmin key, and optio
 - ⛰️ **Trail ready**: grade-adjusted pace, climbing and descending speed, effort-km
 - 📈 **Fitness**: fitness, fatigue, form and load ratio over your whole history
 - 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick on every session (by the watch when it recorded the run, else by hand), and an estimated finish time for each goal race
-- ✨ **Messages by Claude**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
-- 🤖 **AI coach**: an MCP server lets Claude read your data and write your plan
+- ✨ **Messages by GPT**: advice on your day, your week and your sessions, and a debrief of each run, written from your own data
+- 🤖 **AI coach**: an MCP server lets ChatGPT (Codex) read your data and write your plan
 - 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
-- 🔒 **Private**: everything stays in a local database on your Mac
+- 🔒 **Local storage**: Garmin history and training plans are stored in a database on your Mac
 
 ## The three scores
 
@@ -81,7 +81,7 @@ The formulas are in [How Fenix works](docs/how-it-works.md).
 | Node.js   | **24**          | check with `node --version` |
 | Rust      | stable          | install via [rustup](https://rustup.rs) |
 | Xcode Command Line Tools | | `xcode-select --install` |
-| Claude Code | | optional, for the messages of the day: [install](https://claude.com/claude-code), then sign in once with `claude` |
+| ChatGPT / Codex CLI | recent version | optional, for GPT messages and the coach: [install](https://learn.chatgpt.com/docs/cli), then sign in with `codex login` |
 
 ## Install
 
@@ -106,13 +106,12 @@ The script builds the app and installs it in `/Applications/Fenix.app`.
 npm run mcp:install
 ```
 
-Restart Claude Desktop, then ask it *"How am I doing today?"* or *"Plan my week"*.
+In the ChatGPT desktop app, open **Settings → MCP servers**, check that `fenix` is enabled, and select **Restart**. Start a local Codex chat and ask *"How am I doing today?"* or *"Plan my week"*. The same server is available in the Codex CLI.
 See [the coach's tools](docs/coach.md).
 
 ## Your data
 
-Fenix has no server: your data goes from Garmin to your Mac and stays there. Claude reads what you ask the coach and,
-unless you turn them off in Settings, the day's figures it writes the messages from. Maps are downloaded from OpenFreeMap and IGN.
+Fenix stores Garmin data and plans on your Mac. When you use the coach in ChatGPT, the requested data is sent to OpenAI as part of the chat. The messages of the day (enabled in Settings) use GPT-6.1 Terra at high reasoning effort through your signed-in Codex CLI, sending the day’s facts to OpenAI. The local MCP server uses stdio and has no public endpoint. Maps are downloaded from OpenFreeMap and IGN.
 
 | What | Where |
 |---|---|
@@ -134,7 +133,7 @@ npm run sync          # sync from the terminal
 npm run demo          # a separate "Fenix Demo" app with a fictional runner (scripts/demo)
 ```
 
-The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Claude Code:
+The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for the Codex CLI:
 use it to check a change on screen or take screenshots. GitHub Actions runs the tests, the type checks and
 `cargo clippy` on every push.
 
@@ -156,9 +155,9 @@ fenix/
 │       ├── readiness/         # recovery score and advice
 │       ├── metrics/           # strain, fitness, trail, records
 │       ├── plan/              # sessions, matched with activities
-│       ├── insights/          # messages of the day, written by Claude
+│       ├── insights/          # messages of the day, written by GPT
 │       └── db/                # SQLite schema and migrations
-├── packages/mcp/              # MCP server for Claude Desktop
+├── packages/mcp/              # MCP server for ChatGPT desktop and Codex
 ├── scripts/                   # app and MCP install, terminal sync
 └── docs/                      # how it works, coach, Garmin API notes
 ```
@@ -173,7 +172,7 @@ Fenix without a Garmin account. To report a security issue, see [Security](SECUR
 
 ## License
 
-[MIT](LICENSE). Fenix is not affiliated with Garmin, WHOOP or Anthropic.
+[MIT](LICENSE). Fenix is not affiliated with Garmin, WHOOP or OpenAI.
 
 ## Credits
 

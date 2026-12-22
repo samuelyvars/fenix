@@ -1,12 +1,12 @@
 <script lang="ts">
-  // A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and Claude's advice to adapt it.
+  // A planned session: what was planned, its status (with a way to mark it done), the activity that matched it, and GPT's advice to adapt it.
   import { KIND_INFO, paceSecPerKm, type SessionResult } from "@fenix/core";
-  import ClaudeMark from "./ClaudeMark.svelte";
+  import AiMark from "./AiMark.svelte";
   import DoneToggle from "./DoneToggle.svelte";
   import { SPORT_COLORS } from "$lib/charts/palette";
   import { formatDuration, formatInt, formatKm, formatPace } from "$lib/format";
 
-  /** `advice`: Claude's word on adapting the session, if it wrote one. */
+  /** `advice`: GPT's word on adapting the session, if it wrote one. */
   let { result, advice = null, large = false }: { result: SessionResult; advice?: string | null; large?: boolean } = $props();
   const s = $derived(result.session);
   const a = $derived(result.activity);
@@ -50,7 +50,7 @@
   {#if s.description}<p class="text-xs leading-relaxed whitespace-pre-line text-faint {large ? '' : 'line-clamp-2'}">{s.description}</p>{/if}
   {#if advice}
     <p class="mt-1 flex gap-2 rounded-lg bg-warn/10 px-3 py-2 text-xs leading-relaxed text-warn">
-      <span class="mt-0.5 shrink-0" title="Written by Claude from your data"><ClaudeMark size={12} /></span>{advice}
+      <span class="mt-0.5 shrink-0" title="AI-generated from your data"><AiMark size={12} /></span>{advice}
     </p>
   {/if}
   {#if a}

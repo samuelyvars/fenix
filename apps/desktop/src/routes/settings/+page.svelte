@@ -5,9 +5,8 @@
   import { HardDrive, HeartPulse, Plug } from "@lucide/svelte";
   import { appState } from "$lib/state.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
-  import GarminCard from "$lib/components/settings/GarminCard.svelte";
   import HeartRateCard from "$lib/components/settings/HeartRateCard.svelte";
-  import MessagesCard from "$lib/components/settings/MessagesCard.svelte";
+  import Connections from "$lib/components/settings/Connections.svelte";
   import SyncCard from "$lib/components/settings/SyncCard.svelte";
   import BackupsCard from "$lib/components/settings/BackupsCard.svelte";
   import DatabaseCard from "$lib/components/settings/DatabaseCard.svelte";
@@ -27,10 +26,7 @@
     <h2 id="connections-heading" class="mb-3 flex items-center gap-2.5 px-1 text-[15px] font-semibold">
       <Plug size={16} strokeWidth={1.8} class="text-muted" /> Connections
     </h2>
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <GarminCard />
-      <MessagesCard />
-    </div>
+    <Connections />
   </section>
 
   <section aria-labelledby="training-heading">

@@ -28,7 +28,7 @@
     try {
       const { db } = await getDb();
       const [insights, previousSync] = await Promise.all([getSetting(db, "insights"), getSetting(db, "lastSync")]);
-      messagesEnabled = insights?.enabled ?? !!previousSync?.ok;
+      messagesEnabled = insights?.enabled ?? (previousSync !== null);
       loaded = true;
     } catch (e) { error = errorMessage(e); }
   });
@@ -113,7 +113,7 @@
                     <p class="text-sm font-medium" id="onboarding-messages">Daily GPT messages</p>
                     <p class="mt-1 text-xs leading-relaxed text-faint">Use GPT-6.1 Terra to generate coaching advice from new Garmin data. Relevant facts are sent to OpenAI.</p>
                   </div>
-                  <Switch on={messagesEnabled} labelledby="onboarding-messages" disabled={!loaded || !coachStatus?.signedIn} onclick={() => (messagesEnabled = !messagesEnabled)} />
+                  <Switch on={messagesEnabled} labelledby="onboarding-messages" disabled={!loaded || (!messagesEnabled && !coachStatus?.signedIn)} onclick={() => (messagesEnabled = !messagesEnabled)} />
                 </div>
               </Card>
               <p class="mt-3 text-xs leading-relaxed text-faint">This step is optional. You can connect the coach or enable daily messages later in Settings.</p>

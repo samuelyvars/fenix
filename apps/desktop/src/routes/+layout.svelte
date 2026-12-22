@@ -6,6 +6,7 @@
   import { getSetting, setSetting } from "@fenix/core";
   import { NAV, SETTINGS_NAV } from "$lib/nav";
   import { getDb } from "$lib/db";
+  import { apiKey } from "$lib/garmin";
   import { appState, DEMO } from "$lib/state.svelte";
   import { daysUntil, errorMessage, formatAgo, formatMonth } from "$lib/format";
   import { startBackground } from "$lib/background.svelte";
@@ -23,7 +24,11 @@
     const { db } = await getDb();
     await setSetting(db, "onboardingComplete", true);
     appState.showOnboarding = false;
-    void startBackground().catch((e) => (appState.dbError = errorMessage(e)));
+    void (async () => {
+      await startBackground();
+      // Reopening setup after an earlier skip can add the first key while the background jobs are already running.
+      if (!DEMO && syncStatus.noKey && (await apiKey.status()).exists) await syncNow();
+    })().catch((e) => (appState.dbError = errorMessage(e)));
   }
 
   // Any database error a screen shows goes in the log as well.
@@ -39,7 +44,7 @@
       appState.keyExpiresOn = await getSetting(db, "apiKeyExpiresOn");
       const complete = await getSetting(db, "onboardingComplete");
       const previousSync = await getSetting(db, "lastSync");
-      if (!DEMO && complete !== true && !previousSync?.ok) {
+      if (!DEMO && complete !== true && previousSync === null) {
         appState.showOnboarding = true;
       } else {
         if (!DEMO && complete !== true) await setSetting(db, "onboardingComplete", true);

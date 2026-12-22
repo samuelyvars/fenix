@@ -110,7 +110,7 @@ You can revisit the assistant from **Settings → Setup assistant** at any time.
 
 Open Fenix **Settings → OpenAI & coach → Connect**. The app registers the server embedded in Fenix.app with Codex. The Mac app ships with its own local MCP runtime, so the coach works without a Node installation or source checkout.
 
-In the ChatGPT desktop app, open **Settings → MCP servers**, check that `fenix` is enabled, and select **Restart** if needed. Start a local Codex chat and ask *"How am I doing today?"* or *"Plan my week"*. The same server is available in the Codex CLI.
+In the ChatGPT desktop app, open **Settings → MCP servers**, check that `Fenix` is enabled, and select **Restart** if needed. Start a local Codex chat and ask *"How am I doing today?"* or *"Plan my week"*. The same server is available in the Codex CLI.
 See [the coach's tools](docs/coach.md).
 
 ## Your data

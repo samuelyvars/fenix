@@ -5,7 +5,7 @@
 `packages/mcp` is a local MCP server for ChatGPT desktop and Codex (stdio). It reads the app's database and writes only the plan:
 planned sessions and goal races. Health and activity data only come from Garmin, through the app's sync.
 
-- **Connect:** open Settings in Fenix and click Connect under ChatGPT coach. The first-launch setup offers the same action. Fenix registers the embedded stdio executable in Codex's shared configuration using the actual local database path. No Node installation or source checkout is needed to run it. In ChatGPT desktop, restart MCP servers if needed and start a local chat.
+- **Connect:** open Settings in Fenix and click Connect under Fenix MCP. The first-launch setup offers the same action. Fenix registers the embedded stdio executable as `Fenix` in Codex's shared configuration using the actual local database path. No Node installation or source checkout is needed to run it. In ChatGPT desktop, restart MCP servers if needed and start a local chat.
 - **Disconnect:** use the same Settings card to remove Fenix's registration. The app and its database remain available. Developers can still use `npm run mcp:install` or `npm run mcp` from the checkout.
 - **Privacy:** it runs on your Mac with no listening network port. Tool results used in a chat are sent to the model. ChatGPT web does not read the local MCP configuration.
 - **Schema:** only the app changes it (after a backup). If the server says the database is not up to date, open the app once.

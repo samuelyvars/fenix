@@ -44,7 +44,7 @@
     <div class="flex min-w-0 items-center gap-3">
       <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-muted"><Link2 size={18} strokeWidth={1.8} /></span>
       <div class="min-w-0">
-        <p class="text-sm font-semibold">ChatGPT coach</p>
+        <p class="text-sm font-semibold">Fenix MCP</p>
         <p class="mt-0.5 flex items-center gap-1.5 text-xs {status?.connected && status.signedIn ? 'text-good' : 'text-muted'}">
           <span class="size-1.5 shrink-0 rounded-full bg-current"></span>
           {#if !native}Available in the app{:else if busy && !status}Checking…{:else if !status}Status unavailable{:else if !status.available}ChatGPT not installed{:else if !status.bundled}MCP server missing{:else if !status.signedIn}Sign in to ChatGPT{:else if status.connected}MCP connected{:else if status.registered}Reconnect to the bundled MCP{:else}Ready to connect{/if}

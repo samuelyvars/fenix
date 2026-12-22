@@ -1,4 +1,4 @@
-export const SERVER_NAME = "fenix";
+export const SERVER_NAME = "Fenix";
 /** Display name. */
 export const SERVER_TITLE = "Fenix";
 export const SERVER_VERSION = "0.9.0";

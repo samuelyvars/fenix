@@ -122,7 +122,7 @@
               <h2 class="text-2xl font-semibold">Make Fenix yours.</h2>
               <p class="mt-2 mb-5 text-sm leading-relaxed text-muted">{garminConnected ? 'Your Garmin history will begin importing when you open the dashboard.' : 'You can start exploring Fenix and connect Garmin later in Settings.'}</p>
               <Card>
-                {#each [{ label: 'Garmin', active: garminConnected, inactive: 'Set up later' }, { label: 'ChatGPT coach', active: !!coachStatus?.connected && !!coachStatus.signedIn, inactive: 'Set up later' }, { label: 'Daily GPT messages', active: messagesEnabled, inactive: 'Off' }] as item (item.label)}
+                {#each [{ label: 'Garmin', active: garminConnected, inactive: 'Set up later' }, { label: 'Fenix MCP', active: !!coachStatus?.connected && !!coachStatus.signedIn, inactive: 'Set up later' }, { label: 'Daily GPT messages', active: messagesEnabled, inactive: 'Off' }] as item (item.label)}
                   <div class="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
                     <p class="text-sm font-medium">{item.label}</p>
                     <p class="flex items-center gap-1.5 text-xs {item.active ? 'text-good' : 'text-faint'}">{#if item.active}<Check size={14} /> Ready{:else}{item.inactive}{/if}</p>

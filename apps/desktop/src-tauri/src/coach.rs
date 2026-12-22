@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tauri::Manager;
 
-const SERVER: &str = "fenix";
+const SERVER: &str = "Fenix";
+const LEGACY_SERVER: &str = "fenix";
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +39,37 @@ fn command(codex: &Path, args: &[&str]) -> Result<Output, String> {
         .map_err(|e| format!("Could not start Codex: {e}"))
 }
 
+fn configuration(codex: &Path, name: &str) -> Result<Option<serde_json::Value>, String> {
+    let result = command(codex, &["mcp", "get", name, "--json"])?;
+    if !result.status.success() {
+        return Ok(None);
+    }
+    serde_json::from_slice(&result.stdout)
+        .map(Some)
+        .map_err(|_| "Could not read the Fenix MCP registration".into())
+}
+
+// Older Fenix installations registered either the bundled executable or the Node source entry point.
+fn owns_legacy(entry: &serde_json::Value, sidecar: &Path) -> bool {
+    let transport = &entry["transport"];
+    if transport["type"].as_str() != Some("stdio") {
+        return false;
+    }
+    let Some(command) = transport["command"].as_str().map(Path::new) else {
+        return false;
+    };
+    if command == sidecar || command.ends_with("Fenix.app/Contents/MacOS/fenix-mcp") {
+        return true;
+    }
+    command.file_name().is_some_and(|name| name == "node")
+        && transport["args"].as_array().is_some_and(|args| {
+            args.len() == 1
+                && args[0]
+                    .as_str()
+                    .is_some_and(|arg| Path::new(arg).ends_with("packages/mcp/src/server.ts"))
+        })
+}
+
 fn status(codex: Option<&Path>, sidecar: &Path, database: &Path) -> Result<CoachStatus, String> {
     let bundled = sidecar.is_file();
     let mut result = CoachStatus {
@@ -51,10 +83,7 @@ fn status(codex: Option<&Path>, sidecar: &Path, database: &Path) -> Result<Coach
         return Ok(result);
     };
     result.signed_in = command(codex, &["login", "status"])?.status.success();
-    let config = command(codex, &["mcp", "get", SERVER, "--json"])?;
-    if config.status.success() {
-        let entry: serde_json::Value = serde_json::from_slice(&config.stdout)
-            .map_err(|_| "Could not read the Fenix MCP registration")?;
+    if let Some(entry) = configuration(codex, SERVER)? {
         result.registered = true;
         let transport = &entry["transport"];
         let same_command = transport["command"]
@@ -69,6 +98,9 @@ fn status(codex: Option<&Path>, sidecar: &Path, database: &Path) -> Result<Coach
             && same_command
             && same_db
             && no_args;
+    } else {
+        result.registered =
+            configuration(codex, LEGACY_SERVER)?.is_some_and(|entry| owns_legacy(&entry, sidecar));
     }
     Ok(result)
 }
@@ -100,7 +132,19 @@ pub async fn connect_coach(app: tauri::AppHandle) -> Result<CoachStatus, String>
                 "Codex could not register Fenix. Check its MCP settings and try again.".into(),
             );
         }
-        status(Some(&codex), &sidecar, &database)
+        let current = status(Some(&codex), &sidecar, &database)?;
+        if !current.connected {
+            return Err("The Fenix MCP registration could not be verified.".into());
+        }
+        // Only remove the old name after its replacement is available.
+        if configuration(&codex, LEGACY_SERVER)?.is_some_and(|entry| owns_legacy(&entry, &sidecar))
+            && !command(&codex, &["mcp", "remove", LEGACY_SERVER])?
+                .status
+                .success()
+        {
+            return Err("Fenix was connected, but the old MCP name could not be removed.".into());
+        }
+        Ok(current)
     })
     .await
     .map_err(|e| e.to_string())?

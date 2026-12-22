@@ -134,12 +134,14 @@
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr]">
       <Card title="Your day" aside={v.sleep ? `slept ${formatDuration(v.health.sleep!.sleepS)}, ${v.sleep.performance} % of your need` : undefined}>
-        <DayTimeline date={v.date} sleep={v.health.sleep} activities={v.activities} {battery} now={v.date === appState.today ? new Date() : null} />
-        <p class="mt-2 mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-faint">
-          <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-sleep/60"></span>sleep</span>
-          <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full bg-accent"></span>Body Battery{battery.length ? ` ${battery[0]![1]} → ${battery.at(-1)![1]}` : ", not worn"}</span>
-          {#if v.activities.length}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-strain"></span>activities</span>{/if}
-        </p>
+        <div class="mb-4 rounded-2xl bg-black/30 px-3 pt-3 pb-3.5">
+          <DayTimeline date={v.date} sleep={v.health.sleep} activities={v.activities} {battery} now={v.date === appState.today ? new Date() : null} />
+          <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 px-2 text-xs text-faint">
+            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-sleep/60"></span>sleep</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full bg-accent"></span>Body Battery{battery.length ? ` ${battery[0]![1]} → ${battery.at(-1)![1]}` : ", not worn"}</span>
+            {#if v.activities.length}<span class="inline-flex items-center gap-1.5"><span class="h-2 w-3 rounded-sm bg-strain"></span>activities</span>{/if}
+          </p>
+        </div>
         <div class="flex flex-col gap-2">
           {#each v.activities as a (a.id)}
             <DayRow href="/activities/{a.id}" icon={isRun(a) ? Footprints : Dumbbell} color={COLORS.strain} value={strain(a.trainingLoad ?? 0).toFixed(1)}

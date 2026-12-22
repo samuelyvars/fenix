@@ -1,5 +1,4 @@
-// Synthetic Garmin responses, shaped like the real ones recorded in step 0
-// (exploration/samples/, not in Git). Values and ids are made up.
+// Synthetic Garmin responses, shaped like the real ones. Values and ids are made up.
 
 export const dailySummaryItem = (date: string, restingHr = 52) => ({
   uuid: "00000000-0000-0000-0000-000000000000",

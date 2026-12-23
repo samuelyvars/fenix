@@ -8,6 +8,11 @@ import { SERVER_NAME } from "../packages/mcp/src/info.ts";
 
 type Entry = { command?: string; args?: string[]; env?: Record<string, string> };
 
+if (process.platform === "win32") {
+  console.error("On Windows, connect Claude Desktop from Fenix: Settings, Fenix MCP.");
+  process.exit(1);
+}
+
 const config = join(homedir(), "Library/Application Support/Claude/claude_desktop_config.json");
 const server = resolve(import.meta.dirname, "../packages/mcp/src/server.ts");
 const bundled = "/Applications/Fenix.app/Contents/MacOS/fenix-mcp";

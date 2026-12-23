@@ -6,6 +6,7 @@ and a short issue before a large change saves everyone time.
 ## Set up
 
 You need macOS, Node.js 24, Rust (stable) and the Xcode Command Line Tools: see [Install](README.md#install).
+On Windows, see [On Windows](README.md#on-windows); the demo app only runs on macOS.
 
 ```bash
 npm install

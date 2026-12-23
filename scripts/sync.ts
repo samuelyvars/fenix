@@ -3,15 +3,15 @@
 // token cached in .cache/token.jwt.
 //
 // Run: node scripts/sync.ts [path/to/database.db]
-// Default database: the app's (~/Library/Application Support/fr.fenix.desktop/fenix.db).
+// Default database: the app's (APP_DB in packages/core/src/db/node-driver.ts).
 
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createDb, createGarminClient, getSyncStates, migrate, runSync, tableCounts } from "@fenix/core";
-import { nodeSqliteDriver } from "@fenix/core/db/node";
+import { APP_DB, nodeSqliteDriver } from "@fenix/core/db/node";
 
-const dbPath = process.argv[2] ?? join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db");
+const dbPath = process.argv[2] ?? APP_DB;
 const KEY_FILE = join(homedir(), ".config/garmin/connect-personal-api-key");
 const TOKEN_FILE = ".cache/token.jwt";
 

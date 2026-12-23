@@ -1,21 +1,19 @@
 // Access to the local SQLite database through Tauri's SQL plugin.
-// fenix.db is created in the app's config folder
-// (~/Library/Application Support/fr.fenix.desktop/ on macOS).
+// fenix.db is created in ~/Library/Application Support/fr.fenix.desktop/ on macOS, ~/.fenix/ on Windows
+// (data_dir in src-tauri/src/lib.rs).
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { appConfigDir, join } from "@tauri-apps/api/path";
 import Database from "@tauri-apps/plugin-sql";
 import { createDb, migrate, pendingMigrations, type Db, type SqlDriver } from "@fenix/core";
 import { backUp } from "./backup.svelte";
-
-const DB_FILE = "fenix.db";
 
 type AppDb = { driver: SqlDriver; db: Db; path: string };
 
 let ready: Promise<AppDb> | null = null;
 
 async function open(): Promise<AppDb> {
-  const sqlite = await Database.load(`sqlite:${DB_FILE}`);
+  const path = await invoke<string>("database_path");
+  const sqlite = await Database.load(`sqlite:${path}`);
   const driver: SqlDriver = {
     async execute(sql, params = []) {
       const r = await sqlite.execute(sql, params);
@@ -31,7 +29,7 @@ async function open(): Promise<AppDb> {
   const pending = await pendingMigrations(driver);
   if (pending?.length) await backUp(driver, `before-${pending[0]}`);
   await migrate(driver);
-  return { driver, db: createDb(driver), path: await join(await appConfigDir(), DB_FILE) };
+  return { driver, db: createDb(driver), path };
 }
 
 /** Open, up-to-date database (migrations applied). Opened only once. */

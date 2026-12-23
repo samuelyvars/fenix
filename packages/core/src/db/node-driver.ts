@@ -1,8 +1,13 @@
 // SqlDriver for Node, built on the built-in node:sqlite module (no native dependency).
 // Used by tests, scripts and the MCP server.
 
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { SqlDriver, SqlParam } from "./driver.ts";
+
+/** The app's database: same place as data_dir in apps/desktop/src-tauri/src/lib.rs. */
+export const APP_DB = join(homedir(), process.platform === "win32" ? ".fenix" : "Library/Application Support/fr.fenix.desktop", "fenix.db");
 
 export function nodeSqliteDriver(path: string): SqlDriver & { close(): void } {
   const db = new DatabaseSync(path);

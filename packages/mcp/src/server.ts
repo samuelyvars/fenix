@@ -1,20 +1,18 @@
 #!/usr/bin/env node
 // Fenix MCP server for Claude Desktop (stdio).
 // Reads the app's database; writes only the plan (planned sessions, goal races).
-// Database: the app's (macOS), or FENIX_DB.
+// Database: the app's, or FENIX_DB.
 
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createDb, localToday, newerSchema, pendingMigrations } from "@fenix/core";
-import { nodeSqliteDriver } from "@fenix/core/db/node";
+import { APP_DB, nodeSqliteDriver } from "@fenix/core/db/node";
 import { INSTRUCTIONS, SERVER_NAME, SERVER_TITLE, SERVER_VERSION } from "./info.ts";
 import { registerTools } from "./tools.ts";
 
 async function main() {
-  const path = process.env.FENIX_DB ?? join(homedir(), "Library/Application Support/fr.fenix.desktop/fenix.db");
+  const path = process.env.FENIX_DB ?? APP_DB;
   if (!existsSync(path)) {
     // stdout belongs to the protocol: messages go to stderr (Claude Desktop shows it in its MCP logs).
     console.error(`Fenix database not found at ${path}. Open the Fenix app once, or set FENIX_DB.`);

@@ -4,11 +4,12 @@
 
 # Fenix
 
-**Sleep, recovery and strain from your Garmin watch, in one dark and simple Mac app.**
+**Sleep, recovery and strain from your Garmin watch, in one dark and simple app for Mac and Windows.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-17d39a)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.9.0-17d39a)](apps/desktop/package.json)
 [![macOS](https://img.shields.io/badge/macOS-app-000000?logo=apple&logoColor=white)](#install)
+[![Windows](https://img.shields.io/badge/Windows-app-0078d4)](#on-windows)
 [![Tauri](https://img.shields.io/badge/Tauri-2.13-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
 [![Svelte](https://img.shields.io/badge/Svelte-5-ff3e00?logo=svelte&logoColor=white)](https://svelte.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
@@ -38,7 +39,7 @@
 Fenix turns what your Garmin watch records into three daily scores, health markers read against your own normal,
 and a training plan you can follow week by week. It is built for runners, road and trail.
 
-It runs on your Mac only, with no Fenix account and no server. You bring your own Garmin key and, if you want written
+It runs on your computer only, with no Fenix account and no server. You bring your own Garmin key and, if you want written
 advice and a coach that plans your weeks, your own Claude account.
 
 **Contents:** [Features](#features) · [The three scores](#the-three-scores) · [Try the demo](#try-the-demo) · [Install](#install) ·
@@ -59,8 +60,8 @@ advice and a coach that plans your weeks, your own Claude account.
 - 📅 **Plan**: sessions planned against done, the week so far against a usual week, a tick on every session (by the watch when it recorded the run, else by hand), and an estimated finish time for each goal race
 - ✨ **Messages from Claude** (optional): advice on your day, your week and your sessions, and a debrief of each run, written from your own data
 - 🤖 **Claude as a coach** (optional): an MCP server lets Claude Desktop read your data and write your plan
-- 🔋 **Always up to date**: syncs every 30 minutes from the menu bar
-- 🔒 **Local storage**: Garmin history and training plans are stored in a database on your Mac
+- 🔋 **Always up to date**: syncs every 30 minutes, even with the window closed
+- 🔒 **Local storage**: Garmin history and training plans are stored in a database on your computer
 
 ## The three scores
 
@@ -79,7 +80,7 @@ The formulas are in [How Fenix works](docs/how-it-works.md).
 
 ## Try the demo
 
-No Garmin watch? The demo is a separate app, "Fenix Demo", with a fictional runner. Do steps 1 and 2 of the
+No Garmin watch? The demo is a separate app, "Fenix Demo", with a fictional runner. It only runs on a Mac for now. Do steps 1 and 2 of the
 [install](#install), then:
 
 ```bash
@@ -90,9 +91,9 @@ The messages are pre-written: open **Settings** and click **Write now** to fill 
 
 ## Install
 
-There is no ready-made download yet: you build the app on your Mac with a few commands, once.
+There is no ready-made download yet: you build the app on your computer with a few commands, once.
 
-**You need** a Mac with a recent macOS and, for your own data, a Garmin watch synced with Garmin Connect.
+**You need** a Mac with a recent macOS (or a [Windows PC](#on-windows)) and, for your own data, a Garmin watch synced with Garmin Connect.
 
 ### 1. Install the tools
 
@@ -144,6 +145,17 @@ git pull && npm install && npm run app:install
 To remove it, click **Disconnect** under Fenix MCP in Settings if you connected Claude, quit Fenix from the menu bar, and move it
 from Applications to the Trash. Your data stays in the folders listed under [Your data](#your-data) until you delete them.
 
+### On Windows
+
+Windows support is new and has had little testing: please [report](https://github.com/samuelyvars/fenix/issues) what does not work.
+You need Windows 10 or 11. Follow the steps above in **Command Prompt** instead of Terminal, with these differences:
+
+- **Tools:** instead of the Xcode Command Line Tools, install [Git](https://git-scm.com/download/win) and the
+  [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++".
+- **Install or update:** use `app:install:windows` instead of `app:install`. If Claude Desktop is open, quit and reopen it afterwards.
+- **Window closed:** Fenix stays in the system tray, next to the clock. Point at its icon to see the day's recovery.
+- **Remove:** uninstall Fenix from the Windows settings.
+
 ### If something goes wrong
 
 | Problem | Fix |
@@ -176,7 +188,7 @@ claude auth login
 
 ## Your data
 
-Your Garmin history and your plan are stored in a database on your Mac. What leaves it:
+Your Garmin history and your plan are stored in a database on your computer. What leaves it:
 
 - **Garmin**: Fenix signs in with your key and downloads your data. It never writes anything there.
 - **Claude**, only if you connect it: the daily messages send the facts of the day to Anthropic, and the coach sends the data Claude looks up during your chat.
@@ -189,6 +201,9 @@ Your Garmin history and your plan are stored in a database on your Mac. What lea
 | Database backups | `~/Library/Application Support/fr.fenix.desktop/backups/` (mode 600) |
 | Log file | `~/Library/Logs/fr.fenix.desktop/Fenix.log`: what happened and when, no health data |
 
+On Windows, the key is in the same place under `%USERPROFILE%`, the database and its backups are in `%USERPROFILE%\.fenix`,
+and the log file is `%LOCALAPPDATA%\fr.fenix.desktop\logs\Fenix.log`. Your Windows account protects them.
+
 To restore a backup, see [Background work](docs/how-it-works.md#background-work).
 
 ## Development
@@ -199,7 +214,7 @@ npm run check         # type-check everything
 npm test              # core and MCP tests
 npm run db:generate   # after changing the database schema
 npm run sync          # sync from the terminal
-npm run demo          # a separate "Fenix Demo" app with a fictional runner (scripts/demo)
+npm run demo          # a separate "Fenix Demo" app with a fictional runner (scripts/demo), on a Mac
 ```
 
 The demo app has its own data folder (`.demo/`), never syncs with Garmin, and uses a stand-in for Claude Code:
@@ -210,7 +225,7 @@ Rust checks on every push.
 
 ```
 fenix/
-├── apps/desktop/              # the Mac app
+├── apps/desktop/              # the Mac and Windows app
 │   ├── src/routes/            # one folder per screen (SvelteKit)
 │   ├── src/lib/               # components, charts, sync and background work
 │   └── src-tauri/             # native side: menu bar, backups, Claude (Rust + Tauri)

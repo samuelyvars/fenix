@@ -12,7 +12,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test 'src/**/*.test.ts'",
+    "test": "node --test \"src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate && node scripts/bundle-migrations.ts"
   },
   "dependencies": {

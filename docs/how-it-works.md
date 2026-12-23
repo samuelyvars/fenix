@@ -57,7 +57,7 @@ Three scores, each on a ring with its own colour: **Sleep** (violet), **Recovery
   with the other nights of the year, from 5 nights on each side. It shows what goes together, not a cause.
 - **Charts** draw daily readings as dots under their 7-day average, over the normal range where there is one.
 - **Look:** near black, white and gray, on cards of dark glass. Soft colours, only for data: a screen wears the colour of its score. Tokens are in `apps/desktop/src/app.css`, chart colours in `src/lib/charts/palette.ts`.
-  Fonts (Avenir Next, DIN Alternate) come with macOS and iOS.
+  Fonts (Avenir Next, DIN Alternate) come with macOS and iOS; Windows uses its own (Segoe UI, Bahnschrift).
 - **Motion:** under a second, and only to show what changed: cards rise in, rings and bars fill, charts draw a new period, the selected tab glides. The Claude icon next to its messages folds and opens now and then, and without a pause while Claude writes. Plain CSS, tokens in `app.css`; the macOS setting "Reduce motion" turns it off.
 
 ## Strain
@@ -143,6 +143,7 @@ Skiing has only been tested on simulated tracks so far.
 ## Background work
 
 Closing the window keeps Fenix in the menu bar, out of the Dock, with the day's recovery next to its icon.
+On Windows, that is the system tray, with the recovery in the icon's tooltip.
 Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or âŒ˜Q) really stops it.
 
 - **Heartbeat:** the native side sends a `tick` every minute (macOS slows the timers of a hidden web view down), and
@@ -161,3 +162,6 @@ Its menu shows the score, today's sessions and the last sync. "Quit Fenix" (or â
 To restore a backup, quit Fenix (from the menu bar) and Claude Desktop, then in
 `~/Library/Application Support/fr.fenix.desktop/`: move `fenix.db`, `fenix.db-wal` and `fenix.db-shm`
 elsewhere, and copy the backup as `fenix.db`.
+
+On Windows the database is in `%USERPROFILE%\.fenix\`, not in `AppData`: Windows gives Claude Desktop (a packaged app) a private
+copy of the files it creates there, so the MCP server would not share SQLite's WAL file with Fenix.

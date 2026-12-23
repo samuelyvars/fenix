@@ -9,15 +9,29 @@ const TIMEOUT: Duration = Duration::from_secs(300);
 
 pub(crate) fn find(home: &Path) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
-    [".local/bin/claude", ".claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+    let name = format!("claude{}", std::env::consts::EXE_SUFFIX);
+    [".local/bin", ".claude/local", "/opt/homebrew/bin", "/usr/local/bin"]
         .iter()
-        .map(|p| home.join(p))
-        .chain(std::env::split_paths(&path).map(|p| p.join("claude")))
+        .map(|p| home.join(p).join(&name))
+        .chain(std::env::split_paths(&path).map(|p| p.join(&name)))
+        // npm on Windows only puts a .cmd script on the PATH, which cannot take our arguments: the program behind it.
+        .chain(
+            std::env::split_paths(&path).filter(|_| cfg!(windows)).map(|p| p.join("node_modules/@anthropic-ai/claude-code/bin/claude.exe")),
+        )
         .find(|p| p.is_file())
 }
 
+fn command(bin: &Path) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(bin);
+    // CREATE_NO_WINDOW: without it, Windows opens a console next to the app.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+    command
+}
+
 pub(crate) fn signed_in(bin: &Path) -> bool {
-    Command::new(bin).args(["auth", "status"]).output().is_ok_and(|r| r.status.success())
+    command(bin).args(["auth", "status"]).output().is_ok_and(|r| r.status.success())
 }
 
 #[tauri::command]
@@ -33,7 +47,7 @@ pub async fn run_claude(
     tauri::async_runtime::spawn_blocking(move || {
         let bin = find(&home).ok_or("Install Claude Code and sign in to generate messages.")?;
         let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let child = Command::new(bin)
+        let child = command(&bin)
             .args(["-p", "--output-format", "json", "--model", &model, "--effort", &effort])
             .args(["--tools", "", "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}"])
             .args(["--setting-sources", "", "--no-session-persistence", "--system-prompt", &system, "--json-schema", &schema])

@@ -17,6 +17,7 @@
     "mcp": "node packages/mcp/src/server.ts",
     "mcp:install": "node scripts/install-mcp.ts",
     "app:install": "scripts/install-app.sh",
+    "app:install:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-app.ps1",
     "demo": "scripts/demo/run.sh"
   },
   "engines": {

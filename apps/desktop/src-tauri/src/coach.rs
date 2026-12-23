@@ -20,9 +20,30 @@ pub struct CoachStatus {
 
 fn paths(app: &tauri::AppHandle) -> Result<(PathBuf, PathBuf), String> {
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-    let sidecar = executable.parent().ok_or("App executable directory missing")?.join("fenix-mcp");
-    let database = app.path().app_config_dir().map_err(|e| e.to_string())?.join("fenix.db");
+    let sidecar = executable.parent().ok_or("App executable directory missing")?.join(format!("fenix-mcp{}", std::env::consts::EXE_SUFFIX));
+    let database = crate::data_dir(app)?.join("fenix.db");
     Ok((sidecar, database))
+}
+
+/// Whether Claude Desktop is installed, and its configuration file.
+#[cfg(not(windows))]
+fn find_claude_desktop(app: &tauri::AppHandle) -> Result<(bool, PathBuf), String> {
+    let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    let installed = Path::new("/Applications/Claude.app").is_dir() || home.join("Applications/Claude.app").is_dir();
+    Ok((installed, home.join("Library/Application Support/Claude/claude_desktop_config.json")))
+}
+
+/// The packaged app (MSIX) reads its private copy of the file when there is one, the usual file otherwise.
+/// Older installs (AnthropicClaude) only know the usual one.
+#[cfg(windows)]
+fn find_claude_desktop(app: &tauri::AppHandle) -> Result<(bool, PathBuf), String> {
+    let local = app.path().local_data_dir().map_err(|e| e.to_string())?;
+    let roaming = app.path().data_dir().map_err(|e| e.to_string())?;
+    let package = local.join("Packages/Claude_pzs8sxrjxfjjc");
+    let installed = package.is_dir() || local.join("AnthropicClaude").is_dir();
+    let file = "Claude/claude_desktop_config.json";
+    let private = package.join("LocalCache/Roaming").join(file);
+    Ok((installed, if private.is_file() { private } else { roaming.join(file) }))
 }
 
 #[tauri::command]
@@ -70,7 +91,7 @@ fn claude_entry_matches(entry: &serde_json::Value, sidecar: &Path, database: &Pa
 
 fn owns_claude_entry(entry: &serde_json::Value, sidecar: &Path) -> bool {
     entry["command"].as_str().is_some_and(|s| Path::new(s) == sidecar || Path::new(s).ends_with("Fenix.app/Contents/MacOS/fenix-mcp"))
-        || (entry["command"].as_str().is_some_and(|s| Path::new(s).file_name().is_some_and(|f| f == "node"))
+        || (entry["command"].as_str().is_some_and(|s| Path::new(s).file_stem().is_some_and(|f| f == "node"))
             && entry["args"].as_array().is_some_and(|args| {
                 args.len() == 1 && args[0].as_str().is_some_and(|s| Path::new(s).ends_with("packages/mcp/src/server.ts"))
             }))
@@ -101,10 +122,9 @@ fn update_claude_config(config: &mut serde_json::Value, sidecar: &Path, database
 async fn claude_desktop(app: tauri::AppHandle, action: Option<bool>) -> Result<CoachStatus, String> {
     let (sidecar, database) = paths(&app)?;
     let home = app.path().home_dir().map_err(|e| e.to_string())?;
+    let (desktop_available, path) = find_claude_desktop(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let cli = crate::claude::find(&home);
-        let desktop_available = Path::new("/Applications/Claude.app").is_dir() || home.join("Applications/Claude.app").is_dir();
-        let path = home.join("Library/Application Support/Claude/claude_desktop_config.json");
         let bundled = sidecar.is_file();
         let mut result = CoachStatus {
             available: cli.is_some(),

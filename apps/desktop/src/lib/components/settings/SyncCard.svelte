@@ -12,6 +12,7 @@
   import { reloadOnSync } from "./reload.svelte";
 
   const native = isTauri();
+  const menuBar = navigator.userAgent.includes("Windows") ? "system tray" : "menu bar";
   let states = $state<SyncStateRow[]>([]);
   let historyStart = $state<string | null>(null);
   let counts = $state<Map<string, number>>(new Map());
@@ -66,13 +67,13 @@
     </button>
   </div>
   <p class="mt-3 text-xs text-faint">
-    On launch, then every 30 minutes, even with the window closed: Fenix stays in the menu bar until you quit it.
+    On launch, then every 30 minutes, even with the window closed: Fenix stays in the {menuBar} until you quit it.
     The last 3 days are always fetched again: Garmin finalises sleep and HRV after you wake up.
   </p>
   <div class="mt-4 flex items-center justify-between gap-4 pt-2">
     <div>
       <p class="text-sm" id="at-login">Open at login</p>
-      <p class="mt-0.5 text-xs text-faint">Starts in the menu bar, without opening the window.</p>
+      <p class="mt-0.5 text-xs text-faint">Starts in the {menuBar}, without opening the window.</p>
     </div>
     <Switch on={atLogin === true} labelledby="at-login" disabled={atLogin === null} onclick={toggleLogin} />
   </div>

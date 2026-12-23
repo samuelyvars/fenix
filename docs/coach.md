@@ -7,7 +7,7 @@ planned sessions and goal races. Health and activity data only come from Garmin,
 
 - **Connect:** open Settings in Fenix and click Connect under Fenix MCP. The first-launch setup offers the same action. Fenix registers the embedded stdio executable as `Fenix` in the Claude Desktop local configuration using the actual database path. No Node installation or source checkout is needed to run it. Fully quit and reopen Claude Desktop, then start a local chat.
 - **Disconnect:** use the same Settings card to remove Fenix's registration. The app and its database remain available. Developers can still use `npm run mcp:install` or `npm run mcp` from the checkout.
-- **Privacy:** it runs on your Mac with no listening network port. Tool results used in a chat are sent to the model. Claude on the web does not read this local MCP configuration.
+- **Privacy:** it runs on your computer with no listening network port. Tool results used in a chat are sent to the model. Claude on the web does not read this local MCP configuration.
 - **Schema:** only the app changes it (after a backup). If the server says the database is not up to date, open the app once.
 - **Database:** the app's, or `FENIX_DB`. Both processes share it (WAL mode, 5 s busy timeout); the app reloads its screens when its window gets the focus back.
 
@@ -15,6 +15,12 @@ To use the same local coach in Claude Code, you can import the Claude Desktop re
 
 ```bash
 claude mcp add --transport stdio --scope user Fenix --env "FENIX_DB=$HOME/Library/Application Support/fr.fenix.desktop/fenix.db" -- /Applications/Fenix.app/Contents/MacOS/fenix-mcp
+```
+
+On Windows, in Command Prompt:
+
+```bat
+claude mcp add --transport stdio --scope user Fenix --env "FENIX_DB=%USERPROFILE%\.fenix\fenix.db" -- "%LOCALAPPDATA%\Fenix\fenix-mcp.exe"
 ```
 
 Daily messages and the MCP coach are independent. For daily messages Claude Code must be installed and authenticated separately (using Anthropic's own sign-in or supported API key authentication). The `sonnet` model alias selects the current Sonnet for that account (Sonnet 5.6 on current Claude Code; keep the CLI up to date).

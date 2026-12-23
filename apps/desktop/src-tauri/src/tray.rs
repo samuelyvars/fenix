@@ -61,9 +61,13 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &MenuItem::with_id(app, "quit", "Quit Fenix", true, None::<&str>)?,
         ],
     )?;
-    TrayIconBuilder::with_id("main")
-        .icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
-        .tooltip("Fenix")
+    let tray = TrayIconBuilder::with_id("main");
+    // macOS recolours the black shape to suit the menu bar. Windows does not: the app's icon there.
+    #[cfg(windows)]
+    let tray = tray.icon(Image::from_bytes(include_bytes!("../icons/32x32.png"))?);
+    #[cfg(not(windows))]
+    let tray = tray.icon_templated(Image::from_bytes(include_bytes!("../icons/tray.png"))?);
+    tray.tooltip("Fenix")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_window(app),
@@ -86,6 +90,9 @@ pub fn update_tray(app: AppHandle, title: String, readiness: String, session: St
     lines.session.set_text(session).map_err(|e| e.to_string())?;
     lines.sync.set_text(sync).map_err(|e| e.to_string())?;
     if let Some(tray) = app.tray_by_id("main") {
+        // Windows has no text next to the icon: it shows under the pointer.
+        #[cfg(windows)]
+        tray.set_tooltip(Some(format!("Fenix {title}").trim())).map_err(|e| e.to_string())?;
         tray.set_title(Some(title)).map_err(|e| e.to_string())?;
     }
     Ok(())

@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/fenix-mcp"
+    ]
+  }
+}

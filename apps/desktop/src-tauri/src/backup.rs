@@ -1,11 +1,10 @@
-// Backup files of the database: ~/Library/Application Support/fr.fenix.desktop/backups/.
+// Backup files of the database: ~/Library/Application Support/fr.fenix.desktop/backups/ (~/.fenix/backups/ on Windows).
 // The copy itself is made by SQLite (VACUUM INTO, from src/lib/backup.svelte.ts): always consistent, even while
 // another process writes. This side picks the paths, publishes the finished file and removes the old ones.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
-use tauri::Manager;
 
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
@@ -27,7 +26,7 @@ pub struct Backup {
 }
 
 fn dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_config_dir().map_err(|e| e.to_string())?.join("backups"))
+    Ok(crate::data_dir(app)?.join("backups"))
 }
 
 /// Finished backups, newest first.

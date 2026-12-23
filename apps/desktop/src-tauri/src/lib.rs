@@ -19,6 +19,22 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 
+/// Folder of the database and its backups: the app's own, except on Windows. Claude Desktop is a packaged app
+/// there, and Windows redirects the files such apps create in AppData to a private copy: the MCP server it
+/// starts would not share SQLite's WAL file with Fenix, which can corrupt the database. ~/.fenix is not redirected.
+pub(crate) fn data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if cfg!(windows) { app.path().home_dir().map(|home| home.join(".fenix")) } else { app.path().app_config_dir() }
+        .map_err(|e| e.to_string())
+}
+
+/// Where the web side opens the database (src/lib/db.ts).
+#[tauri::command]
+fn database_path(app: tauri::AppHandle) -> Result<PathBuf, String> {
+    let dir = data_dir(&app)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
+    Ok(dir.join("fenix.db"))
+}
+
 fn key_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let home = app.path().home_dir().map_err(|e| format!("Home folder not found: {e}"))?;
     Ok(home.join(".config").join("garmin").join("connect-personal-api-key"))
@@ -79,12 +95,16 @@ fn set_launch_at_login(app: tauri::AppHandle, enabled: bool) -> Result<bool, Str
     auto.is_enabled().map_err(|e| e.to_string())
 }
 
-/// Passed when macOS starts the app at login: stays in the menu bar.
+/// Passed when the system starts the app at login: stays in the menu bar.
 const HIDDEN: &str = "--hidden";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS brings the running app back by itself (Reopen, below). Windows would start a second one.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show_window(app)));
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_http::init())
@@ -98,6 +118,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![HIDDEN])))
         .invoke_handler(tauri::generate_handler![
+            database_path,
             api_key_status,
             read_api_key,
             save_api_key,
@@ -116,6 +137,11 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
+            // The title bar is part of the page on macOS. Windows draws its own: dark, like the app.
+            #[cfg(windows)]
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.set_theme(Some(tauri::Theme::Dark));
+            }
             if std::env::args().any(|a| a == HIDDEN) {
                 tray::hide_window(&handle);
             } else {

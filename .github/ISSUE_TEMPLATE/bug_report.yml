@@ -20,11 +20,11 @@ body:
   - type: input
     id: version
     attributes:
-      label: Fenix version and macOS version
+      label: Fenix version and macOS or Windows version
       placeholder: Fenix 0.9.0, macOS 26.1
   - type: textarea
     id: log
     attributes:
       label: Log
-      description: The last lines of `~/Library/Logs/fr.fenix.desktop/Fenix.log` (no health data in it).
+      description: The last lines of `~/Library/Logs/fr.fenix.desktop/Fenix.log`, or `%LOCALAPPDATA%\fr.fenix.desktop\logs\Fenix.log` on Windows (no health data in it).
       render: text

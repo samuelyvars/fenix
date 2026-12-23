@@ -17,10 +17,10 @@
   --color-sleep: #a594f5;
   --color-strain: #4a9df0;
 
-  /* Both ship with macOS and iOS: nothing to download. */
-  --font-sans: "Avenir Next", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  --font-num: "DIN Alternate", "Avenir Next", ui-sans-serif, -apple-system, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Avenir and DIN ship with macOS and iOS, Segoe and Bahnschrift (a DIN too) with Windows: nothing to download. */
+  --font-sans: "Avenir Next", "Segoe UI", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --font-num: "DIN Alternate", "Avenir Next", Bahnschrift, ui-sans-serif, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Motion: short, it starts fast and settles gently. */
   --ease-soft: cubic-bezier(0.2, 0.7, 0.2, 1);

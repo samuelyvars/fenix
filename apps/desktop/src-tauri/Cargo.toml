@@ -28,6 +28,9 @@ tauri-plugin-autostart = "2"
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "json"] }
 tauri-plugin-log = "2"
 
+[target.'cfg(windows)'.dependencies]
+tauri-plugin-single-instance = "2"
+
 # Smaller and faster app, slower build.
 [profile.release]
 codegen-units = 1
